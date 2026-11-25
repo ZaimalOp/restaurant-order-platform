@@ -1,0 +1,68 @@
+# Architecture
+
+One Next.js application and one PostgreSQL database, built as a modular monolith. No microservices, no Redis, no queue server.
+
+```
+ guest phone ──poll──┐                       ┌── kitchen, waiter, cashier, floor (live)
+                     ▼                       ▼
+              Next.js (App Router) ── route handlers ── operation registry
+                     │
+     pipeline/*  (the only place a command spans modules, one transaction)
+                     │
+  modules: platform → identity → config → menu → floor → session → ordering → kitchen → service → billing → payments
+           + ai, analytics, audit, notifications
+                     │
+        PostgreSQL (row-level security, composite tenant keys, append-only audit)
+```
+
+## Folders
+
+| Folder | Holds |
+|---|---|
+| `src/core` | Tenant context, authorisation, database, outbox, flags, money, time, storage, realtime, i18n. Imports no module. |
+| `src/modules/<name>` | `schema.ts`, `repo.ts`, `service.ts`, `domain/`. Other code imports only `index.ts` (server) or `client.ts` (browser-safe). |
+| `src/pipeline` | Commands that touch several modules: place an order, issue a bill, take a payment, import a menu, demo. |
+| `src/surfaces` | Screens. They call the server only through operations. |
+| `src/app` | Pages, API routes, the operation registry in `src/app/api/_ops`. |
+| `messages/{en,ur}` | All text, one file per area. |
+| `drizzle` | Migrations. `0001` holds composite keys, row-level security and safety functions. |
+
+`pnpm boundaries` refuses a build that crosses these lines, and tests itself against a planted violation.
+
+## How a staff action travels
+
+1. The screen calls an operation, for example `bill.issue`.
+2. The route finds it in the registry, builds a `TenantContext` from the login (an unknown restaurant and a foreign one look the same: not found), checks the permission, module and plan flag, and validates the input with Zod.
+3. The operation calls a service or a pipeline command, which runs in **one transaction**: lock, check, write, audit, signal, outbox event.
+4. After the commit the signal reaches other screens as a topic name only. They refetch from the server.
+5. Non-critical follow-ups (serve tasks, push, rollups) run from the outbox after the response, with retries, and a sweeper as backup.
+
+The same registry gives the browser its types and gives the isolation suite its list of things to attack, so an operation cannot exist untested.
+
+## Guests
+
+A guest's whole identity is the table's QR token plus an anonymous device cookie (a hash per restaurant). They poll a compact state endpoint with ETags: every 4 s while something is happening, every 15 s otherwise, never while the phone is asleep.
+
+## State machines
+
+Visit, order, kitchen ticket, bill, payment attempt and task each have one table of allowed moves in their module's `domain/`. A change is a conditional update on `version`; the loser of a race gets `CONFLICT` and refetches. Orders and payments are idempotent by key.
+
+## Config
+
+Each branch has versioned, validated settings with defaults. An open table keeps the version it started with. Feature flags resolve plan → restaurant → branch → kill switch.
+
+## Live updates
+
+Supabase Realtime when configured; otherwise server-sent events from `/api/staff-stream`; otherwise polling every 5 s. Screens show which one they are on.
+
+## What changes in the cloud
+
+| Concern | Here | Production |
+|---|---|---|
+| Login | `auth.users` in local Postgres | Supabase Auth |
+| Files | `.data/storage` | Supabase Storage |
+| Live updates | server-sent events | Supabase Realtime |
+| Sweeper | the `dev`/`preview` script | `pg_cron` every 15 s |
+| AI | `mock` | `anthropic` with a key |
+
+Each is one adapter chosen from the environment.

@@ -1,0 +1,91 @@
+# Runbook
+
+Written for the founder. Commands are typed in PowerShell inside the project folder.
+
+## If the system is down (print this page)
+
+**Restaurant**
+1. Keep serving. Write orders on paper: table, items, time.
+2. Kitchen: orders already on the screen stay visible. Work through them.
+3. Check the Wi-Fi. Turn on a phone hotspot and connect the kitchen tablet to it.
+4. Take payment as usual. Keep the slips.
+5. When it is back: reload each screen. Enter missed orders with **Take order** (waiter) or **Add order** (cashier), then bill and close the tables.
+6. Phone the founder: what you see, since when, one screen or all.
+
+**Founder**
+1. Open `https://YOUR-DOMAIN/api/health`. `"ok": true` means the app and database work; the problem is the restaurant's internet.
+2. `503` or no answer: check status.vercel.com and status.supabase.com. If both are green, look at the latest deployment in Vercel and choose **Promote** on the previous one.
+3. One restaurant only: `/platform` → the restaurant → Health and Emergency switches. `/platform/system` shows stuck jobs; press **Run again**.
+4. Something is sending bad orders: `/platform` → restaurant → **Stop phone orders**. Staff keep working.
+5. AI misbehaving or costing too much: **Stop the menu assistant**.
+6. Write down what happened and when.
+
+## Run it on this computer
+
+| What | Command |
+|---|---|
+| Install | `pnpm install` |
+| Everything, light on memory | `pnpm preview` (builds the first time; `pnpm preview --build` after changes) |
+| For development | `pnpm dev` |
+| Demo data | `pnpm db:seed:demo` (prints the staff logins) |
+| Plans and your founder login | `pnpm db:seed` (prints the password once) |
+| All checks | `pnpm check` |
+| Browser tests | `pnpm test:e2e` |
+| Stop the database | `pnpm db:stop` |
+
+The local database needs nothing installed. Its files are in `%LOCALAPPDATA%\restaurant-platform-pg`.
+A build that says it crashed on exit is a Node 26 bug on Windows; it retries by itself. Installing Node 24 LTS removes it.
+
+## First deployment
+
+**1. Supabase** (supabase.com): new project, region **Mumbai**, strong database password.
+Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432). Copy from *API keys*: project URL, publishable key, secret key.
+
+**2. Settings file.** Copy `.env.example` to `.env.production.local` (never committed) and fill it in. `GUEST_COOKIE_SECRET` and `CRON_SECRET`: 32+ random characters each. **Never change `GUEST_COOKIE_SECRET` later**: it signs sessions and demo QR codes. Leave `ALLOW_LOCAL_PROVIDERS` empty.
+
+**3. Prepare Supabase**
+
+```powershell
+pnpm cloud:setup
+```
+
+It checks the settings, applies migrations, creates the file buckets, tests them, and schedules the sweeper. Fix anything marked PROBLEM and run it again. `pnpm cloud:setup --check` only looks.
+
+**4. GitHub**: private repository, push `main`. CI runs by itself.
+
+**5. Vercel**: import the repository. Add every line of `.env.production.local` as an environment variable (Production). Set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the right pnpm. Deploy, then add the domain.
+Use a paid plan for real customers; the free one does not allow commercial use.
+
+**6. Seed** (once). `--production` makes any script read `.env.production.local`.
+
+```powershell
+pnpm db:seed --production
+```
+```powershell
+pnpm db:seed:demo --production
+```
+The first prints your founder password once. The second prints the demo staff logins.
+
+**7. First login**: `https://YOUR-DOMAIN/platform` → set up the second step with an authenticator app → change the seeded password.
+
+**8. Prove it**: walk through `docs/PITCH_CHECKLIST.md` on the live domain with a real phone on mobile data.
+
+## Every later release
+1. `pnpm check`, then push. CI must be green.
+2. If there is a new file in `drizzle/`: `pnpm db:backup --production`, then `pnpm cloud:setup`, then deploy. Migrations only add; they never drop in the same release.
+3. After deploying: `/api/health`, then one test order in the demo restaurant.
+
+## Backup and restore
+- Supabase keeps its own daily backups on paid plans. Also run `pnpm db:backup --production` weekly and copy the file off this computer. It holds staff and sales data: keep it private.
+- Prove it monthly: `pnpm db:restore-test` restores the newest file into a throwaway database, compares every row count, checks bills against payments, and deletes it. Last run 2026-11-25: 70 tables, 21,824 rows, passed.
+- **Real restore**: new Supabase project → fill `.env.production.local` → `pnpm cloud:setup` → `pnpm db:restore backups/<file>.sql.gz --production` (refuses a database that already holds a restaurant) → change the Vercel variables → redeploy. Uploaded photos live in Supabase Storage and are copied separately.
+
+## Regular care
+- Weekly: `/platform/system` (no stopped jobs), AI cost, a backup.
+- Monthly: restore test, `pnpm audit --prod`, record subscription payments.
+- A staff member leaves: their manager switches off the login the same day.
+- A QR is copied or photographed: Tables and QR → **Replace QR**, print the new one.
+- A leaked secret: make a new one in Supabase or Vercel, redeploy. A new `CRON_SECRET` also needs `pnpm cloud:setup`.
+
+## A restaurant leaves
+`/platform` → restaurant → **Export all data** → give them the file → status **Cancelled** → within 7 days of an export, **Delete for ever** by typing its code.

@@ -1,0 +1,55 @@
+# Security notes
+
+## Keeping restaurants apart
+
+1. Every tenant table carries `org_id` (and `branch_id`), `UNIQUE (org_id, id)` and **composite foreign keys**: a row that points at another restaurant cannot be stored.
+2. All access goes through `TenantContext` + `authorize`. A context cannot be built without a membership (or an audited support session).
+3. Row-level security is on for every table and denies by default. A browser session can read only its own signals, restaurant, branches, membership and profile.
+4. The isolation suite (129 tests) calls every operation as restaurant A with restaurant B's ids, swaps guest tokens, reads as each database role, and checks realtime, config failure, suspension, AI budget and demo safety.
+
+## People and sessions
+
+- PINs are scrypt hashes. Passwords are scrypt hashes locally and kept by Supabase Auth in production. Guest and local session tokens are stored only as hashes.
+- Guest, founder second-step and demo cookies, and the local staff session, are `HttpOnly`, `SameSite=Lax` or stricter, `Secure` on https. The Supabase staff session is readable by our own pages, because live updates need it; the Content-Security-Policy is what protects it.
+- Commands also check `Origin` and `Sec-Fetch-Site`.
+- Login limits count failures: 40 per address and 8 per account in 15 minutes. A wrong username fails like a wrong password.
+- The founder console needs a second step (TOTP) in production; the secret is sealed with AES-GCM and a code works once. To anyone else the console answers "not found".
+- Support sessions need a reason, last 60 minutes, open one restaurant, show a banner, and are in the restaurant's own activity list.
+- Idle till and manager screens lock behind a PIN. The lock protects an unattended screen; the server still checks every action.
+
+## Money
+
+- Prices and totals are computed on the server. Values from a browser are only compared, to warn about a change.
+- A bill becomes paid only when a cashier records or verifies money, or a provider webhook with a valid signature and the right amount arrives. A guest's "I've paid" is a claim and nothing more.
+- Discounts need a permission, a reason and stay under the role's limit. Refunds, voids and force-closes need a reason. All are in an audit log that the database refuses to change or delete.
+- No card numbers anywhere.
+
+## Input and output
+
+- Zod on every input. SQL is parameterised; there is no `dangerouslySetInnerHTML` and no `eval`.
+- Content-Security-Policy with a nonce on app pages; only demo panes may be framed, only by us.
+- Uploads: short-lived signed targets, size and type limits, images decoded and re-encoded (location data is dropped). Private files are served through signed links only.
+- CSV export defuses spreadsheet formulas. Redirects after login accept only our own paths.
+- Logs are JSON with identifiers; anything that looks like a secret is redacted. Error reports carry no people and no contents.
+
+## AI
+
+It sees one branch's published menu, availability, FAQ and hours, and nothing else. It has no tool that changes anything: it proposes, the guest confirms. Prices it mentions are checked against the menu. Prompt-injection and cross-restaurant attempts are tested. Allergy questions always send the guest to staff.
+
+## Guests and privacy
+
+No name, number or email is asked for. The device code is different per restaurant and lasts 12 hours. Chat is deleted after 30 days.
+
+## Demo
+
+Reset and seed refuse any restaurant without `is_demo`, in code **and** in the database function, and the flag cannot be changed after creation. Pane tokens work only inside the demo restaurant they name.
+
+## Dependencies
+
+Versions must be a day old before they can be installed, install scripts are allow-listed, and CI runs `pnpm audit`. On 2026-11-25 there were no known vulnerabilities in production packages.
+
+## Open points
+
+- Rate limits read `x-forwarded-for`. Vercel sets it; a server exposed directly must be behind a proxy that does the same.
+- An outside penetration test has not been done.
+- Deleting a guest's data on request is manual (by visit), through the founder.

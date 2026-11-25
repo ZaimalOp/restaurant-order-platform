@@ -51,7 +51,12 @@ pnpm db:migrate        # apply migrations
 pnpm db:seed           # base seed (plans, platform admin)
 pnpm db:seed:demo      # demo restaurant
 pnpm db:reset:demo     # wipe + reseed demo restaurant only
-pnpm db:backup         # pg_dump to a local file
+pnpm db:backup         # all data to backups/ (--pg-dump for pg_dump)
+pnpm db:restore-test   # prove the newest backup restores
+pnpm db:restore <file> # load a backup into an empty database
+pnpm preview           # production build around the local database (light on memory)
+pnpm cloud:setup       # prepare Supabase; --check only looks
+                       # add --production to any db: script for .env.production.local
 ```
 
 ## Docs you maintain

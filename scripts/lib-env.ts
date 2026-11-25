@@ -1,9 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
-/** Loads .env.local (then .env) into process.env without overriding what is already set. */
+/**
+ * Loads .env.local (then .env) into process.env without overriding what is already set.
+ * `--production` on any script uses .env.production.local instead, and nothing else.
+ */
 export function loadEnv(): void {
-  for (const file of ['.env.local', '.env']) {
+  const production = process.argv.includes('--production');
+  if (production && !existsSync('.env.production.local')) throw new Error('.env.production.local does not exist. Copy .env.example and fill it in.');
+  if (production) (process.env as Record<string, string>).NODE_ENV = 'production';
+  for (const file of production ? ['.env.production.local'] : ['.env.local', '.env']) {
     if (!existsSync(file)) continue;
     for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
       const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
