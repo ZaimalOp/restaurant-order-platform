@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 
 import { writeAudit, writePlatformAudit } from '@/core/audit';
 import { db, isUniqueViolation, one, withTx, type Conn, type Tx } from '@/core/db';
@@ -282,4 +282,22 @@ export async function upsertPlatformUser(userId: string, email: string): Promise
 
 export async function setTotp(userId: string, patch: { totpSecret?: string; totpConfirmedAt?: Date | null; totpLastStep?: number | null }): Promise<void> {
   await db().update(platformUsers).set(patch).where(eq(platformUsers.userId, userId));
+}
+
+const SYSTEM_USER = '00000000-0000-4000-8000-000000000001';
+
+/** A trial past its end date is paused; nothing is deleted. The founder turns it on again from the console. */
+export async function expireTrials(): Promise<number> {
+  return withTx(async (tx) => {
+    const rows = await tx
+      .update(organizations)
+      .set({ status: 'suspended' })
+      .where(and(eq(organizations.status, 'trial'), eq(organizations.isDemo, false), lt(organizations.trialEndsAt, clock.now())))
+      .returning({ id: organizations.id });
+    for (const r of rows) {
+      await tx.update(orgSubscriptions).set({ status: 'suspended' }).where(eq(orgSubscriptions.orgId, r.id));
+      await writePlatformAudit(tx, { userId: SYSTEM_USER, name: 'system' }, { action: 'org.trial_ended', entityType: 'organization', entityId: r.id, orgId: r.id, after: { status: 'suspended' } });
+    }
+    return rows.length;
+  });
 }

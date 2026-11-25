@@ -12,9 +12,10 @@ import { logout } from '../staff/logout';
 import { PlatformProvider, usePlatformCommand, usePlatformQuery } from './api';
 import { Dashboard, DemoPage, PlansPage, Restaurants, SystemPage } from './pages';
 import { RestaurantDetail } from './restaurant';
+import { QuickTrial } from './trial';
 import { Wizard } from './wizard';
 
-export type View = { page: 'dashboard' | 'restaurants' | 'plans' | 'system' | 'demo' | 'create' } | { page: 'restaurant'; orgId: string };
+export type View = { page: 'dashboard' | 'restaurants' | 'plans' | 'system' | 'demo' | 'create' | 'trial' } | { page: 'restaurant'; orgId: string };
 
 const NAV: { page: 'dashboard' | 'restaurants' | 'plans' | 'system' | 'demo'; icon: LucideIcon; href: string }[] = [
   { page: 'dashboard', icon: LayoutDashboard, href: '/platform' },
@@ -33,6 +34,7 @@ export function PlatformConsole({ view, product }: { view: View; product: string
           {view.page === 'restaurants' ? <Restaurants /> : null}
           {view.page === 'restaurant' ? <RestaurantDetail orgId={view.orgId} /> : null}
           {view.page === 'create' ? <Wizard /> : null}
+          {view.page === 'trial' ? <QuickTrial /> : null}
           {view.page === 'plans' ? <PlansPage /> : null}
           {view.page === 'system' ? <SystemPage /> : null}
           {view.page === 'demo' ? <DemoPage /> : null}
@@ -102,7 +104,7 @@ function Shell({ view, product, children }: { view: View; product: string; child
   const me = usePlatformQuery('platform.me');
   const [mfa, setMfa] = useState(false);
   if (mfa) return <SecondStep fresh onDone={() => setMfa(false)} />;
-  const active = view.page === 'restaurant' || view.page === 'create' ? 'restaurants' : view.page;
+  const active = view.page === 'restaurant' || view.page === 'create' || view.page === 'trial' ? 'restaurants' : view.page;
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-card">

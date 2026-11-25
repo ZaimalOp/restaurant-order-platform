@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, MonitorPlay, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { Building2, MonitorPlay, Pencil, Plus, RotateCcw, Timer } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -61,6 +61,7 @@ export function Dashboard() {
 export function Restaurants() {
   const t = useTranslations('platform.orgs');
   const ts = useTranslations('platform.status');
+  const tt = useTranslations('platform.trial');
   const errText = useErrorText();
   const q = usePlatformQuery('platform.orgs');
   const [text, setText] = useState('');
@@ -72,6 +73,10 @@ export function Restaurants() {
   return (
     <>
       <PageHeader title={t('name')}>
+        <Link href="/platform/trial" className="press inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-card px-4 font-semibold">
+          <Timer className="size-5" aria-hidden />
+          {tt('button')}
+        </Link>
         <Link href="/platform/create" className="press inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-semibold text-on-brand">
           <Plus className="size-5" aria-hidden />
           {t('create')}

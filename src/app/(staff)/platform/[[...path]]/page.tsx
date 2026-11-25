@@ -6,7 +6,7 @@ import { findPlatformUser } from '@/modules/platform';
 import { PlatformConsole, type View } from '@/surfaces/platform/console';
 import { requireUser } from '../../../_lib/session';
 
-const PAGES = ['restaurants', 'plans', 'system', 'demo', 'create'] as const;
+const PAGES = ['restaurants', 'plans', 'system', 'demo', 'create', 'trial'] as const;
 
 function viewOf(path: string[]): View | null {
   if (path.length === 0) return { page: 'dashboard' };

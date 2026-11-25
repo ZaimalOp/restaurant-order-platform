@@ -146,6 +146,27 @@
     "next": "Next",
     "back": "Back"
   },
+  "trial": {
+    "button": "15-minute trial",
+    "title": "Their menu in 15 minutes",
+    "hint": "Make a trial for the owner in front of you, photograph their paper menu, and let them open their own café on their phone.",
+    "name": "Their café's name",
+    "create": "Create the trial",
+    "step1": "Create",
+    "step2": "Their menu",
+    "step3": "Their phone",
+    "template": "No photos? Use the café template",
+    "live": "Publish and go live",
+    "sample": "No AI key is set, so the import shows a sample menu instead of reading the photo.",
+    "scan": "Ask the owner to scan this",
+    "scanHint": "Table 1 of their own café. The trial ends after {days} days.",
+    "owner": "Owner login",
+    "ownerHint": "Shown once. Give it to the owner.",
+    "code": "Restaurant code",
+    "username": "Username",
+    "password": "Password",
+    "openKitchen": "Open their kitchen screen"
+  },
   "plans": {
     "title": "Plans",
     "new": "New plan",

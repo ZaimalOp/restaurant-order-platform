@@ -7,6 +7,7 @@ import { newTotpSecret, openSecret, sealSecret, totpUri, verifyTotp } from '@/co
 import { env } from '@/core/env';
 import { AppError, notFound } from '@/core/errors';
 import { FLAG_KEYS } from '@/core/flags';
+import { randomToken } from '@/core/ids';
 import { outboxOverview, retryEvents } from '@/core/outbox';
 import { rateLimit } from '@/core/ratelimit';
 import { clock } from '@/core/time';
@@ -143,6 +144,24 @@ export const platformOps = {
         areas: i.areas,
       });
       return { orgId: org.id, branchId: branch.id, orgSlug: org.slug, branchSlug: branch.slug };
+    },
+  }),
+  /** "Your menu in 15 minutes" (§20.3): a trial with ten tables, ready for their own menu photos. */
+  'platform.quickTrial': op({
+    kind: 'command',
+    admin: true,
+    input: z.object({ name, days: z.number().int().min(1).max(60).default(14) }),
+    run: async (a, i, meta) => {
+      const base = i.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'trial';
+      const password = randomToken(9);
+      const { org, branch } = await createRestaurant(a, meta, {
+        org: { slug: `${base}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`, name: i.name, planCode: 'trial', status: 'trial', trialEndsAt: new Date(clock.now().getTime() + i.days * 86_400_000) },
+        branch: { slug: 'main', name: 'Main branch', preset: 'cafe_simple', configPatch: { ordering: { qrOrderingEnabled: false } } },
+        owner: { displayName: 'Owner', username: 'owner', password },
+        areas: [{ nameEn: 'Main hall', nameUr: 'مین ہال', prefix: '', from: 1, count: 10, seats: 4 }],
+      });
+      await startSupportSession(a, org.id, 'Pitch: their menu in 15 minutes');
+      return { orgId: org.id, branchId: branch.id, orgSlug: org.slug, branchSlug: branch.slug, owner: { username: 'owner', password } };
     },
   }),
   'platform.menuTemplate': op({ kind: 'command', admin: true, input: z.object({ orgId: id, branchId: id }), run: async (a, i, meta) => applyCafeTemplate(await founderBranchContext(a, i.orgId, i.branchId, meta)) }),

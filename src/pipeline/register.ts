@@ -8,6 +8,7 @@ import { pushToUsers } from '@/modules/notifications';
 import { getOrder } from '@/modules/ordering';
 import { getAttempt } from '@/modules/payments';
 import { branchesWithOpenTasks, completeTaskTx, createTask, escalateBranch, getPresence, getRequest } from '@/modules/service';
+import { expireTrials } from '@/modules/platform';
 import { getVisit } from '@/modules/session';
 import { backgroundContext } from './context';
 import { runMenuImport } from './import';
@@ -118,6 +119,7 @@ export function registerPipeline(): void {
       return n;
     },
   });
+  registerJob({ name: 'trial-expiry', everySeconds: 3600, run: () => expireTrials() });
   registerJob({ name: 'expire-pending-visits', everySeconds: 30, run: () => expirePendingVisits() });
   registerJob({
     name: 'escalate-tasks',
