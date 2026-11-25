@@ -8,6 +8,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
 
+import { buildLocally } from './lib-build';
 import { loadEnv } from './lib-env';
 import { ensureDatabase, migrateUrl } from './lib-migrate';
 import { localUrl, startPg } from './lib-pg';
@@ -31,10 +32,6 @@ await migrateUrl(url);
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   NODE_ENV: 'production',
-  // Keeps the build inside a small laptop's memory.
-  NODE_OPTIONS: process.env.NODE_OPTIONS ?? (process.env.CI ? '' : '--max-old-space-size=1200'),
-  BUILD_CPUS: process.env.BUILD_CPUS ?? (process.env.CI ? '' : '1'),
-  SKIP_BUILD_TYPECHECK: process.env.SKIP_BUILD_TYPECHECK ?? '1',
   DATABASE_URL: url,
   DIRECT_DATABASE_URL: url,
   NEXT_PUBLIC_APP_URL: BASE,
@@ -79,10 +76,9 @@ rmSync('.data/e2e-storage', { recursive: true, force: true });
 
 run('pnpm', ['exec', 'tsx', '--conditions=react-server', 'scripts/seed.ts'], 'Seeding');
 run('pnpm', ['exec', 'tsx', '--conditions=react-server', 'scripts/seed-demo.ts'], 'Seeding the demo');
-if (!args.includes('--skip-build')) {
-  // A laptop short of memory can kill a build worker; a second try usually fits.
-  const first = spawnSync('pnpm', ['exec', 'next', 'build'], { stdio: 'inherit', env, shell: win });
-  if (first.status !== 0) run('pnpm', ['exec', 'next', 'build'], 'Build');
+if (!args.includes('--skip-build') && !buildLocally(env)) {
+  console.error('Build failed');
+  process.exit(1);
 }
 
 const server: ChildProcess = spawn('pnpm', ['exec', 'next', 'start', '--port', String(PORT)], { stdio: ['ignore', 'inherit', 'inherit'], env, shell: win });

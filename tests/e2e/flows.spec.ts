@@ -103,6 +103,61 @@ test('kitchen removes an unavailable item; staff take an order; cash with change
   noErrors(w, k, c, g);
 });
 
+test('kitchen tickets print: by hand, as a marked reprint, and on arrival', async ({ browser, baseURL }) => {
+  const m = await staff(browser, baseURL!, 'gulberg.manager');
+  const w = await staff(browser, baseURL!, 'gulberg.waiter1', 'phone');
+  const k = await staff(browser, baseURL!, 'gulberg.kitchen', 'tablet');
+  const api = '/api/staff/demo-cafe/gulberg';
+  const post = async (who: typeof m, op: string, data: unknown) => {
+    const res = await who.ctx.request.post(`${api}/${op}`, { data, headers: { origin: baseURL! } });
+    expect(res.ok(), `${op} ${res.status()}`).toBeTruthy();
+    return ((await res.json()) as { data: Record<string, unknown> }).data;
+  };
+  const settings = (await (await m.ctx.request.get(`${api}/settings.get`)).json()) as { data: { config: { kitchen: Record<string, unknown> } } };
+  const kitchenConfig = settings.data.config.kitchen;
+  const menu = (await (await w.ctx.request.get(`${api}/menu.current`)).json()) as { data: { menu: { items: { id: string; nameEn: string; pricePaisa: number }[] } } };
+  const tables = (await (await m.ctx.request.get(`${api}/tables.list`)).json()) as { data: { tables: { id: string; label: string }[] } };
+  const biryani = menu.data.menu.items.find((i) => i.nameEn === 'Chicken Biryani')!;
+  const table = tables.data.tables.find((t) => t.label === 'R3')!;
+  const order = () => post(w, 'order.create', { tableId: table.id, idempotencyKey: `print-${Date.now()}-${Math.round(Math.random() * 1e6)}`, lines: [{ itemId: biryani.id, quantity: 2, optionIds: [], seenUnitPaisa: biryani.pricePaisa, note: 'no raita' }], note: null });
+
+  // The real print dialog cannot open in a test: record what the hidden frame would have printed.
+  await k.ctx.addInitScript(() => {
+    window.print = () => {
+      const top = window.top as unknown as { __printed?: string[] };
+      (top.__printed ??= []).push(document.body.innerText);
+    };
+  });
+  const printed = () => k.page.evaluate(() => (window as unknown as { __printed?: string[] }).__printed ?? []);
+
+  await post(m, 'settings.save', { section: 'kitchen', value: { ...kitchenConfig, print: { enabled: true, autoPrintOnSubmit: false, paperWidthMm: 80 } } });
+  await order();
+  await k.page.goto('/app/demo-cafe/gulberg/kitchen');
+  const ticket = k.page.getByRole('article', { name: /Table R3$/ }).first();
+  for (let n = 1; n <= 2; n++) {
+    await ticket.getByRole('button', { name: /More for order/ }).click();
+    await k.page.getByRole('dialog').getByRole('button', { name: /Print ticket/ }).click();
+    await expect.poll(async () => (await printed()).length).toBe(n);
+    await expect(k.page.getByRole('dialog')).toBeHidden();
+  }
+  const [first, second] = await printed();
+  expect(first).toContain('Table R3');
+  expect(first).toContain('2 × Chicken Biryani');
+  expect(first).toContain('no raita');
+  expect(first).not.toContain('REPRINT');
+  expect(second).toContain('REPRINT');
+
+  await post(m, 'settings.save', { section: 'kitchen', value: { ...kitchenConfig, print: { enabled: true, autoPrintOnSubmit: true, paperWidthMm: 58 } } });
+  await k.page.reload();
+  await expect(k.page.getByRole('article', { name: /Table R3$/ }).first()).toBeVisible();
+  await k.page.waitForTimeout(1500);
+  expect(await printed()).toEqual([]);
+  await order();
+  await expect.poll(async () => (await printed()).length).toBe(1);
+  await post(m, 'settings.save', { section: 'kitchen', value: kitchenConfig });
+  noErrors(m, w, k);
+});
+
 test('guest in Urdu: right to left, item names in Urdu, order goes through', async ({ browser, baseURL }) => {
   const g = await guest(browser, baseURL!, 'dha', '3', 'ur');
   await expect(g.page.locator('html')).toHaveAttribute('dir', 'rtl');
