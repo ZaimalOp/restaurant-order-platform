@@ -1,10 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 
 import { Button, Card, ErrorNote, Segmented, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
+import { TileWall } from '../marketing/tile-wall';
 
 export function LoginForm({ next, product }: { next: string; product: string }) {
   const t = useTranslations('staff');
@@ -33,13 +34,17 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
   }
 
   return (
-    <div className="w-full max-w-sm">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <p className="font-display text-xl font-bold text-brand-strong">{product}</p>
+    <div className="w-full max-w-md">
+      <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-[#03272c]">
+        <TileWall paused={false} />
+        <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
+      </div>
+      <div className="enter mb-6 flex items-center justify-between gap-3">
+        <p className="font-display text-3xl font-extrabold tracking-tight text-white">{product}</p>
         <LanguageToggle />
       </div>
-      <Card className="p-6">
-        <h1 className="text-2xl font-bold">{t('loginTitle')}</h1>
+      <Card className="enter-pop rounded-[2rem] border-transparent p-7 shadow-lift-3" style={{ '--i': 2 } as CSSProperties}>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('loginTitle')}</h1>
         <p className="mt-1 mb-5 text-sm text-muted">{t('loginHint')}</p>
         <Segmented
           label={t('loginTitle')}

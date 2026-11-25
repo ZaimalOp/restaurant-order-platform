@@ -2,8 +2,9 @@
 
 import { Flame, Leaf, Plus, Search, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { TabGlide } from '@/components/motion';
 import { cn, EmptyState } from '@/components/ui';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
@@ -61,22 +62,24 @@ export function ItemCard({ item, soldOut, closed, onPick, dense }: { item: MenuI
       type="button"
       onClick={() => onPick(item)}
       aria-disabled={soldOut || undefined}
-      className={cn('press group flex w-full items-stretch gap-3 rounded-2xl bg-card p-3 text-start', soldOut && 'opacity-60')}
+      className={cn('group flex w-full items-stretch gap-3 bg-card text-start', dense ? 'press rounded-2xl p-3 shadow-lift-1' : 'rise-in hover-lift rounded-[1.4rem] p-3 shadow-lift-1', soldOut && 'opacity-60')}
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-base leading-snug font-semibold">{name}</span>
+        <span className={cn('leading-snug font-bold', dense ? 'text-base' : 'text-[1.075rem] tracking-tight')}>{name}</span>
         {description && !dense ? <span className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted">{description}</span> : null}
         <span className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2">
-          <span className="font-bold tnum">{isFrom ? t('from', { price }) : price}</span>
+          <span className={cn('font-bold tnum', dense || 'text-lg text-brand-strong')}>{isFrom ? t('from', { price }) : price}</span>
           <ItemBadges item={item} />
         </span>
         {soldOut ? <span className="mt-1 text-sm font-semibold text-s-alert">{tc('soldOut')}</span> : closed ? <span className="mt-1 text-sm font-medium text-muted">{closed}</span> : null}
       </span>
       {item.images && !dense ? (
         <span className="relative shrink-0">
-          <Photo images={item.images} alt="" sizes="104px" className="size-26 rounded-xl" />
+          <span className={cn('block size-28 overflow-hidden rounded-[1.1rem]', soldOut && 'grayscale')}>
+            <Photo images={item.images} alt="" sizes="112px" className="photo-drift size-full transition-[scale] duration-500 ease-out group-active:scale-105 [@media(hover:hover)]:group-hover:scale-110" />
+          </span>
           {soldOut ? null : (
-            <span className="absolute -end-1.5 -bottom-1.5 grid size-9 place-items-center rounded-full bg-brand text-on-brand ring-4 ring-card" aria-hidden>
+            <span className="absolute -end-1.5 -bottom-1.5 grid size-10 place-items-center rounded-full bg-brand text-on-brand ring-4 ring-card transition-transform duration-[420ms] [transition-timing-function:var(--spring)] group-active:scale-90 [@media(hover:hover)]:group-hover:rotate-90" aria-hidden>
               <Plus className="size-5" />
             </span>
           )}
@@ -91,7 +94,7 @@ export function ItemCard({ item, soldOut, closed, onPick, dense }: { item: MenuI
 }
 
 /** Sticky category tabs that follow the scroll, with search over English, Urdu and Roman Urdu. */
-export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, dense, footerSpace = 'pb-32' }: { menu: MenuView; soldOut: ReadonlySet<string>; timeZone: string; onPick: (i: MenuItemView) => void; stickyTop?: number; dense?: boolean; footerSpace?: string }) {
+export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, dense, footerSpace = 'pb-32', intro }: { menu: MenuView; soldOut: ReadonlySet<string>; timeZone: string; onPick: (i: MenuItemView) => void; stickyTop?: number; dense?: boolean; footerSpace?: string; intro?: ReactNode }) {
   const locale = useLocale();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
@@ -142,7 +145,8 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
 
   return (
     <div className={footerSpace}>
-      <div className="sticky z-20 bg-paper" style={{ top: stickyTop }}>
+      {found ? null : intro}
+      <div className="sticky z-20 bg-paper/92 backdrop-blur-lg" style={{ top: stickyTop }}>
         <div className="px-4 pt-3 pb-2">
           <div className="relative">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
@@ -152,7 +156,7 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
               onChange={(e) => setQ(e.target.value)}
               placeholder={t('searchPlaceholder')}
               aria-label={tc('search')}
-              className="min-h-11 w-full rounded-xl border border-line bg-card ps-10 pe-11 text-base placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+              className="min-h-12 w-full rounded-2xl border border-line bg-card ps-10 pe-11 text-base shadow-lift-1 transition-[border-color,box-shadow] duration-200 placeholder:text-muted focus:border-brand focus:shadow-[0_0_0_4px_var(--brand-soft)] [&::-webkit-search-cancel-button]:hidden"
             />
             {q ? (
               <button type="button" aria-label={t('searchClear')} onClick={() => setQ('')} className="absolute end-0 top-0 grid size-11 place-items-center">
@@ -162,14 +166,16 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
           </div>
         </div>
         {found ? null : (
-          <div ref={tabs} className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-2 [scrollbar-width:none]">
+          <div ref={tabs} className="relative flex gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+            <TabGlide strip={tabs} active={active} className="rounded-full bg-brand shadow-lift-2" />
             {menu.categories.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 aria-current={active === c.id}
+                data-active={active === c.id}
                 onClick={() => jump(c.id)}
-                className={cn('press min-h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold', active === c.id ? 'bg-brand text-on-brand' : 'bg-card text-ink')}
+                className={cn('press relative min-h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold', active === c.id ? 'text-on-brand' : 'text-ink')}
               >
                 {pick(locale, c.nameEn, c.nameUr)}
               </button>
@@ -190,14 +196,14 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
           const open = isCategoryOpen(c, now, timeZone);
           const closed = open || !c.schedule ? null : t('servedFrom', { from: c.schedule.from, to: c.schedule.to });
           return (
-            <section key={c.id} id={`cat-${c.id}`} className="px-4 pt-5" aria-labelledby={`h-${c.id}`}>
+            <section key={c.id} id={`cat-${c.id}`} className="px-4 pt-7" aria-labelledby={`h-${c.id}`}>
               <div className="mb-2.5 flex items-baseline justify-between gap-3">
-                <h2 id={`h-${c.id}`} className="text-xl font-bold">
+                <h2 id={`h-${c.id}`} className="font-display text-2xl font-extrabold tracking-tight">
                   {pick(locale, c.nameEn, c.nameUr)}
                 </h2>
                 {c.schedule ? <span className="text-sm text-muted">{t('servedFrom', { from: c.schedule.from, to: c.schedule.to })}</span> : null}
               </div>
-              <div className={cn('grid gap-2.5', dense ? 'sm:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2')}>
+              <div className={cn('grid', dense ? 'gap-2.5' : 'gap-3', dense ? 'sm:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2')}>
                 {(byCategory.get(c.id) ?? []).map((i) => (
                   <ItemCard key={i.id} item={i} soldOut={soldOut.has(i.id)} closed={closed} onPick={onPick} dense={dense} />
                 ))}

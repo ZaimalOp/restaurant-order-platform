@@ -1,6 +1,6 @@
 'use client';
 
-import { ConciergeBell, LoaderCircle, Send, ShoppingBag, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ConciergeBell, Send, ShoppingBag, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
@@ -115,10 +115,10 @@ export function ChatSheet({
       }
     >
       <div className="flex min-h-full flex-col">
-        <p className="rounded-2xl rounded-ss-sm bg-sunk px-4 py-3">{locale === 'ur' ? state.ai.welcomeUr : state.ai.welcomeEn}</p>
+        <p className="enter-pop origin-top-left rounded-2xl rounded-ss-sm bg-sunk px-4 py-3">{locale === 'ur' ? state.ai.welcomeUr : state.ai.welcomeEn}</p>
         <div className="my-3 flex flex-wrap gap-2">
           {chips.map((c) => (
-            <button key={c} type="button" onClick={() => chip(c)} className="press min-h-11 rounded-full border border-line-strong bg-card px-4 text-[15px] font-semibold">
+            <button key={c} type="button" onClick={() => chip(c)} className="enter-pop press min-h-11 rounded-full border border-line-strong bg-card px-4 text-[15px] font-semibold shadow-lift-1">
               {t(`chip.${c}`)}
             </button>
           ))}
@@ -126,11 +126,11 @@ export function ChatSheet({
         <div className="space-y-4" aria-live="polite">
           {log.map((e) =>
             e.who === 'guest' ? (
-              <p key={e.id} className="ms-auto w-fit max-w-[85%] rounded-2xl rounded-se-sm bg-brand px-4 py-2.5 text-on-brand" dir="auto">
+              <p key={e.id} className="enter-pop ms-auto w-fit max-w-[85%] origin-bottom-right rounded-2xl rounded-se-sm bg-brand px-4 py-2.5 text-on-brand shadow-lift-1" dir="auto">
                 {e.text}
               </p>
             ) : (
-              <div key={e.id} className="max-w-[96%] space-y-2.5">
+              <div key={e.id} className="enter max-w-[96%] space-y-2.5">
                 {e.answer.text ? (
                   <p className="w-fit rounded-2xl rounded-ss-sm bg-sunk px-4 py-3 whitespace-pre-line" dir="auto">
                     {e.answer.text}
@@ -142,7 +142,7 @@ export function ChatSheet({
                       const item = menu.items.find((i) => i.id === id) as MenuItemView | undefined;
                       return item
                         ? [
-                            <div key={id} className="rounded-2xl border border-line">
+                            <div key={id} className="enter rounded-2xl border border-line shadow-lift-1">
                               <ItemCard item={item} soldOut={soldOut.has(id)} onPick={(i) => onOpenItem(i.id)} dense />
                             </div>,
                           ]
@@ -198,7 +198,11 @@ export function ChatSheet({
           )}
           {busy ? (
             <p role="status" className="flex items-center gap-2 text-muted">
-              <LoaderCircle className="spinner size-5" aria-hidden />
+              <span className="typing" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
               {t('thinking')}
             </p>
           ) : null}
@@ -216,7 +220,7 @@ function CartProposal({ lines, menu, done, canOrder, onAdd }: { lines: Proposal[
   const snapshot = menu as unknown as MenuSnapshot;
   const total = lines.reduce((s, l) => s + l.unitPaisa * l.quantity, 0);
   return (
-    <div className="rounded-2xl border-2 border-brand bg-card p-4">
+    <div className="enter rounded-2xl border-2 border-brand bg-card p-4 shadow-lift-2">
       <ul className="space-y-1.5">
         {lines.map((l, i) => {
           const r = priceLine(snapshot, l);

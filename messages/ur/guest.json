@@ -154,5 +154,14 @@
     },
     "chipEmpty": "اس میں ابھی کچھ نہیں۔"
   },
-  "notifiedShort": "اطلاع ہو گئی"
+  "notifiedShort": "اطلاع ہو گئی",
+  "hello": {
+    "morning": "صبح بخیر",
+    "afternoon": "خوش آمدید",
+    "evening": "شام بخیر",
+    "night": "خوش آمدید"
+  },
+  "heroAsk": "آج کیا کھائیں گے؟",
+  "picks": "ہماری پسند",
+  "pickLabel": "ہماری پسند: {name}"
 }

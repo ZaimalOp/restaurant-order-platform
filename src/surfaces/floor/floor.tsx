@@ -3,7 +3,9 @@
 import { ArrowRightLeft, Ban, BellRing, ClockAlert, Flame, Hourglass, Moon, PauseCircle, PlayCircle, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+
+import { Roll } from '@/components/motion';
 
 import { Button, Card, cn, ConfirmDialog, ErrorNote, Pill, Select, Sheet, SkeletonList, VISIT_TONE } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
@@ -48,7 +50,7 @@ function Floor() {
     <div className="grid gap-4 p-4 xl:grid-cols-[1fr_22rem]">
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{t('title')}</h1>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('title')}</h1>
           {d.qrPaused ? (
             <Button icon={PlayCircle} busy={pause.isPending} onClick={() => pause.mutate({ paused: false }, { onError: (e) => toast(errText(e), 'error') })}>
               {t('resumeBranch')}
@@ -105,18 +107,20 @@ function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; 
         <span className="text-sm font-normal text-muted">{t('open', { n: tables.filter((x) => x.visitId).length })}</span>
       </h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2.5">
-        {tables.map((x) => (
-          <button key={x.id} type="button" onClick={() => onOpen(x.id)} className={cn('press flex min-h-32 flex-col rounded-2xl border-2 p-3 text-start', x.status ? tone[x.status] : 'border-line bg-card')}>
+        {tables.map((x, n) => (
+          <button key={x.id} type="button" onClick={() => onOpen(x.id)} style={{ '--i': n } as CSSProperties} className={cn('enter-pop hover-lift flex min-h-32 flex-col rounded-2xl border-2 p-3 text-start shadow-lift-1 transition-colors duration-500', x.status ? tone[x.status] : 'border-line bg-card')}>
             <span className="flex items-start justify-between gap-2">
               <span className="text-2xl leading-none font-extrabold">{x.label}</span>
               <span className="flex gap-1">
                 {FLAG.filter((f) => x.flags[f.key]).map((f) => (
-                  <f.icon key={f.key} className={cn('size-5', f.cls)} aria-label={t(f.key)} role="img" />
+                  <f.icon key={f.key} className={cn('ring-bell-loop size-5', f.cls)} aria-label={t(f.key)} role="img" />
                 ))}
                 {x.qrPaused ? <PauseCircle className="size-5 text-s-prep" aria-label={t('tablePaused')} role="img" /> : null}
               </span>
             </span>
-            <span className="mt-1 text-sm font-semibold">{x.status ? tc(`visit.${x.status}`) : t('free')}</span>
+            <span key={x.status ?? 'free'} className="swap mt-1 origin-left text-sm font-semibold">
+              {x.status ? tc(`visit.${x.status}`) : t('free')}
+            </span>
             <span className="mt-auto flex items-end justify-between gap-2 pt-2 text-sm">
               <span className="text-muted tnum">
                 {x.since ? clockText((now - Date.parse(x.since)) / 1000) : ''}
@@ -127,7 +131,11 @@ function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; 
                   </span>
                 ) : null}
               </span>
-              {x.visitId ? <span className="font-bold tnum">{formatPaisa(x.openPaisa, locale)}</span> : null}
+              {x.visitId ? (
+                <span className="font-bold tnum">
+                  <Roll>{formatPaisa(x.openPaisa, locale)}</Roll>
+                </span>
+              ) : null}
             </span>
           </button>
         ))}

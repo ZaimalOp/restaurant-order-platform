@@ -2,7 +2,9 @@
 
 import { BellPlus, ClipboardCheck, ConciergeBell, HandPlatter, Table2, TriangleAlert, Users } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+
+import { useFlip } from '@/components/motion';
 
 import { Button, Card, cn, ConfirmDialog, EmptyState, ErrorNote, Pill, Segmented, SkeletonList, Stepper, VISIT_TONE } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
@@ -32,6 +34,7 @@ function WaiterHome() {
   const home = useStaffQuery('waiter.home');
   const shift = useShift();
   const [tab, setTab] = useState<Tab>('tasks');
+  const flip = useFlip<HTMLDivElement>();
   const now = useNow(home.data?.now);
   const d = home.data;
 
@@ -47,7 +50,7 @@ function WaiterHome() {
   return (
     <div className="mx-auto w-full max-w-2xl pb-28">
       <Presence status={d.me.status} shift={shift} push={d.push} />
-      <div className="sticky top-[61px] z-20 bg-paper px-3 py-2">
+      <div className="sticky top-[61px] z-20 bg-paper/92 px-3 py-2 backdrop-blur-lg">
         <Segmented
           label={t('title')}
           value={tab}
@@ -60,7 +63,7 @@ function WaiterHome() {
           ]}
         />
       </div>
-      <div className="space-y-3 px-3">
+      <div ref={flip} key={tab} className="enter relative space-y-3 px-3">
         {tab === 'tasks' ? <Tasks d={d} now={now} /> : null}
         {tab === 'ready' ? <Ready d={d} now={now} /> : null}
         {tab === 'approvals' ? <Approvals d={d} now={now} /> : null}
@@ -157,10 +160,10 @@ function Tasks({ d, now }: { d: Home; now: number }) {
         const Icon = REQUEST_ICON[x.kind] ?? ConciergeBell;
         const taken = x.status === 'ACCEPTED' || x.status === 'IN_PROGRESS';
         return (
-          <Card key={x.id} className={cn('p-4', x.escalation > 0 && 'border-2 border-s-alert')}>
+          <Card key={x.id} data-flip={x.id} style={x.escalation > 0 ? ({ '--halo': 'var(--s-alert)' } as CSSProperties) : undefined} className={cn('relative p-4 shadow-lift-2', x.escalation > 0 && 'halo border-2 border-s-alert')}>
             <div className="flex items-start gap-3">
-              <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', x.escalation > 0 ? 'bg-s-alert-soft text-s-alert' : 'bg-brand-soft text-brand-strong')}>
-                <Icon className="size-6" aria-hidden />
+              <span className={cn('grid size-14 shrink-0 place-items-center rounded-2xl', x.escalation > 0 ? 'bg-s-alert-soft text-s-alert' : 'bg-brand-soft text-brand-strong')}>
+                <Icon className={cn('size-7', taken ? undefined : 'ring-bell-loop')} aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <Where {...x} />
@@ -195,10 +198,10 @@ function Tasks({ d, now }: { d: Home; now: number }) {
       {d.loose.map((x) => {
         const Icon = REQUEST_ICON[x.kind] ?? ConciergeBell;
         return (
-          <Card key={x.id} className="p-4">
+          <Card key={x.id} data-flip={x.id} className="p-4 shadow-lift-2">
             <div className="flex items-start gap-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong">
-                <Icon className="size-6" aria-hidden />
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
+                <Icon className={cn('size-7', x.status === 'open' && 'ring-bell-loop')} aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <Where {...x} />
@@ -232,7 +235,7 @@ function Ready({ d, now }: { d: Home; now: number }) {
   const served = useStaffCommand('order.served', { invalidate: ['waiter.home'] });
   if (d.ready.length === 0) return <EmptyState icon={HandPlatter} title={t('noReady')} />;
   return d.ready.map((o) => (
-    <Card key={o.id} className="p-4">
+    <Card key={o.id} data-flip={o.id} className="p-4 shadow-lift-2">
       <div className="flex items-start justify-between gap-3">
         <Where {...o} />
         <Pill tone="ready">{tc(`status.${o.status}`)}</Pill>
@@ -285,7 +288,7 @@ function Approvals({ d, now }: { d: Home; now: number }) {
   return (
     <>
       {d.approvals.map((v) => (
-        <Card key={v.visitId} className="border-2 border-s-hold p-4">
+        <Card key={v.visitId} data-flip={v.visitId} className="border-2 border-s-hold p-4 shadow-lift-2">
           <div className="flex items-start justify-between gap-3">
             <Where {...v} />
             <Pill tone="hold">{tc('visit.PENDING_APPROVAL')}</Pill>
@@ -377,7 +380,7 @@ function Tables({ d, now }: { d: Home; now: number }) {
             {d.tables
               .filter((x) => x.areaId === a.id)
               .map((x) => (
-                <Card key={x.id} className="p-3">
+                <Card key={x.id} className="enter p-3">
                   <button type="button" className="flex min-h-11 w-full items-center gap-3 text-start" aria-expanded={openId === x.id} onClick={() => setOpenId(openId === x.id ? null : x.id)}>
                     <span className="grid h-11 min-w-11 place-items-center rounded-xl bg-sunk px-2 text-lg font-extrabold">{x.label}</span>
                     <span className="min-w-0 flex-1 text-sm text-muted">

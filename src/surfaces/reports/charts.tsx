@@ -3,7 +3,9 @@
 import { Info } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type CSSProperties } from 'react';
+
+import { Roll } from '@/components/motion';
 
 import { Card, cn } from '@/components/ui';
 
@@ -26,12 +28,12 @@ export function Def({ text }: { text: string }) {
 
 export function Tile({ label, value, def, hint }: { label: string; value: ReactNode; def?: string; hint?: string }) {
   return (
-    <Card className="min-w-0 p-4">
+    <Card className="enter hover-lift min-w-0 p-4">
       <p className="flex items-center justify-between gap-2 text-sm font-medium text-muted">
         {label}
         {def ? <Def text={def} /> : null}
       </p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-1 font-display text-3xl font-extrabold tracking-tight">{typeof value === 'string' ? <Roll onMount>{value}</Roll> : value}</p>
       {hint ? <p className="mt-0.5 text-sm text-muted">{hint}</p> : null}
     </Card>
   );
@@ -39,10 +41,10 @@ export function Tile({ label, value, def, hint }: { label: string; value: ReactN
 
 export function Panel({ title, hint, def, children, className }: { title: string; hint?: string; def?: string; children: ReactNode; className?: string }) {
   return (
-    <Card className={cn('min-w-0 p-4 sm:p-5', className)}>
+    <Card className={cn('enter min-w-0 p-4 sm:p-5', className)}>
       <div className="mb-4 flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold">{title}</h2>
+          <h2 className="font-display text-xl font-bold">{title}</h2>
           {hint ? <p className="text-sm text-muted">{hint}</p> : null}
         </div>
         {def ? <Def text={def} /> : null}
@@ -108,7 +110,7 @@ export function Columns({ data, format, label }: { data: { key: string; value: n
         <div className="relative flex h-full items-end gap-[2px]">
           {data.map((d, i) => (
             <div key={d.key} tabIndex={0} role="img" aria-label={d.tip} className="relative flex h-full min-w-0 flex-1 items-end justify-center outline-offset-0" onMouseEnter={() => setAt(i)} onMouseLeave={() => setAt(null)} onFocus={() => setAt(i)} onBlur={() => setAt(null)}>
-              <span className="w-full max-w-6 rounded-t-[4px] bg-viz-1" style={{ height: `${(d.value / max) * 100}%`, opacity: at === null || at === i ? 1 : 0.45 }} />
+              <span className="grow-y w-full max-w-6 rounded-t-[4px] bg-viz-1 transition-opacity duration-200" style={{ height: `${(d.value / max) * 100}%`, opacity: at === null || at === i ? 1 : 0.45, '--i': i } as CSSProperties} />
             </div>
           ))}
           {at !== null ? (
@@ -134,7 +136,7 @@ export function Bars({ data, format }: { data: { key: string; label: string; val
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
     <ul className="space-y-2.5">
-      {data.map((d) => (
+      {data.map((d, n) => (
         <li key={d.key}>
           <p className="flex justify-between gap-3 text-sm">
             <span className="min-w-0 truncate font-medium">{d.label}</span>
@@ -148,7 +150,7 @@ export function Bars({ data, format }: { data: { key: string; label: string; val
             </span>
           </p>
           <div className="mt-1 h-2.5">
-            <span className="block h-full min-w-[3px] rounded-e-[4px] bg-viz-1" style={{ width: `${(d.value / max) * 100}%` }} />
+            <span className="grow-x block h-full min-w-[3px] rounded-e-[4px] bg-viz-1" style={{ width: `${(d.value / max) * 100}%`, '--i': n } as CSSProperties} />
           </div>
         </li>
       ))}
@@ -166,7 +168,7 @@ export function SplitBar({ parts }: { parts: { label: string; value: number; cls
         {parts
           .filter((p) => p.value > 0)
           .map((p) => (
-            <span key={p.label} className={cn('rounded-[4px]', p.cls)} style={{ width: `${(p.value / total) * 100}%` }} />
+            <span key={p.label} className={cn('grow-x rounded-[4px]', p.cls)} style={{ width: `${(p.value / total) * 100}%` }} />
           ))}
       </div>
       <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-sm">

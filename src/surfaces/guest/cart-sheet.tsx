@@ -4,7 +4,8 @@ import { LoaderCircle, Pencil, ShoppingBag } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-import { Button, EmptyState, ErrorNote, Field, Sheet, Stepper, Textarea } from '@/components/ui';
+import { Roll, useFlip } from '@/components/motion';
+import { Button, cn, EmptyState, ErrorNote, Field, Sheet, Stepper, Textarea } from '@/components/ui';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
 import { findItem, priceLine, type MenuSnapshot } from '@/modules/menu/client';
@@ -25,6 +26,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
+  const list = useFlip<HTMLUListElement>();
 
   /** Never shows "sent" before the server says so. Retries reuse the same key, so nothing is ordered twice (§10.3). */
   async function place() {
@@ -76,7 +78,9 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
           <div className="space-y-3">
             <div className="flex items-baseline justify-between">
               <span className="font-semibold">{t('subtotal')}</span>
-              <span className="text-xl font-bold tnum">{formatPaisa(cart.totalPaisa, locale)}</span>
+              <span className="font-display text-2xl font-extrabold tnum">
+                <Roll>{formatPaisa(cart.totalPaisa, locale)}</Roll>
+              </span>
             </div>
             <p className="text-sm text-muted">{t('estimate')}</p>
             {error ? <ErrorNote message={error} /> : null}
@@ -91,7 +95,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
               </div>
             ) : null}
             {state.needsApproval && phase === 'idle' && !error ? <p className="text-sm text-muted">{t('needsApproval')}</p> : null}
-            <Button size="lg" className="w-full" busy={busy} disabled={!state.ordering.allowed} onClick={place}>
+            <Button size="lg" className={cn('w-full', busy && 'stripes')} busy={busy} disabled={!state.ordering.allowed} onClick={place}>
               {busy ? t('sending') : t('placeOrder')}
             </Button>
           </div>
@@ -99,14 +103,14 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
       }
     >
       {cart.lines.length === 0 ? <EmptyState icon={ShoppingBag} title={t('cartEmpty')} hint={t('cartEmptyHint')} /> : null}
-      <ul className="divide-y divide-line">
+      <ul ref={list} className="relative divide-y divide-line">
         {cart.lines.map((l) => {
           const item = findItem(menu, l.itemId);
           const priced = priceLine(menu, l);
           const name = item ? pick(locale, item.nameEn, item.nameUr) : '';
           const detail = priced.ok ? [priced.line.variant ? pick(locale, priced.line.variant.nameEn, priced.line.variant.nameUr) : null, ...priced.line.options.map((o) => pick(locale, o.option.nameEn, o.option.nameUr))].filter(Boolean).join(locale === 'ur' ? '، ' : ', ') : '';
           return (
-            <li key={l.key} className="py-3">
+            <li key={l.key} data-flip={l.key} className="bg-card py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{name}</p>
@@ -114,7 +118,9 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
                   {l.note ? <p className="text-sm text-muted italic">{l.note}</p> : null}
                   {problems[l.key] ? <p className="mt-1 text-sm font-semibold text-s-alert">{problems[l.key]}</p> : null}
                 </div>
-                <span className="shrink-0 font-semibold tnum">{formatPaisa(l.seenUnitPaisa * l.quantity, locale)}</span>
+                <span className="shrink-0 font-semibold tnum">
+                  <Roll>{formatPaisa(l.seenUnitPaisa * l.quantity, locale)}</Roll>
+                </span>
               </div>
               <div className="mt-2 flex items-center justify-between">
                 <button type="button" aria-label={`${tc('edit')}: ${name}`} disabled={busy} onClick={() => onEdit(l)} className="press flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-strong">

@@ -3,7 +3,9 @@
 import { ClipboardList, ConciergeBell, MessageCircleQuestion, ReceiptText, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+
+import { buzz, flyTo, Roll, TabGlide } from '@/components/motion';
 
 import { Button, cn, EmptyState } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
@@ -18,6 +20,7 @@ import { AssistSheet } from './assist';
 import { useGuestMenu, useGuestState, type Menu, type State } from './api';
 import { CartSheet } from './cart-sheet';
 import { OrdersView } from './orders';
+import { housePicks, Picks, Placed, Welcome } from './welcome';
 
 // Loaded when first opened, so the menu itself stays light (§10.4).
 const ChatSheet = dynamic(() => import('./chat').then((m) => m.ChatSheet), { ssr: false });
@@ -39,13 +42,18 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
   const [assistOpen, setAssistOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatEver, setChatEver] = useState(false);
+  const [placed, setPlaced] = useState<number | null>(null);
+  const cartBar = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
 
   const soldOut = useMemo(() => new Set(state.soldOut), [state.soldOut]);
   const vars = useMemo(() => brandVars(state.restaurant.color) as CSSProperties, [state.restaurant.color]);
   const openOrders = state.orders.filter((o) => !['SERVED', 'CANCELLED', 'REJECTED'].includes(o.status)).length;
+  const picks = useMemo(() => (menu ? housePicks((menu.menu as unknown as MenuView).items, soldOut) : []), [menu, soldOut]);
   const canOrder = state.ordering.allowed;
   const waiting = state.service.requests.find((r) => r.status === 'open' || r.status === 'acknowledged');
 
+  const donePlaced = useCallback(() => setPlaced(null), []);
   const openItem = useCallback(
     (id: string) => {
       const found = menu ? (findItem(menu.menu as unknown as MenuSnapshot, id) as MenuItemView | undefined) : undefined;
@@ -59,16 +67,16 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
 
   return (
     <div style={vars} className={cn('mx-auto min-h-dvh max-w-3xl', frame && 'max-w-none')}>
-      <header className="sticky top-0 z-30 border-b border-line bg-card">
+      <header className="sticky top-0 z-30 bg-card/90 shadow-lift-1 backdrop-blur-lg">
         <div className="flex items-center gap-2.5 px-4 py-2">
-          {state.restaurant.logo ? <img src={state.restaurant.logo} alt="" className="size-10 shrink-0 rounded-xl object-cover" /> : null}
+          {state.restaurant.logo ? <img src={state.restaurant.logo} alt="" className="enter-pop size-10 shrink-0 rounded-xl object-cover" /> : null}
           <div className="min-w-0 flex-1">
-            <p className="truncate leading-tight font-bold">{state.restaurant.name}</p>
+            <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">{state.restaurant.name}</p>
             <p className="truncate text-sm text-muted">{tc('table', { label: state.table })}</p>
           </div>
           {state.restaurant.languages.length > 1 ? <LanguageToggle className="min-h-10 px-2.5 text-sm" /> : null}
           {state.service.enabled ? (
-            <Button size="sm" icon={ConciergeBell} onClick={() => setAssistOpen(true)} className="min-h-11 bg-brand px-3 text-sm text-on-brand">
+            <Button size="sm" icon={ConciergeBell} onClick={() => setAssistOpen(true)} className={cn('min-h-11 bg-brand px-3 text-sm text-on-brand', waiting && 'halo overflow-visible [&_svg]:origin-top [&_svg]:animate-[ring-bell_2.6s_var(--ease-in-out)_infinite]')}>
               <span className="max-w-[5.5rem] truncate">{waiting ? (waiting.status === 'acknowledged' ? t('onTheWay') : t('notifiedShort')) : t('callWaiter')}</span>
             </Button>
           ) : null}
@@ -82,7 +90,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
       </header>
 
       {tab === 'menu' ? (
-        <main>
+        <main key="menu" className="enter">
           {state.ordering.reason ? (
             <p role="status" className="mx-4 mt-3 rounded-xl bg-s-hold-soft px-4 py-3 text-[15px] font-medium text-s-hold">
               {t.has(`closed.${state.ordering.reason}`) ? t(`closed.${state.ordering.reason}`) : t('closed.paused')}
@@ -92,6 +100,20 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
             <EmptyState icon={UtensilsCrossed} title={t('noMenu')} hint={t('noMenuHint')} />
           ) : (
             <MenuBrowser
+              intro={
+                <>
+                  <Welcome state={state} picks={picks} />
+                  {picks.length > 1 ? (
+                    <Picks
+                      items={picks}
+                      onPick={(i) => {
+                        setEditing(null);
+                        setItem(i);
+                      }}
+                    />
+                  ) : null}
+                </>
+              }
               menu={menu.menu as unknown as MenuView}
               soldOut={soldOut}
               timeZone={state.restaurant.timezone}
@@ -104,8 +126,12 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           )}
         </main>
       ) : null}
-      {tab === 'orders' ? <OrdersView token={token} state={state} refresh={refresh} onMore={() => setTab('menu')} /> : null}
-      {tab === 'bill' ? <BillView token={token} state={state} refresh={refresh} /> : null}
+      {tab === 'orders' ? <OrdersView key="orders" token={token} state={state} refresh={refresh} onMore={() => setTab('menu')} /> : null}
+      {tab === 'bill' ? (
+        <div key="bill" className="enter">
+          <BillView token={token} state={state} refresh={refresh} />
+        </div>
+      ) : null}
 
       {state.restaurant.poweredBy ? <p className="pt-6 pb-36 text-center text-sm text-muted">{tc('poweredBy', { product })}</p> : <div className="pb-32" />}
 
@@ -113,11 +139,17 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
       <div className={cn('fixed inset-x-0 bottom-0 z-30 mx-auto max-w-3xl', frame && 'max-w-none')}>
         <div className="flex items-end justify-between gap-3 px-4 pb-3">
           {tab === 'menu' && cart.count > 0 ? (
-            <button type="button" onClick={() => setCartOpen(true)} className="press flex min-h-14 flex-1 items-center gap-3 rounded-2xl bg-brand px-4 text-on-brand shadow-lg">
-              <ShoppingBag className="size-6" aria-hidden />
+            <button ref={cartBar} type="button" onClick={() => setCartOpen(true)} className="cart-in press glint flex min-h-15 flex-1 items-center gap-3 rounded-[1.35rem] bg-brand px-4 text-on-brand shadow-[var(--sheen),0_16px_34px_-10px_color-mix(in_oklab,var(--brand)_80%,black)]">
+              <span key={cart.count} className="swap grid size-10 place-items-center rounded-xl bg-black/20" aria-hidden>
+                <ShoppingBag className="size-6" />
+              </span>
               <span className="flex-1 text-start font-bold">{t('viewCart')}</span>
-              <span className="font-semibold tnum">{t('items', { n: cart.count })}</span>
-              <span className="font-bold tnum">{formatPaisa(cart.totalPaisa, locale)}</span>
+              <span className="font-semibold tnum">
+                <Roll>{t('items', { n: cart.count })}</Roll>
+              </span>
+              <span className="text-lg font-bold tnum">
+                <Roll>{formatPaisa(cart.totalPaisa, locale)}</Roll>
+              </span>
             </button>
           ) : (
             <span />
@@ -130,14 +162,15 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
                 setChatOpen(true);
               }}
               aria-label={t('ai.open')}
-              className={cn('press flex min-h-14 items-center gap-2 rounded-2xl border border-line bg-card px-4 font-semibold text-brand-strong shadow-lg', cart.count > 0 && 'px-3.5')}
+              className={cn('cart-in press flex min-h-15 items-center gap-2 rounded-[1.35rem] border border-line bg-card px-4 font-semibold text-brand-strong shadow-lift-3', cart.count > 0 && 'px-4')}
             >
-              <MessageCircleQuestion className="size-6" aria-hidden />
+              <MessageCircleQuestion className="bob size-6" aria-hidden />
               {cart.count > 0 ? null : <span>{t('ai.open')}</span>}
             </button>
           ) : null}
         </div>
-        <nav className="grid grid-cols-3 border-t border-line bg-card pb-[env(safe-area-inset-bottom)]" aria-label={t('menu')}>
+        <nav ref={nav} className="relative grid grid-cols-3 gap-1 border-t border-line bg-card/95 px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-lg" aria-label={t('menu')}>
+          <TabGlide strip={nav} active={tab} className="rounded-2xl bg-brand-soft" />
           <TabButton icon={UtensilsCrossed} label={t('menu')} active={tab === 'menu'} onClick={() => setTab('menu')} />
           <TabButton icon={ClipboardList} label={t('orders')} active={tab === 'orders'} count={openOrders} onClick={() => setTab('orders')} />
           <TabButton icon={ReceiptText} label={t('billTab')} active={tab === 'bill'} dot={state.bill !== null && state.bill.status !== 'PAID'} onClick={() => setTab('bill')} />
@@ -159,7 +192,13 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           }}
           onSubmit={(line) => {
             if (editing) cart.replace(editing.key, line);
-            else cart.add(line, state.ordering.maxQty);
+            else {
+              cart.add(line, state.ordering.maxQty);
+              buzz(12);
+              const photo = document.querySelector('[data-sheet-photo]');
+              // The bar appears with the first dish, so wait until it is there to fly into.
+              requestAnimationFrame(() => requestAnimationFrame(() => flyTo(photo, cartBar.current)));
+            }
             setItem(null);
             if (editing) setCartOpen(true);
             setEditing(null);
@@ -184,12 +223,15 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           onPlaced={(n, pending) => {
             setCartOpen(false);
             setTab('orders');
+            setPlaced(n);
+            buzz(30);
             toast(pending ? t('orderedPending', { n }) : t('ordered', { n }), 'ok', 4500);
             window.scrollTo({ top: 0 });
             void refresh();
           }}
         />
       ) : null}
+      {placed !== null ? <Placed number={placed} onDone={donePlaced} /> : null}
       <AssistSheet token={token} open={assistOpen} onOpenChange={setAssistOpen} state={state} refresh={refresh} />
       {chatEver && menu ? (
         <ChatSheet token={token} open={chatOpen} onOpenChange={setChatOpen} state={state} menu={menu.menu as unknown as MenuView} onOpenItem={openItem} onAddLines={(lines) => lines.forEach((l) => cart.add(l, state.ordering.maxQty))} onCallWaiter={() => void refresh()} />
@@ -200,11 +242,17 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
 
 function TabButton({ icon: Icon, label, active, count, dot, onClick }: { icon: typeof ClipboardList; label: string; active: boolean; count?: number; dot?: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-current={active ? 'page' : undefined} onClick={onClick} className={cn('relative flex min-h-15 flex-col items-center justify-center gap-0.5 text-sm font-semibold', active ? 'text-brand-strong' : 'text-muted')}>
+    <button type="button" data-active={active} aria-current={active ? 'page' : undefined} onClick={onClick} className={cn('press relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm font-semibold', active ? 'text-brand-strong' : 'text-muted')}>
       <span className="relative">
-        <Icon className="size-6" aria-hidden />
-        {count ? <span className="absolute -end-2.5 -top-1.5 min-w-5 rounded-full bg-s-new px-1 text-center text-xs leading-5 text-white tnum">{count}</span> : null}
-        {dot ? <span className="absolute -end-1 -top-0.5 size-2.5 rounded-full bg-s-prep" aria-hidden /> : null}
+        <span key={String(active)} className={cn('block', active && 'nav-hop')}>
+          <Icon className="size-6" aria-hidden />
+        </span>
+        {count ? (
+          <span key={count} className="swap absolute -end-2.5 -top-1.5 min-w-5 rounded-full bg-s-new px-1 text-center text-xs leading-5 text-white tnum">
+            {count}
+          </span>
+        ) : null}
+        {dot ? <span className="live-dot absolute -end-1.5 -top-1 text-s-prep" aria-hidden /> : null}
       </span>
       {label}
     </button>

@@ -4,6 +4,8 @@ import { Banknote, Copy, CreditCard, HandCoins, Hourglass, Percent, Plus, Printe
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 
+import { Roll, useFlip } from '@/components/motion';
+
 import { BILL_TONE, Button, Card, Chit, cn, ConfirmDialog, EmptyState, ErrorNote, Field, IconButton, Input, Modal, MoneyField, ORDER_TONE, Pill, Segmented, Select, SkeletonList, Table, Td, TextField, VISIT_TONE } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
@@ -96,13 +98,13 @@ function Claims({ d, now, onOpen }: { d: Board; now: number; onOpen: (id: string
   return (
     <div className="mb-4">
       <h2 className="mb-2 flex items-center gap-2 font-bold">
-        <Hourglass className="size-5 text-s-hold" aria-hidden />
+        <Hourglass className="hourglass size-5 text-s-hold" aria-hidden />
         {t('claims')}
         <span className="rounded-full bg-s-hold px-2 text-sm text-white tnum">{d.claims.length}</span>
       </h2>
       <div className="space-y-2">
         {d.claims.map((c) => (
-          <Card key={c.id} className="border-2 border-s-hold p-3">
+          <Card key={c.id} className="enter-drop border-2 border-s-hold p-3 shadow-lift-2">
             <button type="button" className="block w-full text-start font-semibold" onClick={() => c.visitId && onOpen(c.visitId)}>
               {t('claimLine', { table: c.table, amount: formatPaisa(c.amountPaisa, locale) })}
             </button>
@@ -152,16 +154,17 @@ function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: 
     .filter((x) => x.visitId)
     .filter((x) => !needle || x.label.toLowerCase() === needle || x.label.toLowerCase().startsWith(needle) || x.orders.some((n) => String(n) === needle) || String(x.bill?.number ?? '') === needle)
     .sort((a, b) => (rank[a.status ?? ''] ?? 9) - (rank[b.status ?? ''] ?? 9) || Date.parse(a.since ?? '') - Date.parse(b.since ?? ''));
+  const flip = useFlip<HTMLUListElement>();
   if (!open.length) return <EmptyState icon={ReceiptText} title={t('noOpen')} hint={t('noOpenHint')} />;
   return (
-    <ul className="space-y-2">
+    <ul ref={flip} className="relative space-y-2">
       {open.map((x) => (
-        <li key={x.id}>
+        <li key={x.id} data-flip={x.id}>
           <button
             type="button"
             onClick={() => onOpen(x.visitId!)}
             aria-current={selected === x.visitId}
-            className={cn('press flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-3 text-start', selected === x.visitId ? 'border-brand' : x.status === 'BILL_REQUESTED' ? 'border-s-alert' : 'border-transparent')}
+            className={cn('hover-lift flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-3 text-start shadow-lift-1', selected === x.visitId ? 'border-brand shadow-lift-2' : x.status === 'BILL_REQUESTED' ? 'border-s-alert' : 'border-transparent')}
           >
             <span className="grid h-12 min-w-12 place-items-center rounded-xl bg-sunk px-2 text-xl font-extrabold">{x.label}</span>
             <span className="min-w-0 flex-1">
@@ -172,7 +175,9 @@ function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: 
               </span>
             </span>
             <span className="text-end">
-              <span className="block text-lg font-bold tnum">{formatPaisa(x.bill && x.bill.status !== 'DRAFT' ? x.bill.totalPaisa - x.bill.paidPaisa : x.runningPaisa, locale)}</span>
+              <span className="block text-lg font-bold tnum">
+                <Roll>{formatPaisa(x.bill && x.bill.status !== 'DRAFT' ? x.bill.totalPaisa - x.bill.paidPaisa : x.runningPaisa, locale)}</Roll>
+              </span>
               {x.bill && x.bill.status !== 'DRAFT' ? <span className="text-sm text-muted">{tc('billNumber', { n: x.bill.number })}</span> : null}
             </span>
           </button>
@@ -200,10 +205,10 @@ function Visit({ visitId, now, onBack }: { visitId: string; now: number; onBack:
   const perms = new Set(me.data?.permissions ?? []);
   const editable = d.visit.status === 'OPEN' || d.visit.status === 'BILL_REQUESTED';
   return (
-    <div className="mx-auto max-w-5xl p-4">
+    <div className="enter mx-auto max-w-5xl p-4">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <IconButton label={tc('back')} icon={X} onClick={onBack} className="lg:hidden" />
-        <h1 className="text-2xl font-extrabold">{tc('table', { label: d.visit.table })}</h1>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">{tc('table', { label: d.visit.table })}</h1>
         <Pill tone={VISIT_TONE[d.visit.status] ?? 'done'}>{tc(`visit.${d.visit.status}`)}</Pill>
         <span className="text-sm text-muted">
           {t('opened', { time: clockText((now - Date.parse(d.visit.createdAt)) / 1000) })}

@@ -4,8 +4,9 @@ import { BarChart3, ChefHat, ConciergeBell, Lock, Menu as MenuIcon, Settings2, S
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { TabGlide } from '@/components/motion';
 import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
@@ -65,6 +66,7 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
   const org = useStaffQuery('me.org', undefined, { staleTime: 300_000, enabled: !api.pane });
   const [open, setOpen] = useState(false);
+  const nav = useRef<HTMLElement>(null);
 
   if (me.isPending) {
     return (
@@ -91,13 +93,14 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
       {me.data.org.status === 'suspended' ? <div className="bg-s-alert px-4 py-1.5 text-center text-sm font-semibold text-white">{t('suspended')}</div> : null}
       <StaleBanner />
       {api.pane ? null : (
-        <header className="no-print sticky top-0 z-30 border-b border-line bg-card">
+        <header className="no-print sticky top-0 z-30 border-b border-line bg-card/92 shadow-lift-1 backdrop-blur-lg">
           <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
             <div className="min-w-0 flex-1 sm:flex-none">
-              <p className="truncate leading-tight font-bold">{me.data.org.name}</p>
+              <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">{me.data.org.name}</p>
               <BranchSwitcher branches={org.data?.branches ?? []} current={api.branch} screen={screen} org={api.org} label={me.data.branch.name} />
             </div>
-            <nav className="mx-auto hidden items-center gap-1 md:flex" aria-label={t('menu')}>
+            <nav ref={nav} className="relative mx-auto hidden items-center gap-1 md:flex" aria-label={t('menu')}>
+              <TabGlide strip={nav} active={path} className="rounded-xl bg-brand-soft" />
               {links.map((s) => (
                 <NavLink key={s.key} href={`${base}/${s.key}`} icon={s.icon} active={path.startsWith(`${base}/${s.key}`)} label={t(`nav.${s.key}`)} />
               ))}
@@ -117,7 +120,7 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
             </div>
           </div>
           {open ? (
-            <div className="border-t border-line px-4 py-3">
+            <div className="enter border-t border-line px-4 py-3">
               <nav className="mb-3 grid grid-cols-2 gap-2 md:hidden" aria-label={t('menu')}>
                 {links.map((s) => (
                   <NavLink key={s.key} href={`${base}/${s.key}`} icon={s.icon} active={path.startsWith(`${base}/${s.key}`)} label={t(`nav.${s.key}`)} wide />
@@ -138,7 +141,7 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
         </header>
       )}
       <IdleLock minutes={screen === 'cashier' || screen === 'floor' || screen === 'admin' || screen === 'reports' ? me.data.autoLockMinutes : 0} hasPin={me.data.hasPin && !api.pane} />
-      <main className="flex min-h-0 flex-1 flex-col">{allowed ? children : <EmptyState icon={Lock} title={t('denied')} hint={t('deniedHint')} />}</main>
+      <main className="enter flex min-h-0 flex-1 flex-col">{allowed ? children : <EmptyState icon={Lock} title={t('denied')} hint={t('deniedHint')} />}</main>
     </div>
   );
 }
@@ -160,9 +163,10 @@ function NavLink({ href, icon: Icon, label, active, wide }: { href: string; icon
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={cn('press flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold', active ? 'bg-brand-soft text-brand-strong' : 'text-muted hover:bg-sunk hover:text-ink', wide && 'border border-line')}
+      data-active={active}
+      className={cn('press relative flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold', active ? 'text-brand-strong' : 'text-muted hover:text-ink', wide && 'border border-line', wide && active && 'bg-brand-soft')}
     >
-      <Icon className="size-5 shrink-0" aria-hidden />
+      <Icon className={cn('size-5 shrink-0', active && 'nav-hop')} aria-hidden />
       {label}
     </Link>
   );
@@ -260,9 +264,9 @@ function IdleLock({ minutes, hasPin }: { minutes: number; hasPin: boolean }) {
   }, [minutes, hasPin]);
   if (!locked) return null;
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('title')} className="fixed inset-0 z-[70] grid place-items-center bg-[#0e1a1b] p-4 text-white">
+    <div role="dialog" aria-modal="true" aria-label={t('title')} className="tile fixed inset-0 z-[70] grid place-items-center p-4 text-white">
       <form
-        className="w-full max-w-xs space-y-4 text-center"
+        className="enter-pop w-full max-w-xs space-y-4 text-center"
         onSubmit={async (e) => {
           e.preventDefault();
           try {

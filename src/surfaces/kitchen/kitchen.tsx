@@ -1,8 +1,10 @@
 'use client';
 
-import { Check, ChefHat, Ellipsis, Flame, Printer, QrCode, RotateCcw, Sparkles, User, Utensils } from 'lucide-react';
+import { Bell, Check, ChefHat, CircleCheck, Ellipsis, Flame, Printer, QrCode, RotateCcw, Sparkles, User, Utensils } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+
+import { Ring, Roll, useFlip } from '@/components/motion';
 
 import { Button, cn, ConfirmDialog, EmptyState, ErrorNote, Modal, Pill, Segmented, Select, SkeletonList, Toggle } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
@@ -51,6 +53,7 @@ function KitchenBoard() {
   const [tab, setTab] = useState<'new' | 'progress' | 'ready'>('new');
   const [soldOut, setSoldOut] = useState(false);
   const [flash, setFlash] = useState<Set<string>>(new Set());
+  const flip = useFlip<HTMLDivElement>();
   const board = useStaffQuery('kitchen.board', station ? { stationId: station } : undefined);
   const now = useNow(board.data?.now);
   const newIds = useMemo(() => board.data?.tickets.filter((x) => x.status === 'NEW').map((x) => x.id), [board.data]);
@@ -114,17 +117,25 @@ function KitchenBoard() {
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 p-3 lg:grid-cols-3">
+      <div ref={flip} className="relative grid min-h-0 flex-1 gap-4 p-3 lg:grid-cols-3">
         {(['new', 'progress', 'ready'] as const).map((k) => (
           <section key={k} aria-label={title[k]} className={cn('flex min-w-0 flex-col', tab !== k && 'max-lg:hidden')}>
-            <h2 className="mb-2 hidden items-center gap-2 px-1 text-lg font-bold lg:flex">
+            <h2 className="mb-2 hidden items-center gap-2.5 px-1 font-display text-xl font-extrabold tracking-tight lg:flex">
+              <span className={cn('grid size-9 place-items-center rounded-xl', { new: 'bg-s-new-soft text-s-new', progress: 'bg-s-prep-soft text-s-prep', ready: 'bg-s-ready-soft text-s-ready' }[k])} aria-hidden>
+                {k === 'new' ? <Bell key={live.new.length} className="ring-bell size-5" /> : k === 'progress' ? <Flame className={cn('size-5', live.progress.length && 'flicker')} /> : <CircleCheck key={live.ready.length} className="swap size-5" />}
+              </span>
               {title[k]}
-              <span className="rounded-full bg-sunk px-2.5 text-base tnum">{live[k].length}</span>
+              <span key={live[k].length} className="swap ms-auto rounded-full bg-sunk px-3 py-0.5 text-base tnum">
+                {live[k].length}
+              </span>
             </h2>
+            <div aria-hidden className="rail mb-3 hidden lg:block" />
             <div className="space-y-3">
               {columns[k].length === 0 ? <EmptyState icon={ChefHat} title={empty[k]} /> : null}
               {columns[k].map((ticket) => (
-                <TicketCard key={ticket.id} ticket={ticket} board={data} now={now} flash={flash.has(ticket.id)} />
+                <div key={ticket.id} data-flip={ticket.id}>
+                  <TicketCard ticket={ticket} board={data} now={now} flash={flash.has(ticket.id)} />
+                </div>
               ))}
             </div>
           </section>
@@ -153,7 +164,8 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
   return (
     <article
       aria-label={`${tc('orderNumber', { n: ticket.orderNumber })}, ${t('table', { label: ticket.table })}`}
-      className={cn('rounded-2xl border-2 bg-card', flash && 'flash', u === 'overdue' ? 'border-s-alert' : u === 'soon' ? 'border-s-prep' : 'border-line', ticket.status === 'CANCELLED' && 'opacity-60')}
+      style={u === 'overdue' ? ({ '--halo': 'var(--s-alert)' } as CSSProperties) : undefined}
+      className={cn('relative rounded-2xl border-2 bg-card shadow-lift-2 transition-[border-color] duration-500', flash && 'flash hang', u === 'overdue' ? 'halo border-s-alert' : u === 'soon' ? 'border-s-prep' : 'border-line', ticket.status === 'CANCELLED' && 'opacity-60')}
     >
       <header className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
@@ -181,7 +193,10 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
             <Pill tone="alert">{t('cancelled')}</Pill>
           ) : (
             <>
-              <p className={cn('text-2xl font-bold tnum', u === 'overdue' ? 'text-s-alert' : u === 'soon' ? 'text-s-prep' : 'text-ink')}>{clockText(done && ticket.readyAt ? (Date.parse(ticket.readyAt) - Date.parse(ticket.createdAt)) / 1000 : elapsed)}</p>
+              <p className={cn('flex items-center justify-end gap-2.5 text-2xl font-bold tnum', u === 'overdue' ? 'text-s-alert' : u === 'soon' ? 'text-s-prep' : 'text-ink')}>
+                {done ? null : <Ring value={elapsed / (board.config.overdueAfterMinutes * 60)} size={30} stroke={5} className={u === 'ok' ? 'text-brand' : undefined} />}
+                {clockText(done && ticket.readyAt ? (Date.parse(ticket.readyAt) - Date.parse(ticket.createdAt)) / 1000 : elapsed)}
+              </p>
               {u !== 'ok' ? <p className={cn('text-sm font-bold', u === 'overdue' ? 'text-s-alert' : 'text-s-prep')}>{u === 'overdue' ? t('overdue') : t('soon')}</p> : null}
             </>
           )}
@@ -194,7 +209,9 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
           const name = pick(locale, i.nameEn, i.nameUr);
           return (
             <li key={i.id} className={cn('flex gap-3 py-3', off && 'text-muted line-through')}>
-              <span className="min-w-11 text-[30px] leading-none font-extrabold text-brand-strong tnum">{i.quantity}×</span>
+              <span className="min-w-11 text-[30px] leading-none font-extrabold text-brand-strong tnum">
+                <Roll>{`${i.quantity}×`}</Roll>
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[21px] leading-tight font-bold">
                   {name}
@@ -215,7 +232,7 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
                   onClick={() => itemReady.mutate({ ticketItemId: i.ticketItemId, ready: i.ticketItemStatus !== 'ready' }, { onError: (e) => toast(errText(e), 'error') })}
                   className={cn('press grid size-14 shrink-0 place-items-center rounded-xl border-2', i.ticketItemStatus === 'ready' ? 'border-s-ready bg-s-ready-soft text-s-ready' : 'border-line-strong text-muted')}
                 >
-                  <Check className="size-7" aria-hidden />
+                  <Check key={i.ticketItemStatus} className="draw-check size-7" aria-hidden />
                 </button>
               ) : null}
             </li>

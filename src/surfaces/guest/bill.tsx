@@ -103,9 +103,9 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
   return (
     <main className="space-y-5 px-4 pt-5">
       {bill.status === 'PAID' ? (
-        <div className="rounded-2xl bg-s-ready-soft px-5 py-5 text-center text-s-ready" role="status">
-          <CircleCheck className="mx-auto mb-1 size-10" aria-hidden />
-          <p className="text-2xl font-bold">{t('thankYou')}</p>
+        <div className="enter-pop rounded-3xl bg-s-ready-soft px-5 py-7 text-center text-s-ready shadow-lift-1" role="status">
+          <CircleCheck className="draw-check swap mx-auto mb-2 size-14" aria-hidden />
+          <p className="font-display text-3xl font-extrabold">{t('thankYou')}</p>
           <p>{t('paidHint')}</p>
         </div>
       ) : null}
@@ -119,9 +119,9 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
           {state.feedback.ask ? <Feedback token={token} refresh={refresh} /> : null}
         </>
       ) : claim?.status === 'CLAIMED' ? (
-        <div className="rounded-2xl bg-s-hold-soft px-5 py-5 text-s-hold" role="status">
+        <div className="enter rounded-3xl bg-s-hold-soft px-5 py-5 text-s-hold shadow-lift-1" role="status">
           <p className="flex items-center gap-2 text-lg font-bold">
-            <Hourglass className="size-6" aria-hidden />
+            <Hourglass className="hourglass size-6" aria-hidden />
             {t('waitingConfirm')}
           </p>
           <p className="mt-1">{t('waitingConfirmHint')}</p>
@@ -142,13 +142,13 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
               const Icon = ICON[m.type as keyof typeof ICON] ?? Banknote;
               const active = method?.type === m.type && method.id === m.id;
               return (
-                <div key={`${m.type}-${m.id}`} className={cn('rounded-2xl border bg-card', active ? 'border-brand' : 'border-line')}>
-                  <button type="button" aria-expanded={active} onClick={() => setMethod(active ? null : m)} className="press flex min-h-14 w-full items-center gap-3 px-4 text-start font-semibold">
+                <div key={`${m.type}-${m.id}`} className={cn('enter rounded-3xl border-2 bg-card transition-[border-color,box-shadow] duration-200', active ? 'border-brand shadow-lift-2' : 'border-line shadow-lift-1')}>
+                  <button type="button" aria-expanded={active} onClick={() => setMethod(active ? null : m)} className="press flex min-h-16 w-full items-center gap-3 px-4 text-start text-lg font-semibold">
                     <Icon className="size-6 text-brand-strong" aria-hidden />
                     <MethodName m={m} />
                   </button>
                   {active ? (
-                    <div className="border-t border-line px-4 py-4">
+                    <div className="enter border-t border-line px-4 py-4">
                       {m.type === 'cash' ? <p>{t('payCash')}</p> : null}
                       {m.type === 'card_counter' ? <p>{t('payCard')}</p> : null}
                       {m.type === 'static_qr' ? <StaticQr token={token} m={m} amount={formatPaisa(left, locale)} billNumber={bill.number} refresh={refresh} /> : null}
@@ -271,7 +271,7 @@ function Feedback({ token, refresh }: { token: string; refresh: () => Promise<vo
       <div className="my-3 flex justify-center gap-1" role="radiogroup" aria-label={t('feedbackTitle')}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t('stars', { n })} onClick={() => setRating(n)} className="press grid size-12 place-items-center">
-            <Star className={cn('size-8', n <= rating ? 'fill-saffron text-saffron' : 'text-line-strong')} aria-hidden />
+            <Star key={String(n <= rating)} className={cn('size-9', n <= rating ? 'swap fill-saffron text-saffron' : 'text-line-strong')} style={{ animationDelay: `${n * 50}ms` }} aria-hidden />
           </button>
         ))}
       </div>

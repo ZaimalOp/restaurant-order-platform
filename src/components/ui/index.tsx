@@ -3,20 +3,21 @@
 import { AlertTriangle, Bell, Check, CircleCheck, Flame, Hourglass, LoaderCircle, X, type LucideIcon } from 'lucide-react';
 import { Dialog as RDialog, Switch as RSwitch } from 'radix-ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
+import { Roll, TabGlide, useDragDismiss } from '../motion';
 import { cn } from './cn';
 
 export { cn };
 
 // ── Buttons ─────────────────────────────────────────────────────────────────
 const variants = {
-  primary: 'bg-brand text-on-brand hover:bg-brand-strong border border-transparent',
-  secondary: 'bg-card text-ink border border-line-strong hover:bg-sunk',
+  primary: 'glint bg-brand text-on-brand hover:bg-brand-strong border border-transparent shadow-[var(--sheen),0_8px_18px_-8px_color-mix(in_oklab,var(--brand)_70%,transparent)]',
+  secondary: 'bg-card text-ink border border-line-strong hover:bg-sunk shadow-lift-1',
   ghost: 'bg-transparent text-ink border border-transparent hover:bg-sunk',
-  danger: 'bg-s-alert text-white border border-transparent hover:opacity-90',
+  danger: 'glint bg-s-alert text-white border border-transparent shadow-[var(--sheen),0_8px_18px_-8px_rgb(185_28_28/0.7)]',
   quietDanger: 'bg-card text-s-alert border border-s-alert hover:bg-s-alert-soft',
-  ready: 'bg-s-ready text-white border border-transparent hover:opacity-90',
+  ready: 'glint bg-s-ready text-white border border-transparent shadow-[var(--sheen),0_8px_18px_-8px_color-mix(in_oklab,var(--s-ready)_70%,transparent)]',
 } as const;
 const sizes = {
   sm: 'min-h-9 px-3 text-sm rounded-lg gap-1.5',
@@ -56,7 +57,7 @@ export function IconButton({ label, icon: Icon, className, ...rest }: Omit<Butto
 
 // ── Surfaces ────────────────────────────────────────────────────────────────
 export function Card({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-2xl border border-line bg-card', className)} {...rest} />;
+  return <div className={cn('rounded-2xl border border-line bg-card shadow-lift-1', className)} {...rest} />;
 }
 
 /** Paper slip with a torn lower edge: orders, tickets, bills. */
@@ -72,8 +73,8 @@ export function PageHeader({ title, hint, children }: { title: string; hint?: st
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-balance">{title}</h1>
-        {hint ? <p className="mt-1 max-w-[65ch] text-muted">{hint}</p> : null}
+        <h1 className="enter font-display text-3xl font-bold tracking-tight text-balance">{title}</h1>
+        {hint ? <p className="enter mt-1 max-w-[65ch] text-muted" style={{ '--i': 1 } as React.CSSProperties}>{hint}</p> : null}
       </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </div>
@@ -82,7 +83,7 @@ export function PageHeader({ title, hint, children }: { title: string; hint?: st
 
 export function Section({ title, hint, children, action, className }: { title: string; hint?: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <Card className={cn('p-4 sm:p-5', className)}>
+    <Card className={cn('enter p-4 sm:p-5', className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-bold">{title}</h2>
@@ -109,8 +110,8 @@ const tones: Record<Tone, { cls: string; icon: LucideIcon }> = {
 export function Pill({ tone, children, className, icon }: { tone: Tone; children: ReactNode; className?: string; icon?: LucideIcon }) {
   const Icon = icon ?? tones[tone].icon;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold whitespace-nowrap', tones[tone].cls, className)}>
-      <Icon className="size-4 shrink-0" aria-hidden />
+    <span key={tone} className={cn('swap inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold whitespace-nowrap', tones[tone].cls, className)}>
+      <Icon className={cn('size-4 shrink-0', tone === 'prep' && !icon && 'flicker', tone === 'new' && !icon && 'ring-bell')} aria-hidden />
       {children}
     </span>
   );
@@ -150,8 +151,12 @@ export function SkeletonList({ rows = 4, className }: { rows?: number; className
 export function EmptyState({ title, hint, icon: Icon, children }: { title: string; hint?: string; icon?: LucideIcon; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      {Icon ? <Icon className="mb-1 size-9 text-line-strong" aria-hidden /> : null}
-      <p className="font-semibold">{title}</p>
+      {Icon ? (
+        <span className="enter-pop mb-3 grid size-20 place-items-center rounded-full bg-brand-soft text-brand-strong" aria-hidden>
+          <Icon className="bob size-9" />
+        </span>
+      ) : null}
+      <p className="font-display text-lg font-bold">{title}</p>
       {hint ? <p className="max-w-[46ch] text-sm text-muted">{hint}</p> : null}
       {children ? <div className="mt-3">{children}</div> : null}
     </div>
@@ -176,7 +181,7 @@ export function ErrorNote({ message, onRetry, className }: { message: string; on
 }
 
 // ── Form fields ─────────────────────────────────────────────────────────────
-const inputCls = 'w-full min-h-11 rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink placeholder:text-muted disabled:opacity-60 aria-invalid:border-s-alert';
+const inputCls = 'w-full min-h-11 rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink placeholder:text-muted transition-[border-color,box-shadow] duration-200 focus:border-brand focus:shadow-[0_0_0_4px_var(--brand-soft)] disabled:opacity-60 aria-invalid:border-s-alert';
 
 export function Field({ label, hint, error, children, className }: { label: string; hint?: string; error?: string; children: (p: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) => ReactNode; className?: string }) {
   const id = useId();
@@ -265,28 +270,31 @@ export function Toggle({ label, hint, checked, onChange, disabled }: { label: st
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="relative mt-0.5 h-7 w-12 shrink-0 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-brand disabled:opacity-50"
+        className="group/sw relative mt-0.5 h-7 w-12 shrink-0 rounded-full bg-line-strong shadow-[inset_0_2px_4px_rgb(0_0_0/0.18)] transition-colors duration-200 data-[state=checked]:bg-brand disabled:opacity-50"
       >
-        <RSwitch.Thumb className="block size-5 translate-x-1 rounded-full bg-white transition-transform data-[state=checked]:translate-x-6 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-6" />
+        <RSwitch.Thumb className="block size-5 translate-x-1 rounded-full bg-white shadow-md transition-transform duration-[380ms] [transition-timing-function:var(--spring)] data-[state=checked]:translate-x-6 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-6" />
       </RSwitch.Root>
     </div>
   );
 }
 
 export function Segmented<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; className?: string }) {
+  const strip = useRef<HTMLDivElement>(null);
   return (
-    <div role="tablist" aria-label={label} className={cn('flex gap-1 overflow-x-auto rounded-xl bg-sunk p-1', className)}>
+    <div ref={strip} role="tablist" aria-label={label} className={cn('relative flex gap-1 overflow-x-auto rounded-xl bg-sunk p-1 [scrollbar-width:none]', className)}>
+      <TabGlide strip={strip} active={value} className="rounded-lg bg-card shadow-lift-1" />
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="tab"
           aria-selected={o.value === value}
+          data-active={o.value === value}
           onClick={() => onChange(o.value)}
-          className={cn('press min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold whitespace-nowrap', o.value === value ? 'bg-card text-ink shadow-sm' : 'text-muted hover:text-ink')}
+          className={cn('press relative min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold whitespace-nowrap', o.value === value ? 'text-ink' : 'text-muted hover:text-ink')}
         >
           {o.label}
-          {o.count ? <span className={cn('ms-1.5 rounded-full px-1.5 py-0.5 text-xs tnum', o.value === value ? 'bg-brand text-on-brand' : 'bg-card')}>{o.count}</span> : null}
+          {o.count ? <span key={o.count} className={cn('swap ms-1.5 inline-block rounded-full px-1.5 py-0.5 text-xs tnum', o.value === value ? 'bg-brand text-on-brand' : 'bg-card')}>{o.count}</span> : null}
         </button>
       ))}
     </div>
@@ -315,17 +323,20 @@ function CloseX() {
 
 /** Bottom sheet on phones. */
 export function Sheet({ open, onOpenChange, title, hint, children, footer, className }: OverlayProps) {
+  const { ref, handle } = useDragDismiss<HTMLDivElement>(() => onOpenChange(false));
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
         <RDialog.Overlay className="overlay" />
         <RDialog.Content
-          className={cn('sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-3xl bg-card outline-none', className)}
+          ref={ref}
+          className={cn('sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-[1.75rem] bg-card shadow-lift-3 outline-none', className)}
           {...(hint ? {} : { 'aria-describedby': undefined })}
         >
-          <div className="flex items-start justify-between gap-2 border-b border-line py-2 ps-5 pe-2">
+          <div {...handle} className="relative flex touch-none items-start justify-between gap-2 border-b border-line pt-4 pb-2 ps-5 pe-2">
+            <span aria-hidden className="absolute start-1/2 top-2 h-1.5 w-11 -translate-x-1/2 rounded-full bg-line rtl:translate-x-1/2" />
             <div className="min-w-0 pt-2">
-              <RDialog.Title className="text-lg font-bold">{title}</RDialog.Title>
+              <RDialog.Title className="font-display text-xl font-bold">{title}</RDialog.Title>
               {hint ? <RDialog.Description className="text-sm text-muted">{hint}</RDialog.Description> : null}
             </div>
             <CloseX />
@@ -345,12 +356,12 @@ export function Modal({ open, onOpenChange, title, hint, children, footer, class
         <RDialog.Overlay className="overlay" />
         <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center p-3">
           <RDialog.Content
-            className={cn('modal pointer-events-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-2xl bg-card outline-none', className)}
+            className={cn('modal pointer-events-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-3xl bg-card shadow-lift-3 outline-none', className)}
             {...(hint ? {} : { 'aria-describedby': undefined })}
           >
             <div className="flex items-start justify-between gap-2 border-b border-line py-2 ps-5 pe-2">
               <div className="min-w-0 py-2">
-                <RDialog.Title className="text-lg font-bold">{title}</RDialog.Title>
+                <RDialog.Title className="font-display text-xl font-bold">{title}</RDialog.Title>
                 {hint ? <RDialog.Description className="text-sm text-muted">{hint}</RDialog.Description> : null}
               </div>
               <CloseX />
@@ -447,7 +458,7 @@ export function Stepper({ value, onChange, min = 1, max = 20, label }: { value: 
         −
       </button>
       <span className="min-w-8 text-center text-lg font-bold tnum" aria-live="polite">
-        {value}
+        <Roll>{String(value)}</Roll>
       </span>
       <button type="button" aria-label={t('more')} disabled={value >= max} onClick={() => onChange(value + 1)} className="press grid size-11 place-items-center text-2xl leading-none disabled:opacity-30">
         +
@@ -469,7 +480,7 @@ export function Table({ head, children, className }: { head: string[]; children:
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
+        <tbody className="divide-y divide-line [&>tr]:transition-colors [&>tr:hover]:bg-sunk/60">{children}</tbody>
       </table>
     </div>
   );

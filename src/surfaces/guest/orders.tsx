@@ -1,9 +1,10 @@
 'use client';
 
-import { ClipboardList } from 'lucide-react';
+import { Bell, CircleCheck, ClipboardList, Flame, UtensilsCrossed } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 
+import { useFlip } from '@/components/motion';
 import { Button, Chit, cn, ConfirmDialog, EmptyState, ORDER_TONE, Pill } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
@@ -11,6 +12,7 @@ import { formatPaisa } from '@/core/money';
 import { GuestError, guestCommand, type State } from './api';
 
 const STEPS = ['SUBMITTED', 'PREPARING', 'READY', 'SERVED'] as const;
+const STEP_ICON = [Bell, Flame, CircleCheck, UtensilsCrossed] as const;
 const REACHED: Record<string, number> = { PENDING_APPROVAL: -1, SUBMITTED: 0, ACCEPTED: 0, PREPARING: 1, READY: 2, PICKED_UP: 2, SERVED: 3 };
 
 export function OrdersView({ token, state, refresh, onMore }: { token: string; state: State; refresh: () => Promise<void>; onMore: () => void }) {
@@ -21,11 +23,12 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
   const [cancel, setCancel] = useState<{ id: string; number: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const orders = [...state.orders].reverse();
+  const list = useFlip<HTMLDivElement>();
 
   return (
-    <main className="px-4 pt-5">
+    <main className="enter px-4 pt-5">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t('orders')}</h1>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('orders')}</h1>
         {state.ordering.allowed ? (
           <Button variant="secondary" onClick={onMore}>
             {t('orderMore')}
@@ -33,27 +36,39 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
         ) : null}
       </div>
       {orders.length === 0 ? <EmptyState icon={ClipboardList} title={t('ordersEmpty')} hint={t('ordersEmptyHint')} /> : null}
-      <div className="space-y-4">
-        {orders.map((o) => {
+      <div ref={list} className="relative space-y-4">
+        {orders.map((o, n) => {
           const at = REACHED[o.status] ?? -2;
           const ended = o.status === 'REJECTED' || o.status === 'CANCELLED';
           return (
-            <Chit key={o.id}>
+            <div key={o.id} data-flip={o.id} className="print-in" style={{ '--i': n } as CSSProperties}>
+            <Chit>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-lg font-bold">{tc('orderNumber', { n: o.number })}</p>
+                <p className="font-display text-xl font-extrabold">{tc('orderNumber', { n: o.number })}</p>
                 <Pill tone={ORDER_TONE[o.status] ?? 'new'}>{tc(`status.${o.status}`)}</Pill>
               </div>
               {ended ? (
                 o.reason ? <p className="mt-2 text-sm font-medium text-s-alert">{o.reason === 'approval_expired' ? t('expired') : t('rejectedReason', { reason: o.reason })}</p> : null
               ) : (
-                <ol className="mt-3 grid grid-cols-4 gap-1" aria-label={tc(`status.${o.status}`)}>
-                  {STEPS.map((s, i) => (
-                    <li key={s} className="text-center">
-                      <span className={cn('block h-1.5 rounded-full', i <= at ? (at === 3 ? 'bg-s-done' : at === 2 ? 'bg-s-ready' : 'bg-brand') : 'bg-line')} />
-                      <span className={cn('mt-1 block text-xs leading-tight', i === at ? 'font-bold' : 'text-muted')}>{tc(`status.${s}`)}</span>
-                    </li>
-                  ))}
-                </ol>
+                <div className="relative mt-4">
+                  <span aria-hidden className="absolute inset-x-[12.5%] top-[1.375rem] h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-line">
+                    <span className={cn('block h-full origin-left rounded-full transition-transform duration-[900ms] [transition-timing-function:var(--spring-soft)] rtl:origin-right', at === 2 ? 'bg-s-ready' : at === 3 ? 'bg-s-done' : 'stripes bg-brand')} style={{ transform: `scaleX(${Math.max(0, Math.min(1, (at + (at >= 0 && at < 3 ? 0.35 : 0)) / 3))})` }} />
+                  </span>
+                  <ol className="relative grid grid-cols-4 gap-1" aria-label={tc(`status.${o.status}`)}>
+                    {STEPS.map((s, i) => {
+                      const Icon = STEP_ICON[i];
+                      const now = i === at;
+                      return (
+                        <li key={s} className="text-center">
+                          <span key={String(i <= at)} className={cn('mx-auto grid size-11 place-items-center rounded-2xl ring-4 ring-card', i <= at ? (at === 3 ? 'bg-s-done text-white' : i === 2 ? 'bg-s-ready text-white' : 'bg-brand text-on-brand') : 'bg-sunk text-line-strong', now && at < 3 && 'swap halo')} style={now && at === 2 ? ({ '--halo': 'var(--s-ready)' } as CSSProperties) : undefined} aria-hidden>
+                            <Icon className={cn('size-5', now && i === 1 && 'flicker', now && i === 0 && 'ring-bell')} />
+                          </span>
+                          <span className={cn('mt-1.5 block text-xs leading-tight', now ? 'font-bold' : 'text-muted')}>{tc(`status.${s}`)}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
               )}
               <ul className="perforation mt-3 space-y-1.5 pt-3">
                 {o.items.map((i) => (
@@ -75,6 +90,7 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
                 </Button>
               ) : null}
             </Chit>
+            </div>
           );
         })}
       </div>

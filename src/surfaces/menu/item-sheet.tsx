@@ -2,8 +2,9 @@
 
 import { Check } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 
+import { Roll } from '@/components/motion';
 import { Button, cn, Field, Sheet, Stepper, Textarea } from '@/components/ui';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
@@ -81,11 +82,18 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
 
   return (
     <div className="-mx-5 -my-4">
-      {item.images ? <Photo images={item.images} alt={pick(locale, item.nameEn, item.nameUr)} sizes="(max-width: 640px) 100vw, 576px" className="aspect-[16/10] w-full" /> : null}
+      {item.images ? (
+        <div data-sheet-photo className="relative overflow-hidden">
+          <Photo images={item.images} alt={pick(locale, item.nameEn, item.nameUr)} sizes="(max-width: 640px) 100vw, 576px" className="sheet-photo aspect-[16/11] w-full" />
+          <span aria-hidden className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-card to-transparent" />
+        </div>
+      ) : null}
       <div className="space-y-5 px-5 py-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-lg font-bold tnum">{formatPaisa(base, locale)}</span>
+            <span className="font-display text-2xl font-extrabold tnum">
+              <Roll>{formatPaisa(base, locale)}</Roll>
+            </span>
             <ItemBadges item={item} />
             {item.prepMinutes ? <span className="text-sm text-muted">{t('estimateTime', { n: item.prepMinutes })}</span> : null}
           </div>
@@ -104,8 +112,8 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
           <fieldset>
             <legend className="mb-2 font-bold">{t('chooseSize')}</legend>
             <div className="grid gap-2">
-              {item.variants.map((v) => (
-                <Choice key={v.id} type="radio" name={`v-${item.id}`} checked={variantId === v.id} onChange={() => setVariant(v.id)} label={pick(locale, v.nameEn, v.nameUr)} price={formatPaisa(v.pricePaisa, locale)} />
+              {item.variants.map((v, n) => (
+                <Choice key={v.id} i={n} type="radio" name={`v-${item.id}`} checked={variantId === v.id} onChange={() => setVariant(v.id)} label={pick(locale, v.nameEn, v.nameUr)} price={formatPaisa(v.pricePaisa, locale)} />
               ))}
             </div>
           </fieldset>
@@ -122,14 +130,15 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
                 <span id={`r-${g.id}`} className={cn('text-sm font-normal', bad ? 'text-s-alert' : 'text-muted')}>
                   {rule}
                 </span>
-                {g.min > 0 && chosen >= g.min ? <Check className="size-4 text-s-ready" aria-hidden /> : g.min > 0 ? <span className="rounded-full bg-s-prep-soft px-2 text-xs text-s-prep">{t('required')}</span> : null}
+                {g.min > 0 && chosen >= g.min ? <Check className="draw-check size-4 text-s-ready" aria-hidden /> : g.min > 0 ? <span className="rounded-full bg-s-prep-soft px-2 text-xs text-s-prep">{t('required')}</span> : null}
               </legend>
               <div className="grid gap-2">
-                {g.options.map((o) => {
+                {g.options.map((o, n) => {
                   const on = options.includes(o.id);
                   return (
                     <Choice
                       key={o.id}
+                      i={n}
                       type={g.max === 1 && g.min === 1 ? 'radio' : 'checkbox'}
                       name={`g-${g.id}`}
                       checked={on}
@@ -159,7 +168,9 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
             <Stepper label={tc('quantity')} value={quantity} max={maxQty} onChange={setQuantity} />
             <Button size="lg" className="flex-1 justify-between" onClick={submit}>
               <span>{initial ? tc('save') : t('add')}</span>
-              <span className="tnum">{formatPaisa(unit * quantity, locale)}</span>
+              <span className="tnum">
+                <Roll>{formatPaisa(unit * quantity, locale)}</Roll>
+              </span>
             </Button>
           </>
         ) : null}
@@ -168,10 +179,13 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
   );
 }
 
-function Choice({ type, name, checked, onChange, label, price, disabled }: { type: 'radio' | 'checkbox'; name: string; checked: boolean; onChange: () => void; label: string; price?: string; disabled?: boolean }) {
+function Choice({ type, name, checked, onChange, label, price, disabled, i = 0 }: { i?: number; type: 'radio' | 'checkbox'; name: string; checked: boolean; onChange: () => void; label: string; price?: string; disabled?: boolean }) {
   return (
-    <label className={cn('press flex min-h-12 items-center gap-3 rounded-xl border px-3.5', checked ? 'border-brand bg-brand-soft' : 'border-line', disabled && 'opacity-45')}>
-      <input type={type} name={name} checked={checked} disabled={disabled} onChange={onChange} className="size-5 accent-[var(--brand)]" />
+    <label style={{ '--i': i + 3 } as CSSProperties} className={cn('enter press relative flex min-h-13 items-center gap-3 rounded-2xl border-2 px-3.5', checked ? 'border-brand bg-brand-soft shadow-lift-1' : 'border-line', disabled && 'opacity-45')}>
+      <input type={type} name={name} checked={checked} disabled={disabled} onChange={onChange} className="peer sr-only" />
+      <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center border-2 transition-colors duration-200 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand', type === 'radio' ? 'rounded-full' : 'rounded-lg', checked ? 'border-brand bg-brand text-on-brand' : 'border-line-strong bg-card')}>
+        {checked ? <Check className="draw-check size-4" strokeWidth={3.2} /> : null}
+      </span>
       <span className="flex-1 font-medium">{label}</span>
       {price ? <span className="text-muted tnum">{price}</span> : null}
     </label>

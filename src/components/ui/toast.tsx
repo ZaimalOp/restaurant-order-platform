@@ -10,6 +10,8 @@ interface Item {
   id: number;
   text: string;
   kind: 'ok' | 'error' | 'info';
+  ms: number;
+  leaving?: boolean;
 }
 let items: Item[] = [];
 let seq = 0;
@@ -21,8 +23,9 @@ const publish = (next: Item[]) => {
 
 export function toast(text: string, kind: Item['kind'] = 'ok', ms = kind === 'error' ? 6000 : 3200): void {
   const id = ++seq;
-  publish([...items.slice(-2), { id, text, kind }]);
-  setTimeout(() => publish(items.filter((i) => i.id !== id)), ms);
+  publish([...items.slice(-2), { id, text, kind, ms }]);
+  setTimeout(() => publish(items.map((i) => (i.id === id ? { ...i, leaving: true } : i))), ms);
+  setTimeout(() => publish(items.filter((i) => i.id !== id)), ms + 200);
 }
 
 const EMPTY: Item[] = [];
@@ -45,10 +48,12 @@ export function Toaster() {
           <div
             key={i.id}
             role={i.kind === 'error' ? 'alert' : 'status'}
-            className={cn('toast pointer-events-auto flex max-w-md items-center gap-2.5 rounded-xl px-4 py-3 font-medium shadow-lg', i.kind === 'error' ? 'bg-[#8f1414] text-white' : 'bg-[#12302f] text-white')}
+            data-leaving={i.leaving || undefined}
+            className={cn('toast pointer-events-auto relative flex max-w-md items-center gap-2.5 overflow-hidden rounded-2xl px-4 py-3 font-medium shadow-lift-3', i.kind === 'error' ? 'bg-[#8f1414] text-white' : 'bg-[#06343a] text-white')}
           >
-            <Icon className="size-5 shrink-0" aria-hidden />
+            <Icon className={cn('size-5 shrink-0', i.kind === 'ok' ? 'draw-check text-[#7fe0a3]' : 'swap')} aria-hidden />
             <span>{i.text}</span>
+            <span aria-hidden className="toast-time absolute inset-x-0 bottom-0 h-0.5 bg-white/40" style={{ animationDuration: `${i.ms}ms` }} />
           </div>
         );
       })}

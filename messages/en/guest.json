@@ -154,5 +154,14 @@
     },
     "chipEmpty": "Nothing in this group right now."
   },
-  "notifiedShort": "Notified"
+  "notifiedShort": "Notified",
+  "hello": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "night": "Good evening"
+  },
+  "heroAsk": "What would you like?",
+  "picks": "House picks",
+  "pickLabel": "House pick: {name}"
 }

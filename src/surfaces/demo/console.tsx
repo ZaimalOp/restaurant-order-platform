@@ -8,6 +8,7 @@ import { LanguageToggle } from '@/components/language';
 import { Button, Card, cn, ConfirmDialog, ErrorNote, IconButton, Modal, TextField } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { QrImage } from '../admin/tables';
+import { TileWall } from '../marketing/tile-wall';
 
 async function call<T>(action: string, body: unknown = {}): Promise<T> {
   const res = await fetch(`/api/demo/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -22,10 +23,14 @@ export function DemoGate({ product }: { product: string }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
   return (
-    <main className="mx-auto grid min-h-dvh max-w-sm place-items-center px-4">
-      <Card className="w-full p-6">
+    <main className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
+      <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-[#03272c]">
+        <TileWall paused={false} />
+        <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
+      </div>
+      <Card className="enter-pop w-full rounded-[2rem] border-transparent p-7 shadow-lift-3">
         <p className="text-sm font-semibold text-muted">{product}</p>
-        <h1 className="mb-1 text-2xl font-bold">{t('codeTitle')}</h1>
+        <h1 className="mb-1 font-display text-3xl font-extrabold tracking-tight">{t('codeTitle')}</h1>
         <p className="mb-5 text-muted">{t('codeHint')}</p>
         <form
           className="space-y-4"
@@ -90,7 +95,7 @@ export function DemoConsole({ data }: { data: DemoData }) {
   }, []);
 
   return (
-    <div className="flex h-dvh flex-col bg-sunk text-ink">
+    <div className="tile flex h-dvh flex-col text-ink">
       <header className="flex flex-wrap items-center gap-2 border-b border-line bg-card px-3 py-2">
         <p className="me-auto font-bold">
           {data.product} <span className="font-normal text-muted">{t('title')}</span>
@@ -209,7 +214,7 @@ function Pane({ pane, full, hidden, version, onFull, className }: { pane: (typeo
   const name = t(`panes.${pane.key}`);
   const [reloads, setReloads] = useState(0);
   return (
-    <section aria-label={name} className={cn('flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-line bg-card', full ? 'fixed inset-0 z-40 rounded-none' : className, hidden && 'invisible')}>
+    <section aria-label={name} className={cn('enter-pop flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-lift-3', full ? 'fixed inset-0 z-40 rounded-none' : className, hidden && 'invisible')}>
       <div className="flex items-center gap-1 border-b border-line ps-3">
         <h2 className="flex-1 truncate text-sm font-bold">{name}</h2>
         <IconButton label={t('reload', { name })} icon={RefreshCw} className="size-9" onClick={() => setReloads(reloads + 1)} />
@@ -265,7 +270,7 @@ function BigQr({ open, onOpenChange, path, lan }: { open: boolean; onOpenChange:
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={t('scanTitle')} className="max-w-2xl">
       <div className="flex flex-col items-center gap-4 text-center">
-        {base ? <QrImage text={`${base}${path}`} alt={t('scan')} className="size-[min(60vh,28rem)] rounded-2xl bg-white p-3" /> : null}
+        {base ? <QrImage text={`${base}${path}`} alt={t('scan')} className="enter-pop size-[min(60vh,28rem)] rounded-2xl bg-white p-3 shadow-lift-2" /> : null}
         <p className="text-lg">{t('scanHint')}</p>
         <TextField
           label={t('address')}
