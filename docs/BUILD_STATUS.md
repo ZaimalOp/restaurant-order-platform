@@ -37,7 +37,8 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
    - [x] Vercel `DATABASE_URL` fixed by the founder; the app now forgives pasting slips (`cleanDatabaseUrl`). `/api/health` 200, database reachable, 115 ms (2026-11-26).
    - [x] Demo Café seeded on the live database with 30 days of history (646 s from Lahore). Its staff logins are in `.env.demo-logins.txt` on the founder's laptop (git-ignored).
    - [x] Checked live as a guest: demo table menu, pictures from Supabase storage, an order placed and waiting for staff. Staff logins were not tried by Claude on the live site (they need passwords).
-   - [ ] Founder: `pnpm db:seed --production` (plans and the founder's own login, password shown once), then log in at `/platform`, set up the authenticator app.
+   - [x] Founder's platform-admin login created on the live database (2026-11-26, `pnpm.cmd db:seed --production` in the founder's terminal; Claude did not read the password).
+   - [ ] Founder: log in at `/platform`, set up the authenticator app, change the password.
    - [ ] Founder: log in as a demo waiter and kitchen on the live site (`.env.demo-logins.txt`), approve the waiting order, check it reaches the kitchen live.
    - [ ] GitHub Actions result not checked (no `gh` login).
 2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.

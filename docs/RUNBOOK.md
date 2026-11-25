@@ -38,6 +38,8 @@ A build that says it crashed on exit is a Node 26 bug on Windows; it retries by 
 
 ## First deployment
 
+On the founder's laptop PowerShell refuses `pnpm` ("running scripts is disabled"): type `pnpm.cmd` instead. The security setting stays as it is.
+
 **1. Supabase** (supabase.com): new project, region **South Asia (Mumbai)**, strong database password. Pick it from the *specific* regions: the general "Asia-Pacific" choice lets Supabase decide and may give Tokyo, and a project cannot be moved later.
 Use a password of letters and digits only. Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432), and put the password in place of the square brackets and everything in them. `pnpm cloud:password` repairs both addresses (brackets left in, symbols in the password) and tries them; `--copy` puts the finished `DATABASE_URL` on the clipboard for Vercel. Copy from *API keys*: project URL, publishable key, secret key.
 
