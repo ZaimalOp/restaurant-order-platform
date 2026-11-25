@@ -75,7 +75,8 @@ export function Picks({ items, onPick }: { items: MenuItemView[]; onPick: (i: Me
           const price = formatPaisa(paisa, locale);
           const tag = i.tags.find((x) => ['signature', 'chef_pick', 'bestseller', 'new'].includes(x));
           return (
-            <button key={i.id} type="button" aria-label={t('pickLabel', { name })} onClick={() => onPick(i)} className="pick-card press enter relative w-[13.5rem] shrink-0 snap-center overflow-hidden rounded-[1.5rem] bg-card text-start shadow-lift-2" style={{ '--i': n } as CSSProperties}>
+            <button key={i.id} type="button" onClick={() => onPick(i)} className="pick-card press enter relative w-[13.5rem] shrink-0 snap-center overflow-hidden rounded-[1.5rem] bg-card text-start shadow-lift-2" style={{ '--i': n } as CSSProperties}>
+              <span className="sr-only">{`${t('picks')}: `}</span>
               <span className="relative block aspect-[5/4] overflow-hidden">
                 <Photo images={i.images!} alt="" sizes="216px" className="photo-drift size-full" />
                 <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" />

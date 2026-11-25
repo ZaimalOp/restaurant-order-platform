@@ -162,6 +162,5 @@
     "night": "Good evening"
   },
   "heroAsk": "What would you like?",
-  "picks": "House picks",
-  "pickLabel": "House pick: {name}"
+  "picks": "House picks"
 }

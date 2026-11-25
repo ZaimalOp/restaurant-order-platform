@@ -23,12 +23,12 @@ export function DemoGate({ product }: { product: string }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
   return (
-    <main className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
-      <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-[#03272c]">
+    <main className="relative isolate grid min-h-dvh place-items-center bg-[#03272c] px-4">
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
         <TileWall paused={false} />
         <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
       </div>
-      <Card className="enter-pop w-full rounded-[2rem] border-transparent p-7 shadow-lift-3">
+      <Card className="enter-pop w-full max-w-md rounded-[2rem] border-transparent p-7 shadow-lift-3">
         <p className="text-sm font-semibold text-muted">{product}</p>
         <h1 className="mb-1 font-display text-3xl font-extrabold tracking-tight">{t('codeTitle')}</h1>
         <p className="mb-5 text-muted">{t('codeHint')}</p>

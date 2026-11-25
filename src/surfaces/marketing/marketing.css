@@ -137,6 +137,18 @@ html[lang='ur'] .mk {
     border-radius 300ms ease,
     box-shadow 300ms ease;
 }
+/* A shade behind the links, so they read on any tile. */
+.mk-top::before {
+  content: '';
+  position: absolute;
+  inset: 0 -100vw -2rem;
+  z-index: -1;
+  background: linear-gradient(rgb(3 34 38 / 0.9), rgb(3 34 38 / 0));
+  transition: opacity 300ms ease;
+}
+.mk-top[data-away]::before {
+  opacity: 0;
+}
 .mk-top[data-away] {
   max-width: min(60rem, 100% - 1.5rem);
   padding: 0.5rem 0.6rem 0.5rem 1.25rem;

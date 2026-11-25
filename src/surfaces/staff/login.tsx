@@ -35,7 +35,7 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
 
   return (
     <div className="w-full max-w-md">
-      <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-[#03272c]">
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
         <TileWall paused={false} />
         <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
       </div>

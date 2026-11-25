@@ -330,7 +330,7 @@ export function Screens({ roles, label }: { roles: Role[]; label: string }) {
     <div ref={box} className="mk-screens" onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <div
         ref={tabs}
-        role="tablist"
+        role="group"
         aria-label={label}
         className="mk-tabs"
         onKeyDown={(e) => {
@@ -339,16 +339,16 @@ export function Screens({ roles, label }: { roles: Role[]; label: string }) {
           e.preventDefault();
           const n = (on + step + roles.length) % roles.length;
           setOn(n);
-          tabs.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[n]?.focus();
+          tabs.current?.querySelectorAll<HTMLButtonElement>('button')[n]?.focus();
         }}
       >
         {roles.map((r, i) => (
           <div key={r.key} className="mk-tab" data-on={i === on || undefined}>
-            <button type="button" role="tab" id={`tab-${r.key}`} aria-selected={i === on} aria-controls={`panel-${r.key}`} tabIndex={i === on ? 0 : -1} onClick={() => setOn(i)}>
+            <button type="button" aria-expanded={i === on} aria-controls={`role-${r.key}`} onClick={() => setOn(i)}>
               {r.title}
             </button>
             <span className="mk-tab-time" data-run={(i === on && seen && !held) || undefined} aria-hidden />
-            <div className="fold" data-open={i === on}>
+            <div id={`role-${r.key}`} className="fold" data-open={i === on}>
               <div>
                 <p>{r.text}</p>
                 <ul>
@@ -365,7 +365,7 @@ export function Screens({ roles, label }: { roles: Role[]; label: string }) {
       </div>
       <div className="mk-device" dir="ltr">
         {roles.map((r, i) => (
-          <div key={r.key} role="tabpanel" id={`panel-${r.key}`} aria-labelledby={`tab-${r.key}`} className={r.phone ? 'mk-shot mk-shot-phone' : 'mk-shot mk-shot-wide'} data-on={i === on || undefined} data-past={i < on || undefined} aria-hidden={i !== on}>
+          <div key={r.key} className={r.phone ? 'mk-shot mk-shot-phone' : 'mk-shot mk-shot-wide'} data-on={i === on || undefined} data-past={i < on || undefined} aria-hidden={i !== on}>
             <img src={r.shot} alt={r.alt} width={r.phone ? 390 : 1280} height={r.phone ? 844 : 860} loading="lazy" decoding="async" />
           </div>
         ))}
