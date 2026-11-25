@@ -56,7 +56,7 @@ pnpm db:restore-test   # prove the newest backup restores
 pnpm db:restore <file> # load a backup into an empty database
 pnpm preview           # production build around the local database (light on memory)
 pnpm cloud:setup       # prepare Supabase; --check only looks
-                       # add --production to any db: script for .env.production.local
+                       # add --production to any db: script for .env.live
 ```
 
 ## Docs you maintain

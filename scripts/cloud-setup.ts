@@ -4,18 +4,25 @@
  *   2. applies migrations
  *   3. creates the two file buckets and tries an upload, a download and a delete
  *   4. schedules the sweeper (pg_cron + pg_net), with the secret kept in Supabase Vault
- * Use `--check` to look without changing anything. Reads .env.production.local if it exists, else .env.local.
+ * `--new` first writes .env.live with fresh secrets. `--check` looks without changing anything. Reads .env.live if it exists, else .env.local.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
 import { createClient } from '@supabase/supabase-js';
 import postgres from 'postgres';
+import webpush from 'web-push';
 
+import { ensureEnvProduction } from './lib-env';
 import { migrateUrl } from './lib-migrate';
 
+if (process.argv.includes('--new')) {
+  const made = ensureEnvProduction(webpush.generateVAPIDKeys());
+  console.log(made ? 'Wrote .env.live. Fill in parts 1 and 2, then run pnpm cloud:setup.' : '.env.live is already there; nothing changed.');
+  process.exit(0);
+}
 const only = process.argv.includes('--check');
-const file = existsSync('.env.production.local') ? '.env.production.local' : '.env.local';
+const file = existsSync('.env.live') ? '.env.live' : '.env.local';
 for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
   if (m && !line.trim().startsWith('#')) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
@@ -35,6 +42,7 @@ const need = (key: string, why: string): string => {
 };
 
 console.log(`Settings from ${file}`);
+if (file === '.env.local') console.log('  (make the live one with: pnpm cloud:setup --new)');
 const url = need('NEXT_PUBLIC_SUPABASE_URL', 'Supabase → Project settings → API');
 need('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'Supabase → API keys → publishable');
 const secret = need('SUPABASE_SECRET_KEY', 'Supabase → API keys → secret');
@@ -44,6 +52,15 @@ const app = need('NEXT_PUBLIC_APP_URL', 'your domain, with https://');
 const cron = need('CRON_SECRET', 'a long random value');
 for (const k of ['GUEST_COOKIE_SECRET', 'PLATFORM_ADMIN_EMAILS', 'DEMO_ACCESS_CODE', 'PAYMENT_MOCK_SECRET']) need(k, 'see .env.example');
 if (app && !app.startsWith('https://')) bad('NEXT_PUBLIC_APP_URL', 'must start with https:// so cookies are protected');
+for (const [k, v, port] of [
+  ['DATABASE_URL', pooled, '6543'],
+  ['DIRECT_DATABASE_URL', direct, '5432'],
+] as const) {
+  if (!v) continue;
+  if (/\[.*password.*\]/i.test(v)) bad(k, 'still says [YOUR-PASSWORD]; put your database password there');
+  else if (!URL.canParse(v)) bad(k, 'is not a valid address. If the password has symbols, make a new one with letters and digits only');
+  else if (!v.includes('127.0.0.1') && new URL(v).port !== port) bad(k, `should be the address with port ${port}`);
+}
 if (pooled.includes('127.0.0.1')) bad('DATABASE_URL', 'is the local database');
 if (process.env.ALLOW_LOCAL_PROVIDERS) bad('ALLOW_LOCAL_PROVIDERS', 'must be empty in production');
 for (const k of ['GUEST_COOKIE_SECRET', 'CRON_SECRET']) if ((process.env[k] ?? '').length < 32) bad(k, 'use at least 32 random characters from a password manager');

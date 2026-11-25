@@ -94,3 +94,5 @@ Found on the first full read. Each has a default so the build never stops on it.
 - **D-44** Errors go to Sentry through a 60-line sender instead of the SDK.
 - **D-45** Backups are written with Node alone (COPY format, one snapshot) because the bundled PostgreSQL has no pg_dump; `--pg-dump` remains available.
 - **D-46** Playwright uses an installed Chrome locally; CI downloads Chromium. New packages must be a day old (`minimumReleaseAge`).
+- **D-47** Live settings live in `.env.live`, not `.env.production.local`: Next.js loads the latter by itself in every local production build, so a rehearsal on the laptop would have talked to the live Supabase project.
+- **D-48** Connections to any database that is not on this machine are always encrypted, whatever the address says (`src/core/db/ssl.ts`).

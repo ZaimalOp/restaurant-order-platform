@@ -3,6 +3,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 import { AppError } from '../errors';
+import { sslFor } from './ssl';
 
 export type Db = PostgresJsDatabase;
 /** A transaction. Repositories accept this so that a pipeline command can span modules. */
@@ -22,6 +23,7 @@ function connect(): Holder {
   const options = {
     // Transaction-mode poolers cannot keep prepared statements (D-06).
     prepare: false,
+    ssl: sslFor(url),
     idle_timeout: 20,
     connect_timeout: 15,
     onnotice: () => {},

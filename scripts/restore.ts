@@ -6,6 +6,8 @@ import { existsSync } from 'node:fs';
 
 import postgres from 'postgres';
 
+import { sslFor } from '../src/core/db/ssl';
+
 import { countRows, restore } from './lib-backup';
 import { loadEnv } from './lib-env';
 
@@ -16,7 +18,7 @@ if (!url || !file || !existsSync(file)) {
   console.error('Usage: pnpm db:restore backups/<file>.sql.gz [--production]');
   process.exit(1);
 }
-const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+const sql = postgres(url, { max: 1, prepare: false, ssl: sslFor(url), onnotice: () => {} });
 const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from organizations`;
 const [{ p }] = await sql<{ p: number }[]>`select count(*)::int as p from plans`;
 if (n > 0) {

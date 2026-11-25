@@ -26,6 +26,7 @@
 
 ## Input and output
 
+- The database connection is always encrypted unless the database is on the same machine. Supabase signs with its own authority, so the certificate chain is not checked; add its root certificate if that is ever required.
 - Zod on every input. SQL is parameterised; there is no `dangerouslySetInnerHTML` and no `eval`.
 - Content-Security-Policy with a nonce on app pages; only demo panes may be framed, only by us.
 - Uploads: short-lived signed targets, size and type limits, images decoded and re-encoded (location data is dropped). Private files are served through signed links only.

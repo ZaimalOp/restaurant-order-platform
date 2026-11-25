@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 
+import { sslFor } from '../src/core/db/ssl';
 import { localUrl } from './lib-pg';
 
 export async function ensureDatabase(name: string): Promise<void> {
@@ -26,7 +27,7 @@ export async function dropDatabase(name: string): Promise<void> {
 
 /** Applies the Supabase shim on plain Postgres only, then every migration. */
 export async function migrateUrl(url: string): Promise<{ shim: boolean }> {
-  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+  const sql = postgres(url, { max: 1, prepare: false, ssl: sslFor(url), onnotice: () => {} });
   try {
     const [{ exists }] = await sql<{ exists: boolean }[]>`select exists (select 1 from pg_namespace where nspname = 'auth') as exists`;
     const isShimmed = exists

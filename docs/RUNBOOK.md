@@ -39,9 +39,9 @@ A build that says it crashed on exit is a Node 26 bug on Windows; it retries by 
 ## First deployment
 
 **1. Supabase** (supabase.com): new project, region **Mumbai**, strong database password.
-Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432). Copy from *API keys*: project URL, publishable key, secret key.
+Use a password of letters and digits only. Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432), and put the password in place of `[YOUR-PASSWORD]`. Copy from *API keys*: project URL, publishable key, secret key.
 
-**2. Settings file.** Copy `.env.example` to `.env.production.local` (never committed) and fill it in. `GUEST_COOKIE_SECRET` and `CRON_SECRET`: 32+ random characters each. **Never change `GUEST_COOKIE_SECRET` later**: it signs sessions and demo QR codes. Leave `ALLOW_LOCAL_PROVIDERS` empty.
+**2. Settings file.** `pnpm cloud:setup --new` writes `.env.live` (never committed) with every secret already made. Paste the Supabase values and your email into it. **Never change `GUEST_COOKIE_SECRET` later**: it signs sessions and demo QR codes. Leave `ALLOW_LOCAL_PROVIDERS` empty.
 
 **3. Prepare Supabase**
 
@@ -53,10 +53,10 @@ It checks the settings, applies migrations, creates the file buckets, tests them
 
 **4. GitHub**: private repository, push `main`. CI runs by itself.
 
-**5. Vercel**: import the repository. Add every line of `.env.production.local` as an environment variable (Production). Set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the right pnpm. Deploy, then add the domain.
+**5. Vercel**: import the repository. Add every line of `.env.live` as an environment variable (Production). Set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the right pnpm. Deploy, then add the domain.
 Use a paid plan for real customers; the free one does not allow commercial use.
 
-**6. Seed** (once). `--production` makes any script read `.env.production.local`.
+**6. Seed** (once). `--production` makes any script read `.env.live`.
 
 ```powershell
 pnpm db:seed --production
@@ -78,7 +78,7 @@ The first prints your founder password once. The second prints the demo staff lo
 ## Backup and restore
 - Supabase keeps its own daily backups on paid plans. Also run `pnpm db:backup --production` weekly and copy the file off this computer. It holds staff and sales data: keep it private.
 - Prove it monthly: `pnpm db:restore-test` restores the newest file into a throwaway database, compares every row count, checks bills against payments, and deletes it. Last run 2026-11-25: 70 tables, 21,824 rows, passed.
-- **Real restore**: new Supabase project → fill `.env.production.local` → `pnpm cloud:setup` → `pnpm db:restore backups/<file>.sql.gz --production` (refuses a database that already holds a restaurant) → change the Vercel variables → redeploy. Uploaded photos live in Supabase Storage and are copied separately.
+- **Real restore**: new Supabase project → fill `.env.live` → `pnpm cloud:setup` → `pnpm db:restore backups/<file>.sql.gz --production` (refuses a database that already holds a restaurant) → change the Vercel variables → redeploy. Uploaded photos live in Supabase Storage and are copied separately.
 
 ## Regular care
 - Weekly: `/platform/system` (no stopped jobs), AI cost, a backup.

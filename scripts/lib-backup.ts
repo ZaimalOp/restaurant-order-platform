@@ -9,6 +9,8 @@ import { createGunzip, createGzip } from 'node:zlib';
 
 import postgres from 'postgres';
 
+import { sslFor } from '../src/core/db/ssl';
+
 export interface TableCount {
   table: string;
   rows: number;
@@ -31,7 +33,7 @@ async function listTables(sql: postgres.Sql): Promise<{ name: string; columns: s
 }
 
 export async function backup(url: string, file: string): Promise<TableCount[]> {
-  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+  const sql = postgres(url, { max: 1, prepare: false, ssl: sslFor(url), onnotice: () => {} });
   const gz = createGzip({ level: 6 });
   const out = createWriteStream(file);
   gz.pipe(out);
@@ -68,7 +70,7 @@ export async function backup(url: string, file: string): Promise<TableCount[]> {
 
 /** Loads a backup into a database that has the schema and no rows. Returns the counts the file promised. */
 export async function restore(url: string, file: string): Promise<TableCount[]> {
-  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+  const sql = postgres(url, { max: 1, prepare: false, ssl: sslFor(url), onnotice: () => {} });
   let expected: TableCount[] = [];
   try {
     await sql.unsafe('set session_replication_role = replica');
@@ -106,7 +108,7 @@ export async function restore(url: string, file: string): Promise<TableCount[]> 
 }
 
 export async function countRows(url: string, tables: string[]): Promise<Map<string, number>> {
-  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
+  const sql = postgres(url, { max: 1, prepare: false, ssl: sslFor(url), onnotice: () => {} });
   try {
     const out = new Map<string, number>();
     for (const t of tables) out.set(t, Number((await sql.unsafe(`select count(*) as n from ${t}`))[0].n));

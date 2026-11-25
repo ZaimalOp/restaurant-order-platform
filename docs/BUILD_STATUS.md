@@ -16,7 +16,7 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
 
 ## Last verified results (2026-11-25, final code)
 
-- `pnpm check`: **passed** — typecheck, lint, boundaries, unit 66, integration 81, isolation 129.
+- `pnpm check`: typecheck, lint, boundaries, unit 67, integration 81, isolation 129 **all pass**. In the last full run 16 integration tests failed because the laptop ran out of memory ("out of memory", "scrypt derivation failed"); run again with the preview stopped, all 81 passed. Stop the preview before running checks.
 - `pnpm test:e2e`: golden path 1, flows 12, screens 9 — **all passed**. 144 pictures in `docs/screenshots/m10`; no sideways scrolling, no serious or critical accessibility finding.
 - Lighthouse, mobile: guest menu accessibility 100, best practices 100 (hidden from search on purpose). Urdu landing page: accessibility 98 (its one finding was fixed afterwards), best practices 100, SEO 100. Performance is not part of that tool.
 - Guest menu on a slow-4G, 4x-slower-CPU profile: first paint 1.2 s, largest paint 1.5 s, layout shift 0.003. Blocking time measured 183 ms and 512 ms on a busy laptop: measure again after deployment.
@@ -26,7 +26,12 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
 
 ## Exact next step
 
-1. With the founder: the accounts below, then `docs/RUNBOOK.md` → *First deployment*.
+1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://restaurant-order-platform.vercel.app` (free when checked); product name stays TableFlow for now.
+   - [x] `.env.live` written with every secret made here (`pnpm cloud:setup --new`); database connections forced to be encrypted.
+   - [ ] Founder: create the Supabase project (the connector needs a cost step it does not offer here), paste its values into `.env.live`, put their login email in it.
+   - [ ] `pnpm cloud:setup`, then `pnpm db:seed --production` and `pnpm db:seed:demo --production`.
+   - [ ] Founder: `gh auth login`. Then create the private repository and push; CI green.
+   - [ ] Vercel project from the repository; founder pastes `.env.live` into its environment variables plus `ENABLE_EXPERIMENTAL_COREPACK=1`; deploy; `/api/health`.
 2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.
 3. A fluent reader goes through the Urdu (screens in `docs/screenshots/m10/*-ur-*`).
 4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.
@@ -34,7 +39,7 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
 
 ## Blockers: what only the founder can do
 
-1. **Supabase** project (Mumbai): URL, publishable key, secret key, the two connection addresses.
+1. **Supabase** project (Mumbai): URL, publishable key, secret key, the two connection addresses, all into `.env.live`.
 2. **GitHub**: private repository, so CI runs.
 3. **Vercel**: import the repository, environment variables, domain.
 4. **Domain** and **WhatsApp number** (until then the landing button leads to `/demo`).
