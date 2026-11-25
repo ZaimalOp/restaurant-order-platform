@@ -13,4 +13,4 @@
 - Phone alerts for waiters are best effort (the phone's own rules apply).
 - Rate limits trust `x-forwarded-for`, which is correct behind Vercel and spoofable on a server exposed directly.
 - `pnpm db:backup` saves data; the schema is the migrations. Uploaded images are not in it.
-- On the founder's Windows laptop (Node 26, little free memory) `next build` sometimes dies in a worker; see BUILD_STATUS for the settings that avoid it.
+- On the founder's Windows laptop (Node 26, little free memory) `next build` sometimes loses a worker as it exits (a Node 26 bug). `pnpm preview` and `pnpm test:e2e` retry by themselves; Node 24 LTS does not have it.

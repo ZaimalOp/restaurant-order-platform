@@ -6,40 +6,41 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
 
 | Milestone | State |
 |---|---|
-| M0–M8 foundations, tenancy, menu, floor, ordering, kitchen, service, billing, payments | Built and tested |
-| M9 AI menu assistant (mock provider; Anthropic adapter written, not tried with a real key) | Built and tested with mock |
-| M10 demo console, AI menu import, 15-minute trial, marketing site | Built and tested locally. **Not deployed**: needs the founder's accounts (see Blockers) |
-| M11 reports, M12 platform console | Built and tested |
-| M13 Urdu, accessibility, performance | Built. Axe: no serious or critical findings on any captured screen. Urdu text is machine-drafted and needs a human reader |
-| M14 backup, restore test, export, PIN lock, split bill, CI, error reporting | Built, except the documents listed below |
+| M0–M8 foundations, tenancy, menu, floor, ordering, kitchen, service, billing, payments | Done |
+| M9 AI menu assistant | Done with the offline provider. The Anthropic adapter is written, not tried with a real key |
+| M10 demo console, AI menu import, 15-minute trial, marketing site | Done locally, end to end. **Not deployed**: needs the founder's accounts (Blockers) |
+| M11 reports, M12 platform console | Done |
+| M13 Urdu, accessibility, performance | Done, except a human reading of the Urdu and a full Lighthouse performance score |
+| M14 hardening: suites, CSP, limits, backup and restore test, export, PIN lock, split bill, CI, documents | Done, except the first real restaurant |
 | M15 optional modules | Not started |
 
-## Last verified results (2026-11-25)
+## Last verified results (2026-11-25, final code)
 
-- `pnpm check`: **passed** — typecheck, lint, boundaries, unit 66, integration 80, isolation 129.
-- `pnpm test:e2e`: golden path 1 passed, flows 11 passed, screens 9 passed (144 pictures in `docs/screenshots/m10`). These ran before the last small edits (Sentry hook, language-button font, e2e memory settings) and one added assertion in `flows.spec.ts`; **rerun them**.
-- `pnpm db:backup` then `pnpm db:restore-test`: passed (70 tables, 21,824 rows, 1,467 bills matched their payments).
+- `pnpm check`: **passed** — typecheck, lint, boundaries, unit 66, integration 81, isolation 129.
+- `pnpm test:e2e`: golden path 1, flows 12, screens 9 — **all passed**. 144 pictures in `docs/screenshots/m10`; no sideways scrolling, no serious or critical accessibility finding.
+- Lighthouse, mobile: guest menu accessibility 100, best practices 100 (hidden from search on purpose). Urdu landing page: accessibility 98 (its one finding was fixed afterwards), best practices 100, SEO 100. Performance is not part of that tool.
+- Guest menu on a slow-4G, 4x-slower-CPU profile: first paint 1.2 s, largest paint 1.5 s, layout shift 0.003. Blocking time measured 183 ms and 512 ms on a busy laptop: measure again after deployment.
+- `pnpm db:backup` and `pnpm db:restore-test`: passed (70 tables, 21,824 rows, 1,467 bills matched).
 - `pnpm audit --prod`: no known vulnerabilities.
-- Guest menu, throttled phone (slow 4G, 4x CPU): FCP 1.9 s, LCP 2.3 s, blocking 183 ms, CLS 0.003. A real Lighthouse score has **not** been taken.
+- Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
 ## Exact next step
 
-1. `pnpm check`, then `pnpm test:e2e` (golden, flows, screens) and fix anything the last edits broke.
-2. Write the missing documents: `ARCHITECTURE.md`, `SECURITY_NOTES.md`, `RUNBOOK.md` (deploy, sweeper cron, restore, "if the system is down"), `GO_LIVE_CHECKLIST.md`.
-3. Test kitchen ticket printing in a real browser (the print frame against the CSP has no automated test).
-4. Take a Lighthouse score of `/t/<token>` and review the Urdu screenshots of admin pages.
-5. With the founder: the sign-ins below, then deploy and repeat the pitch checklist on the live domain.
+1. With the founder: the accounts below, then `docs/RUNBOOK.md` → *First deployment*.
+2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.
+3. A fluent reader goes through the Urdu (screens in `docs/screenshots/m10/*-ur-*`).
+4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.
+5. Only then M15, in the masterplan's order.
 
 ## Blockers: what only the founder can do
 
-1. **Supabase**: create a project, give the URL, publishable key, secret key and database password. Then: run migrations, check the realtime, auth and storage adapters (written, never run against real Supabase).
-2. **GitHub**: log in and create a private repository, so CI runs.
-3. **Vercel**: log in, link the repository, set the environment variables from `.env.example`; a cron (or Supabase `pg_cron`) must call `/api/internal/outbox/sweep`.
-4. **Domain** and **WhatsApp number** (`NEXT_PUBLIC_CONTACT_WHATSAPP`; until then the site's button leads to `/demo`).
-5. Optional: an AI key (without it the assistant is the offline one and menu import shows a sample), VAPID keys for phone alerts, a Sentry DSN.
-6. Plan prices (`/platform/plans`, all 0 now), legal review of privacy and terms, a fluent reader for the Urdu, a test on real phones and a real printer.
+1. **Supabase** project (Mumbai): URL, publishable key, secret key, the two connection addresses.
+2. **GitHub**: private repository, so CI runs.
+3. **Vercel**: import the repository, environment variables, domain.
+4. **Domain** and **WhatsApp number** (until then the landing button leads to `/demo`).
+5. Optional: AI key, VAPID keys for phone alerts, Sentry DSN.
+6. Plan prices (`/platform/plans`, all 0), legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
 
 ## Run it here
 
-- `pnpm dev` (development) or `pnpm build` then `pnpm preview` (much lighter on memory). Demo: `/demo`, code in `.env.local` (`DEMO_ACCESS_CODE`).
-- This laptop is short of memory: if a build dies with code 3221226505, run it with `NODE_OPTIONS=--max-old-space-size=1200`, `BUILD_CPUS=1`, `SKIP_BUILD_TYPECHECK=1`.
+`pnpm preview` (builds the first time; `pnpm preview --build` after changes). Demo at `/demo`; the code is `DEMO_ACCESS_CODE` in `.env.local`. A build worker that "crashed on exit" is a Node 26 bug on Windows and retries by itself.
