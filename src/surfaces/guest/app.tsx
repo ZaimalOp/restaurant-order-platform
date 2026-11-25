@@ -140,13 +140,12 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
         <div className="flex items-end justify-between gap-3 px-4 pb-3">
           {tab === 'menu' && cart.count > 0 ? (
             <button ref={cartBar} type="button" onClick={() => setCartOpen(true)} className="cart-in press glint flex min-h-15 flex-1 items-center gap-3 rounded-[1.35rem] bg-brand px-4 text-on-brand shadow-[var(--sheen),0_16px_34px_-10px_color-mix(in_oklab,var(--brand)_80%,black)]">
-              <span key={cart.count} className="swap grid size-10 place-items-center rounded-xl bg-black/20" aria-hidden>
+              <span key={cart.count} className="swap relative grid size-10 place-items-center rounded-xl bg-black/20" aria-hidden>
                 <ShoppingBag className="size-6" />
+                <span className="absolute -end-1.5 -top-1.5 min-w-5.5 rounded-full bg-white px-1 text-center text-sm leading-5.5 font-extrabold text-[#0e2529] tnum">{cart.count}</span>
               </span>
-              <span className="flex-1 text-start font-bold">{t('viewCart')}</span>
-              <span className="font-semibold tnum">
-                <Roll>{t('items', { n: cart.count })}</Roll>
-              </span>
+              <span className="flex-1 text-start text-lg font-bold whitespace-nowrap">{t('viewCart')}</span>
+              <span className="sr-only">{t('items', { n: cart.count })}</span>
               <span className="text-lg font-bold tnum">
                 <Roll>{formatPaisa(cart.totalPaisa, locale)}</Roll>
               </span>

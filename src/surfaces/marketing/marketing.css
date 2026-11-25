@@ -261,7 +261,7 @@ html[lang='ur'] .mk {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, rgb(3 34 38 / 0.94), rgb(3 34 38 / 0.82) 38%, rgb(3 34 38 / 0) 50%);
+  background: linear-gradient(180deg, rgb(3 34 38 / 0.94), rgb(3 34 38 / 0.86) 26rem, rgb(3 34 38 / 0) 35rem);
 }
 .mk-hero-grid {
   display: grid;
@@ -270,9 +270,6 @@ html[lang='ur'] .mk {
   min-height: 100svh;
   margin-inline: auto;
   padding: 6.2rem var(--gut) 5rem;
-}
-.mk-hero-words {
-  min-height: 46svh;
 }
 .mk-h1 {
   font-size: clamp(3.6rem, 15vw, 9rem);
@@ -534,6 +531,42 @@ html[lang='ur'] .mk {
   to {
     opacity: 0.15;
     transform: translateY(-70px);
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .mk-hero,
+  .mk-hero-grid {
+    min-height: 0;
+  }
+  /* Room under the words for the whole picture, whatever the words need. */
+  .mk-hero-grid {
+    padding-bottom: calc(min(100vw - 1.5rem, 43.9rem) + 8rem);
+  }
+  .mk-hero-veil {
+    display: none;
+  }
+  .mk-hero-words {
+    position: relative;
+  }
+  .mk-hero-words::before {
+    content: '';
+    position: absolute;
+    inset: -7rem -3rem -2.4rem;
+    z-index: -1;
+    background: linear-gradient(180deg, rgb(3 34 38 / 0.95), rgb(3 34 38 / 0.88) 88%, rgb(3 34 38 / 0));
+  }
+  /* On the phone itself there is nothing to point a phone at: only the pause button stays. */
+  .mk-wall-hint {
+    inset-inline: auto 0.9rem;
+    bottom: 4.4rem;
+    padding: 0.3rem;
+  }
+  [dir='rtl'] .mk-wall-hint {
+    padding: 0.3rem;
+  }
+  .mk-wall-hint > span {
+    display: none;
   }
 }
 

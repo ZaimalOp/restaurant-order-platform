@@ -13,7 +13,9 @@ import { BELL, DISHES, WALL_SIZE, type Mosaic } from './wall-data';
 const GROUT = '#03272c';
 const TONES = ['#05363c', '#064047', '#0a525a', '#0d626a'];
 const DARK = '#042a30';
-const LIGHT = '#f5fbf9';
+const LIGHT = '#f7fcfa';
+// Between the light tiles of the code the gaps stay light too, or a scanner would read them as dark lines.
+const LIGHT_GROUT = '#dcebe7';
 const TURN = 640;
 const HOLD = [6200, 4400, 4200];
 
@@ -88,12 +90,18 @@ export function TileWall({ qr, paused, onAct, rtl = false, className }: Options 
       g.clip();
       g.fillStyle = glazes[id];
       g.fillRect(0, 0, s, s);
+      // The two glazes of the code are nearly matt, so a scanner reads them cleanly.
+      const code = glazes[id] === LIGHT || glazes[id] === DARK;
       const shine = g.createLinearGradient(0, 0, s, s);
-      shine.addColorStop(0, 'rgba(255,255,255,.30)');
-      shine.addColorStop(0.42, 'rgba(255,255,255,.04)');
-      shine.addColorStop(1, 'rgba(0,20,24,.26)');
+      shine.addColorStop(0, `rgba(255,255,255,${code ? 0.1 : 0.3})`);
+      shine.addColorStop(0.42, 'rgba(255,255,255,.03)');
+      shine.addColorStop(1, `rgba(0,20,24,${code ? 0.1 : 0.26})`);
       g.fillStyle = shine;
       g.fillRect(0, 0, s, s);
+      if (code) {
+        sprites[id] = c;
+        return c;
+      }
       g.strokeStyle = 'rgba(255,255,255,.22)';
       g.lineWidth = Math.max(1, s * 0.05);
       g.beginPath();
@@ -120,9 +128,9 @@ export function TileWall({ qr, paused, onAct, rtl = false, className }: Options 
         g.globalAlpha = 1;
       }
     }
-    function clear(g: CanvasRenderingContext2D, i: number) {
+    function clear(g: CanvasRenderingContext2D, i: number, id = cur[i]) {
       const s = Math.round(t * dpr);
-      g.fillStyle = GROUT;
+      g.fillStyle = glazes[id] === LIGHT ? LIGHT_GROUT : GROUT;
       g.fillRect((i % cols) * s, Math.floor(i / cols) * s, s, s);
     }
     function rest(i: number) {
@@ -160,7 +168,7 @@ export function TileWall({ qr, paused, onAct, rtl = false, className }: Options 
       dpr = Math.min(window.devicePixelRatio || 1, box.width < 700 ? 2 : 1.75);
       const wide = box.width >= 1024;
       // The whole picture has to fit: beside the words on a desk, below them on a phone.
-      const room = wide ? Math.min(box.width * 0.46, box.height - 150) : Math.min(box.width - 24, box.height * 0.52);
+      const room = wide ? Math.min(box.width * 0.46, box.height - 150) : Math.min(box.width - 24, 702);
       t = qrMosaic ? Math.max(7, Math.floor(room / WALL_SIZE)) : box.width < 700 ? 18 : 24;
       const s = Math.round(t * dpr);
       cols = Math.ceil((box.width * dpr) / s);
@@ -171,7 +179,7 @@ export function TileWall({ qr, paused, onAct, rtl = false, className }: Options 
       el!.style.height = `${(rows * s) / dpr}px`;
       const across = wide ? (rtl ? Math.round(cols * 0.25 - WALL_SIZE / 2) : Math.round(cols * 0.75 - WALL_SIZE / 2)) : Math.round((cols - WALL_SIZE) / 2);
       ox = Math.max(1, Math.min(cols - WALL_SIZE - 1, across));
-      oy = wide ? Math.max(4, Math.round((rows - WALL_SIZE) / 2 + 1)) : Math.max(0, rows - WALL_SIZE - Math.round(46 / t));
+      oy = wide ? Math.max(4, Math.round((rows - WALL_SIZE) / 2 - 1)) : Math.max(0, rows - WALL_SIZE - Math.round(84 / t));
       sprites = [];
       cur = new Int16Array(cols * rows);
       next = new Int16Array(cols * rows);
@@ -237,14 +245,15 @@ export function TileWall({ qr, paused, onAct, rtl = false, className }: Options 
       for (const i of turning) {
         const p = (now - start[i]) / TURN;
         if (p <= 0) continue;
-        clear(ctx!, i);
         if (p >= 1) {
           cur[i] = next[i];
           turning.delete(i);
           rest(i);
+          clear(ctx!, i);
           paint(ctx!, i, cur[i]);
           continue;
         }
+        clear(ctx!, i, 0);
         const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
         const c = Math.cos(e * Math.PI);
         const grow = 1 + Math.sin(e * Math.PI) * 0.14;

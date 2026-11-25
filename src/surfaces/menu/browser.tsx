@@ -146,7 +146,7 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
   return (
     <div className={footerSpace}>
       {found ? null : intro}
-      <div className="sticky z-20 bg-paper/92 backdrop-blur-lg" style={{ top: stickyTop }}>
+      <div className="sticky z-20 bg-paper" style={{ top: stickyTop }}>
         <div className="px-4 pt-3 pb-2">
           <div className="relative">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
