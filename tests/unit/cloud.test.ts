@@ -13,7 +13,7 @@ describe('pasted database addresses', () => {
   });
 
   it('says what is wrong, without repeating the password', () => {
-    expect(addressProblem(address({ password: '[YOUR-PASSWORD]' }), want)).toContain('[YOUR-PASSWORD]');
+    for (const password of ['[YOUR-PASSWORD]', '[YOUR-DATABASE-PASSWORD]', '[made0up]']) expect(addressProblem(address({ password }), want)).toContain('square brackets');
     expect(addressProblem(address({ port: '5432' }), want)).toContain('port 6543');
     expect(addressProblem(address({ ref: 'zzzzzzzzzzzzzzzzzzzz' }), want)).toContain('different Supabase project');
     expect(addressProblem(address({ region: 'ap-northeast-1' }), want)).toContain('ap-northeast-1');

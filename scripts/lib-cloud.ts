@@ -3,7 +3,7 @@ const BESIDE: Record<string, string> = { bom1: 'ap-south-1', sin1: 'ap-southeast
 
 /** What is wrong with a pasted Supabase database address, or null. Never repeats the address: it holds the password. */
 export function addressProblem(address: string, want: { port: string; projectUrl: string; siteRegion: string }): string | null {
-  if (/\[.*password.*\]/i.test(address)) return 'still says [YOUR-PASSWORD]; put your database password there';
+  if (/:\[[^\]]*\]@/.test(address)) return 'still has square brackets where the database password goes; replace the brackets and everything in them with the password';
   if (!URL.canParse(address)) return 'is not a valid address. If the password has symbols, make a new one with letters and digits only';
   const at = new URL(address);
   if (at.hostname === '127.0.0.1' || at.hostname === 'localhost') return 'is the local database';
