@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { env } from '../env';
 import { hmac, safeEqual } from '../ids';
 import { clock } from '../time';
+import { secureCookies } from './provider';
 
 /** Second-factor proof for the founder console: a signed, user-bound cookie that lasts one working day. */
 const NAME = 'platform_mfa';
@@ -12,7 +13,7 @@ const sign = (userId: string, exp: number) => hmac(env().GUEST_COOKIE_SECRET, `m
 
 export async function grantMfa(userId: string): Promise<void> {
   const exp = Math.floor(clock.now().getTime() / 1000) + TTL_SECONDS;
-  (await cookies()).set(NAME, `${exp}.${sign(userId, exp)}`, { httpOnly: true, secure: env().NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge: TTL_SECONDS });
+  (await cookies()).set(NAME, `${exp}.${sign(userId, exp)}`, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', maxAge: TTL_SECONDS });
 }
 
 export async function hasMfa(userId: string): Promise<boolean> {

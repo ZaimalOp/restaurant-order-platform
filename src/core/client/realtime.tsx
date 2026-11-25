@@ -100,8 +100,37 @@ export function RealtimeProvider({ children, supabase }: { children: ReactNode; 
         es?.close();
       };
     } else {
-      const started = setTimeout(() => set('polling'), 0);
-      stop = () => clearTimeout(started);
+      // A demo pane has no session cookie, so it reads the same stream with its own header.
+      const abort = new AbortController();
+      let retry: ReturnType<typeof setTimeout>;
+      let failures = 0;
+      const open = async () => {
+        try {
+          const res = await fetch(`/api/staff-stream/${api.org}/${api.branch}`, { headers: api.transport.headers, signal: abort.signal, cache: 'no-store' });
+          if (!res.ok || !res.body) throw new Error(String(res.status));
+          failures = 0;
+          set('live');
+          const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+          let rest = '';
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            const lines = (rest + value).split('\n');
+            rest = lines.pop() ?? '';
+            for (const l of lines) if (l.startsWith('data: ')) onTopic(l.slice(6).trim());
+          }
+        } catch {
+          failures++;
+        }
+        if (closed) return;
+        set(failures > 2 ? 'polling' : 'reconnecting');
+        retry = setTimeout(() => void open(), Math.min(15_000, 1000 * 2 ** failures));
+      };
+      void open();
+      stop = () => {
+        clearTimeout(retry);
+        abort.abort();
+      };
     }
     return () => {
       closed = true;
@@ -109,7 +138,7 @@ export function RealtimeProvider({ children, supabase }: { children: ReactNode; 
       clearInterval(poll);
       document.removeEventListener('visibilitychange', onFocus);
     };
-  }, [api.org, api.branch, api.pane, qc, supabase]);
+  }, [api.org, api.branch, api.pane, api.transport, qc, supabase]);
 
   return <LinkCtx.Provider value={{ link, staleSince }}>{children}</LinkCtx.Provider>;
 }

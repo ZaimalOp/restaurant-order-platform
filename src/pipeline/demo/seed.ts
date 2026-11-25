@@ -10,9 +10,10 @@ import { hmac } from '@/core/ids';
 import { requireBranch, type BranchContext, type TenantContext } from '@/core/tenant';
 import { saveFaqTx } from '@/modules/ai';
 import { createTableTx, saveAreaTx } from '@/modules/floor';
-import { provisionStaff, seedRoles } from '@/modules/identity';
+import { memberWithRole, provisionStaff, seedRoles } from '@/modules/identity';
 import { saveCategoryTx, saveGroupTx, saveItemTx, saveOverrideTx, saveStationTx, setRouteTx } from '@/modules/menu';
 import { savePaymentMethod, saveTaxProfile } from '@/modules/config';
+import { setPresence } from '@/modules/service';
 import { findOrg, findOrgBySlug, insertBranch, insertOrg, toBranchRef, updateBranding } from '@/modules/platform';
 import { createDefaultConfig, DEFAULT_BRANCH_CONFIG, applyPatch } from '@/modules/config';
 import { platformContext } from '../context';
@@ -173,6 +174,13 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
     }
     await publishMenu(requireBranch(await platformContext(FOUNDER, ORG_ID, demoId(`branch:${b}`), { requestId: 'seed' })));
     if (opts.history !== false) await seedHistory(ctx, opts.historyDays ?? 30);
+    // The demo team is at work, so tasks reach them at once.
+    for (const role of ['branch_manager', 'cashier', 'waiter'] as const) {
+      for (let n = 0; n < (role === 'waiter' ? 2 : 1); n++) {
+        const m = await memberWithRole(ORG_ID, ctx.branchId, role, n);
+        if (m) await setPresence({ ...ctx, actor: { type: 'staff', userId: m.userId, name: role, roleKey: role, membershipId: m.membershipId } }, 'on_shift');
+      }
+    }
   }
   return { orgId: ORG_ID };
 }

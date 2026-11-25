@@ -46,7 +46,7 @@ function KitchenBoard() {
   const api = useStaffApi();
   const printed = useStaffCommand('kitchen.printed');
   const errText = useErrorText();
-  const shift = useShift({ fullscreen: true });
+  const shift = useShift({ fullscreen: !api.pane });
   const [station, setStation] = useState('');
   const [tab, setTab] = useState<'new' | 'progress' | 'ready'>('new');
   const [soldOut, setSoldOut] = useState(false);
