@@ -16,3 +16,21 @@ export function addressProblem(address: string, want: { port: string; projectUrl
   if (region && beside && region !== beside) return `is in ${region}, but the site runs beside ${beside}; make the Supabase project there, or every page will be slow`;
   return null;
 }
+
+const ADDRESS = /^(postgres(?:ql)?:\/\/[^:@]+):(.*)@([^@]+)$/;
+
+/** The password somebody pasted into an address, with stray square brackets removed; null when it is only Supabase's placeholder. */
+export function passwordIn(address: string): string | null {
+  const raw = ADDRESS.exec(address.trim())?.[2]?.replace(/^\[(.*)\]$/, '$1') ?? '';
+  if (!raw || /your.*password/i.test(raw)) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** The same address with this password, safely written. */
+export function withPassword(address: string, password: string): string {
+  return address.trim().replace(ADDRESS, (_, owner: string, __, rest: string) => `${owner}:${encodeURIComponent(password)}@${rest}`);
+}

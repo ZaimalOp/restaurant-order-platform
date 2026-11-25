@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addressProblem } from '../../scripts/lib-cloud';
+import { addressProblem, passwordIn, withPassword } from '../../scripts/lib-cloud';
 
 const want = { port: '6543', projectUrl: 'https://abcdefghijklmnopqrst.supabase.co', siteRegion: 'bom1' };
 const address = (over: { ref?: string; region?: string; port?: string; password?: string } = {}) =>
@@ -20,5 +20,15 @@ describe('pasted database addresses', () => {
     expect(addressProblem('postgresql://postgres:a#b@c:d', want)).toContain('not a valid address');
     expect(addressProblem('postgresql://postgres:x@127.0.0.1:54329/dev', want)).toContain('local database');
     expect(addressProblem(address({ region: 'ap-northeast-1' }), want)).not.toContain('made0up');
+  });
+
+  it('repairs a pasted password', () => {
+    expect(passwordIn(address({ password: '[YOUR-DATABASE-PASSWORD]' }))).toBeNull();
+    expect(passwordIn(address({ password: '[a@b#c]' }))).toBe('a@b#c');
+    expect(passwordIn(address({ password: 'a%40b' }))).toBe('a@b');
+    const fixed = withPassword(address({ password: '[YOUR-DATABASE-PASSWORD]' }), 'a@b#c/');
+    expect(addressProblem(fixed, want)).toBeNull();
+    expect(decodeURIComponent(new URL(fixed).password)).toBe('a@b#c/');
+    expect(new URL(fixed).hostname).toContain('ap-south-1');
   });
 });

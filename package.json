@@ -32,6 +32,7 @@
     "db:restore-test": "tsx scripts/restore-test.ts",
     "db:restore": "tsx scripts/restore.ts",
     "cloud:setup": "tsx scripts/cloud-setup.ts",
+    "cloud:password": "tsx scripts/cloud-password.ts",
     "sweep": "tsx --conditions=react-server scripts/sweep.ts"
   },
   "dependencies": {
