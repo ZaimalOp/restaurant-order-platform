@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 import postgres from 'postgres';
 import webpush from 'web-push';
 
+import { addressProblem } from './lib-cloud';
 import { ensureEnvProduction } from './lib-env';
 import { migrateUrl } from './lib-migrate';
 
@@ -52,16 +53,14 @@ const app = need('NEXT_PUBLIC_APP_URL', 'your domain, with https://');
 const cron = need('CRON_SECRET', 'a long random value');
 for (const k of ['GUEST_COOKIE_SECRET', 'PLATFORM_ADMIN_EMAILS', 'DEMO_ACCESS_CODE', 'PAYMENT_MOCK_SECRET']) need(k, 'see .env.example');
 if (app && !app.startsWith('https://')) bad('NEXT_PUBLIC_APP_URL', 'must start with https:// so cookies are protected');
+const siteRegion = (JSON.parse(readFileSync('vercel.json', 'utf8')) as { regions?: string[] }).regions?.[0] ?? '';
 for (const [k, v, port] of [
   ['DATABASE_URL', pooled, '6543'],
   ['DIRECT_DATABASE_URL', direct, '5432'],
 ] as const) {
-  if (!v) continue;
-  if (/\[.*password.*\]/i.test(v)) bad(k, 'still says [YOUR-PASSWORD]; put your database password there');
-  else if (!URL.canParse(v)) bad(k, 'is not a valid address. If the password has symbols, make a new one with letters and digits only');
-  else if (!v.includes('127.0.0.1') && new URL(v).port !== port) bad(k, `should be the address with port ${port}`);
+  const problem = v && addressProblem(v, { port, projectUrl: url, siteRegion });
+  if (problem) bad(k, problem);
 }
-if (pooled.includes('127.0.0.1')) bad('DATABASE_URL', 'is the local database');
 if (process.env.ALLOW_LOCAL_PROVIDERS) bad('ALLOW_LOCAL_PROVIDERS', 'must be empty in production');
 for (const k of ['GUEST_COOKIE_SECRET', 'CRON_SECRET']) if ((process.env[k] ?? '').length < 32) bad(k, 'use at least 32 random characters from a password manager');
 if (failed) {

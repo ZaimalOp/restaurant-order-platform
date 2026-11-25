@@ -28,9 +28,9 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://restaurant-order-platform.vercel.app` (free when checked); product name stays TableFlow for now.
    - [x] `.env.live` written with every secret made here (`pnpm cloud:setup --new`); database connections forced to be encrypted.
-   - [ ] Founder: create the Supabase project (the connector needs a cost step it does not offer here), paste its values into `.env.live`, put their login email in it.
+   - [ ] Founder: the first Supabase project came up in Tokyo (`ap-northeast-1`, empty). Make one in Mumbai, paste its values into `.env.live` **and save the file** (checked 2026-11-25: still empty on disk, unsaved in Notepad). If the founder keeps Tokyo instead: set `regions` in `vercel.json` to `hnd1`.
    - [ ] `pnpm cloud:setup`, then `pnpm db:seed --production` and `pnpm db:seed:demo --production`.
-   - [ ] Founder: `gh auth login`. Then create the private repository and push; CI green.
+   - [ ] Founder: make the empty private repository in the browser (`gh auth login` is not needed: the Git login stored on this laptop is accepted by GitHub). Then push; CI green.
    - [ ] Vercel project from the repository; founder pastes `.env.live` into its environment variables plus `ENABLE_EXPERIMENTAL_COREPACK=1`; deploy; `/api/health`.
 2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.
 3. A fluent reader goes through the Urdu (screens in `docs/screenshots/m10/*-ur-*`).

@@ -38,7 +38,7 @@ A build that says it crashed on exit is a Node 26 bug on Windows; it retries by 
 
 ## First deployment
 
-**1. Supabase** (supabase.com): new project, region **Mumbai**, strong database password.
+**1. Supabase** (supabase.com): new project, region **South Asia (Mumbai)**, strong database password. Pick it from the *specific* regions: the general "Asia-Pacific" choice lets Supabase decide and may give Tokyo, and a project cannot be moved later.
 Use a password of letters and digits only. Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432), and put the password in place of `[YOUR-PASSWORD]`. Copy from *API keys*: project URL, publishable key, secret key.
 
 **2. Settings file.** `pnpm cloud:setup --new` writes `.env.live` (never committed) with every secret already made. Paste the Supabase values and your email into it. **Never change `GUEST_COOKIE_SECRET` later**: it signs sessions and demo QR codes. Leave `ALLOW_LOCAL_PROVIDERS` empty.
@@ -51,7 +51,7 @@ pnpm cloud:setup
 
 It checks the settings, applies migrations, creates the file buckets, tests them, and schedules the sweeper. Fix anything marked PROBLEM and run it again. `pnpm cloud:setup --check` only looks.
 
-**4. GitHub**: private repository, push `main`. CI runs by itself.
+**4. GitHub**: make an empty private repository in the browser (no README), then `git remote add origin …` and `git push -u origin main`. Git on the founder's laptop already has a GitHub login, so `gh auth login` is not needed. CI runs by itself.
 
 **5. Vercel**: import the repository. Add every line of `.env.live` as an environment variable (Production). Set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the right pnpm. Deploy, then add the domain.
 Use a paid plan for real customers; the free one does not allow commercial use.
