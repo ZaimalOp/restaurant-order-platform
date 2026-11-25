@@ -15,8 +15,9 @@ export function LanguageToggle({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useTranslations('common');
   const next = locale === 'ur' ? 'en' : 'ur';
+  // The one Urdu word on an English page uses the phone's own font: it is not worth a 90 KB download.
   return (
-    <button type="button" lang={next} onClick={() => setLocaleCookie(next)} aria-label={`${t('language')}: ${next === 'ur' ? t('urdu') : t('english')}`} className={cn('press min-h-11 rounded-xl border border-line-strong bg-card px-3 font-semibold', className)}>
+    <button type="button" lang={next} onClick={() => setLocaleCookie(next)} aria-label={`${t('language')}: ${next === 'ur' ? t('urdu') : t('english')}`} style={next === 'ur' ? { fontFamily: 'system-ui, sans-serif' } : undefined} className={cn('press min-h-11 rounded-xl border border-line-strong bg-card px-3 font-semibold', className)}>
       {next === 'ur' ? t('urdu') : t('english')}
     </button>
   );

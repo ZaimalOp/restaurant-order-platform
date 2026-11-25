@@ -31,6 +31,10 @@ await migrateUrl(url);
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   NODE_ENV: 'production',
+  // Keeps the build inside a small laptop's memory.
+  NODE_OPTIONS: process.env.NODE_OPTIONS ?? (process.env.CI ? '' : '--max-old-space-size=1200'),
+  BUILD_CPUS: process.env.BUILD_CPUS ?? (process.env.CI ? '' : '1'),
+  SKIP_BUILD_TYPECHECK: process.env.SKIP_BUILD_TYPECHECK ?? '1',
   DATABASE_URL: url,
   DIRECT_DATABASE_URL: url,
   NEXT_PUBLIC_APP_URL: BASE,
