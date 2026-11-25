@@ -277,7 +277,12 @@ export async function findPlatformUser(userId: string) {
 }
 
 export async function upsertPlatformUser(userId: string, email: string): Promise<void> {
-  await db().insert(platformUsers).values({ userId, email: email.toLowerCase() }).onConflictDoUpdate({ target: platformUsers.userId, set: { email: email.toLowerCase() } });
+  const mail = email.toLowerCase();
+  await withTx(async (tx) => {
+    // A login that was deleted and made again has a new id; the old row must not block it.
+    await tx.delete(platformUsers).where(and(eq(platformUsers.email, mail), sql`${platformUsers.userId} <> ${userId}::uuid`));
+    await tx.insert(platformUsers).values({ userId, email: mail }).onConflictDoUpdate({ target: platformUsers.userId, set: { email: mail } });
+  });
 }
 
 export async function setTotp(userId: string, patch: { totpSecret?: string; totpConfirmedAt?: Date | null; totpLastStep?: number | null }): Promise<void> {

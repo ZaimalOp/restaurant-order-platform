@@ -145,7 +145,15 @@
     "up": "Helpful",
     "down": "Not helpful",
     "thanks": "Thanks",
-    "chip": { "spicy": "Spicy", "vegetarian": "Vegetarian", "chef_picks": "Chef's picks", "under_1000": "Under Rs 1,000", "drinks": "Drinks", "new": "New" },
+    "chip": {
+      "spicy": "Spicy",
+      "vegetarian": "Vegetarian",
+      "chef_picks": "Chef's picks",
+      "under_1000": "Under Rs 1,000",
+      "drinks": "Drinks",
+      "new": "New"
+    },
     "chipEmpty": "Nothing in this group right now."
-  }
+  },
+  "notifiedShort": "Notified"
 }

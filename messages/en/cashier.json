@@ -28,7 +28,11 @@
   "cancelItem": "Cancel item",
   "cancelOrderTitle": "Cancel order {n}?",
   "cancelBody": "If cooking has started this is recorded as wastage.",
-  "cancelReasons": { "mind": "Guest changed their mind", "wrong": "Wrong order", "long": "Took too long" },
+  "cancelReasons": {
+    "mind": "Guest changed their mind",
+    "wrong": "Wrong order",
+    "long": "Took too long"
+  },
   "bill": "Bill",
   "makeBill": "Make bill",
   "refresh": "Refresh from orders",
@@ -91,6 +95,8 @@
     "voids": "Voided",
     "byMethod": "Received by method",
     "none": "No bills on this day",
-    "received": "Received"
+    "received": "Received",
+    "rounding": "Rounding",
+    "taxIncluded": "Tax (included)"
   }
 }

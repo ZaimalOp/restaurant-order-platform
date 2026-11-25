@@ -1,11 +1,9 @@
 import 'server-only';
 import '@/bootstrap';
 
-import { QrCode } from 'lucide-react';
 import { cookies } from 'next/headers';
-import { getTranslations } from 'next-intl/server';
 
-import { EmptyState } from '@/components/ui';
+import { DeadQrState } from '@/components/state-pages';
 import { isAppError } from '@/core/errors';
 import { LOCALE_COOKIE } from '@/core/i18n';
 import { GUEST_COOKIE, guestMenu, guestState, resolveGuest } from '@/pipeline/guest';
@@ -13,7 +11,6 @@ import { GuestApp } from '@/surfaces/guest/app';
 
 /** First paint comes from the server with the menu in it, so a slow phone shows something useful at once. */
 export async function GuestPage({ token, frame }: { token: string; frame?: boolean }) {
-  const t = await getTranslations('guest');
   const device = (await cookies()).get(GUEST_COOKIE)?.value ?? 'not-seen-yet';
   let data;
   try {
@@ -22,11 +19,7 @@ export async function GuestPage({ token, frame }: { token: string; frame?: boole
     data = JSON.parse(JSON.stringify({ state, menu }));
   } catch (e) {
     if (!isAppError(e)) throw e;
-    return (
-      <main className="grid min-h-dvh place-items-center">
-        <EmptyState icon={QrCode} title={t('qrDeadTitle')} hint={t('qrDeadHint')} />
-      </main>
-    );
+    return <DeadQrState />;
   }
   return <GuestApp token={token} initialState={data.state} initialMenu={data.menu} product={process.env.NEXT_PUBLIC_PRODUCT_NAME ?? ''} frame={frame} />;
 }

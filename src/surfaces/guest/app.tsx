@@ -69,7 +69,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           {state.restaurant.languages.length > 1 ? <LanguageToggle className="min-h-10 px-2.5 text-sm" /> : null}
           {state.service.enabled ? (
             <Button size="sm" icon={ConciergeBell} onClick={() => setAssistOpen(true)} className="min-h-11 bg-brand px-3 text-sm text-on-brand">
-              <span className="max-w-[5.5rem] truncate">{waiting ? (waiting.status === 'acknowledged' ? t('onTheWay') : t('notified')) : t('callWaiter')}</span>
+              <span className="max-w-[5.5rem] truncate">{waiting ? (waiting.status === 'acknowledged' ? t('onTheWay') : t('notifiedShort')) : t('callWaiter')}</span>
             </Button>
           ) : null}
         </div>

@@ -427,8 +427,8 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
             />
           ))}
           {bill.serviceChargePaisa > 0 ? <Row k={pick(locale, d.billing.serviceChargeLabel.en, d.billing.serviceChargeLabel.ur)} v={money(bill.serviceChargePaisa)} /> : null}
-          {bill.taxPaisa > 0 ? <Row k={t('day.tax')} v={bill.taxIsIncluded ? `(${money(bill.taxPaisa)})` : money(bill.taxPaisa)} /> : null}
-          {bill.roundingPaisa !== 0 ? <Row k="±" v={money(bill.roundingPaisa)} /> : null}
+          {bill.taxPaisa > 0 ? <Row k={bill.taxIsIncluded ? t('day.taxIncluded') : t('day.tax')} v={money(bill.taxPaisa)} /> : null}
+          {bill.roundingPaisa !== 0 ? <Row k={t('day.rounding')} v={money(bill.roundingPaisa)} /> : null}
           <Row k={t('day.total')} v={money(bill.totalPaisa)} strong />
           {bill.paidPaisa > 0 ? <Row k={t('left')} v={money(bill.totalPaisa - bill.paidPaisa)} strong /> : null}
         </dl>

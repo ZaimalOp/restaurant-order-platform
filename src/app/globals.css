@@ -160,6 +160,40 @@
   border-block-start: 2px dashed var(--line);
 }
 
+/* Glazed tile: the kashi lattice behind the marketing hero. */
+@utility tile {
+  background-color: #075253;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='166' viewBox='0 0 96 166'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.075' stroke-width='1.5'%3E%3Cpath d='M48 0 96 27.7v55.3L48 110.7 0 83V27.7Zm0 110.7V166M0 83l-48 27.7M96 83l48 27.7M0 27.7-48 0M96 27.7 144 0'/%3E%3Cpath d='M48 22 77 38.7v33.5L48 89 19 72.200V38.7Z'/%3E%3Cpath d='M0 110.700 48 138.400 96 110.700M0 166l48-27.600L96 166'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* Hero words arrive one after another, once. */
+.word {
+  animation: word-in 620ms var(--ease-out) both;
+}
+.word:nth-child(2) {
+  animation-delay: 130ms;
+}
+.word:nth-child(3) {
+  animation-delay: 260ms;
+}
+.rise {
+  animation: rise 800ms var(--ease-out) 260ms both;
+}
+.rise-2 {
+  animation-delay: 420ms;
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.28em);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+
 /* Radix dialog and sheet */
 .overlay {
   position: fixed;

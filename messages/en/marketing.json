@@ -1,1 +1,90 @@
-{}
+{
+  "meta": {
+    "title": "QR ordering for dine-in cafés and restaurants in Lahore",
+    "description": "Guests scan the table, read your menu in English or Urdu and order. Kitchen, waiters and cashier see it at once. No app to download."
+  },
+  "hero": {
+    "line1": "Scan.",
+    "line2": "Order.",
+    "line3": "Served.",
+    "urdu": "سکین کریں، آرڈر کریں، مزے سے کھائیں۔",
+    "text": "Guests open your menu by scanning their table. The order reaches the kitchen in a second, the waiter knows when to serve, and the cashier has the bill ready.",
+    "cta": "Book a free demo",
+    "ctaNoContact": "See the live demo",
+    "second": "How it works",
+    "whatsapp": "Hello, I would like a free demo for my restaurant.",
+    "altPhone": "The guest menu on a phone",
+    "altKitchen": "The kitchen screen with new orders"
+  },
+  "how": {
+    "title": "From the table to the bill",
+    "steps": {
+      "1": { "title": "Guest scans the table", "text": "Your menu opens in the phone's browser, in English or Urdu. Nothing to install." },
+      "2": { "title": "Order goes to the kitchen", "text": "Staff approve each table's first order, so nobody can send a fake one from outside." },
+      "3": { "title": "Kitchen cooks", "text": "Each station sees only its own items, with a clock and a clear late warning." },
+      "4": { "title": "Waiter serves", "text": "A sound on the waiter's phone when food is ready, or when a table needs water or help." },
+      "5": { "title": "Cashier closes the table", "text": "The bill is already added up. Cash, card, or the restaurant's own payment QR." }
+    }
+  },
+  "roles": {
+    "title": "One evening, five screens",
+    "guest": { "title": "Guest", "text": "A menu with photos, spice levels and prices that are always right.", "points": ["Order more without waving for attention", "Call a waiter, ask for water or the bill", "See the running bill and pay the way they like"] },
+    "kitchen": { "title": "Kitchen", "text": "No lost slips and no shouting through the hatch.", "points": ["Large tickets with table, sizes and notes", "Mark an item sold out and guests see it at once", "Optional printed tickets, 58 or 80 mm"] },
+    "waiter": { "title": "Waiter", "text": "Waiters spend their time with guests, not carrying messages.", "points": ["Every request with its table and how long it has waited", "Take an order for guests who prefer to talk", "Reminders if nobody answers, then the manager is told"] },
+    "cashier": { "title": "Cashier", "text": "The right total, every time, in rupees.", "points": ["Service charge, tax and discounts worked out for you", "Check payment claims before a bill is marked paid", "Works beside the till you already have"] },
+    "owner": { "title": "Owner", "text": "Know your busy hours, best sellers and slow spots.", "points": ["Every branch side by side", "Phone orders and staff orders compared", "Every cancellation and discount with a name and a reason"] }
+  },
+  "ai": {
+    "title": "A menu that answers questions",
+    "text": "Guests ask in English, Urdu or Roman Urdu. The assistant answers only from your published menu, what is in stock, and the answers you wrote. It suggests; the guest decides and confirms.",
+    "ask": "kuch spicy dikhao 900 tak, chicken",
+    "answer": "These are spicy chicken dishes under Rs 900:",
+    "items": { "1": "Zinger Burger", "2": "Chicken Biryani" },
+    "note": "For allergies it always asks guests to confirm with your staff."
+  },
+  "branches": {
+    "title": "One branch or ten",
+    "text": "One menu for the whole restaurant, with different prices or hidden items where a branch needs them. Each branch runs its own tables, staff, kitchen and hours."
+  },
+  "faq": {
+    "title": "Questions owners ask",
+    "items": {
+      "1": { "q": "Does it replace waiters?", "a": "No. It helps them serve faster. Guests can always call a waiter, and waiters can take every order themselves." },
+      "2": { "q": "Do customers need an app?", "a": "No. They scan the QR with the phone camera and the menu opens in the browser." },
+      "3": { "q": "What if the internet goes down?", "a": "Staff screens show clearly that they are offline. Orders already on the kitchen screen stay visible, staff carry on by hand, and everything catches up when the connection returns. A phone hotspot is a good backup." },
+      "4": { "q": "Can someone order from home as a joke?", "a": "Staff approve the first order of every table. You can also require staff to open each table, pause any table, or block a phone." },
+      "5": { "q": "Do you take my customers' money?", "a": "No. Payments go straight to your own bank, wallet or card machine." },
+      "6": { "q": "Does it print a tax invoice?", "a": "It prints an order summary. Your own till or tax system makes the official invoice; we can work beside it." },
+      "7": { "q": "Can I change prices myself?", "a": "Yes, any time. Guests see the new menu when you press publish. Sold-out items change at once." },
+      "8": { "q": "What do I need to start?", "a": "Any tablet or computer for the kitchen, phones for waiters, and printed QR cards for the tables. We import your menu with you." }
+    }
+  },
+  "end": { "title": "See it with your own menu", "text": "We set up a trial of your café while you watch, and you order from your own phone." },
+  "footer": { "privacy": "Privacy", "terms": "Terms", "staff": "Staff login", "city": "Lahore, Pakistan" },
+  "legal": {
+    "review": "Draft for legal review. This page is a template and must be checked by a lawyer before launch.",
+    "updated": "Last changed: {date}",
+    "privacy": {
+      "title": "Privacy",
+      "sections": {
+        "1": { "h": "Guests", "p": "To take an order we store the table, the items, notes you type and an anonymous device code that lasts about half a day. We do not ask for your name, number or email. The device code is different for every restaurant, so you cannot be followed between them." },
+        "2": { "h": "Menu assistant", "p": "Questions you type are stored for up to 30 days so the restaurant can improve its answers, then deleted. Do not type personal details." },
+        "3": { "h": "Payments", "p": "We never see or store card numbers. If you pay through the restaurant's own QR, only the amount and the last digits of a reference you choose to type are stored." },
+        "4": { "h": "Restaurant staff", "p": "We store staff names, logins and a record of important actions, so a restaurant can see who changed what." },
+        "5": { "h": "Who holds the data", "p": "The restaurant decides how its data is used. We process it for the restaurant and keep each restaurant's data separate." },
+        "6": { "h": "Your choices", "p": "Ask the restaurant, or contact us, to see or delete data about you." }
+      }
+    },
+    "terms": {
+      "title": "Terms",
+      "sections": {
+        "1": { "h": "The service", "p": "We provide software for menus, orders, kitchen, service and bills. The restaurant prepares and sells the food and is responsible for it, its prices and its allergen information." },
+        "2": { "h": "Orders", "p": "An order is an offer to the restaurant, which may accept or refuse it." },
+        "3": { "h": "Payments", "p": "Payments are made directly to the restaurant. We do not hold money and are not a party to the sale." },
+        "4": { "h": "Tax", "p": "Summaries made here are not tax invoices. The restaurant is responsible for its own taxes and official invoices." },
+        "5": { "h": "Fair use", "p": "Do not send false orders, try to reach another restaurant's data, or disturb the service." },
+        "6": { "h": "Subscriptions", "p": "Fees, trial periods and notice are agreed with each restaurant in writing." }
+      }
+    }
+  }
+}

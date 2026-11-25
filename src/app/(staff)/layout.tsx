@@ -8,7 +8,7 @@ import { Root } from '../_lib/root';
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_PRODUCT_NAME,
   robots: { index: false, follow: false },
-  manifest: '/manifest.webmanifest',
+  
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0b6e6e' };
 

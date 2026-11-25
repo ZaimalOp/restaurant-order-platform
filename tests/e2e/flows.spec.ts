@@ -1,0 +1,265 @@
+import { expect, test } from '@playwright/test';
+
+import { addItem, DEMO_CODE, guest, noErrors, qrToken, setLang, SIZES, staff } from './helpers';
+
+test('a price change reaches guests only after publishing', async ({ browser, baseURL }) => {
+  const m = await staff(browser, baseURL!, 'gulberg.manager');
+  const g = await guest(browser, baseURL!, 'gulberg', '7');
+  const card = g.page.getByRole('button', { name: /^Peshawari Qehwa/ });
+  await expect(card).toContainText('Rs 220');
+  await m.page.goto('/app/demo-cafe/gulberg/admin/menu');
+  await m.page.getByRole('button', { name: 'Edit prices' }).click();
+  await m.page.getByLabel('Price (Rs): Peshawari Qehwa').fill('235');
+  await m.page.getByRole('button', { name: 'Save prices' }).click();
+  await expect(m.page.getByText('1 price saved')).toBeVisible();
+  await g.page.reload();
+  await expect(card).toContainText('Rs 220');
+  await m.page.getByRole('button', { name: 'Review and publish' }).click();
+  await expect(m.page.getByRole('dialog').getByText('1 price changed')).toBeVisible();
+  await m.page.getByRole('dialog').getByRole('tab', { name: 'Guest view' }).click();
+  await expect(m.page.getByRole('dialog').getByText('Peshawari Qehwa')).toBeVisible();
+  await m.page.getByRole('button', { name: 'Publish for guests' }).click();
+  await expect(m.page.getByText('Menu published')).toBeVisible();
+  await expect(card).toContainText('Rs 235');
+  noErrors(m, g);
+});
+
+test('sold out in the kitchen shows on the phone at once, and an order for it is refused', async ({ browser, baseURL }) => {
+  const k = await staff(browser, baseURL!, 'gulberg.kitchen', 'tablet');
+  const g = await guest(browser, baseURL!, 'gulberg', '8');
+  await addItem(g.page, 'Chicken Alfredo');
+  await k.page.goto('/app/demo-cafe/gulberg/kitchen');
+  await k.page.getByRole('button', { name: 'Sold out' }).click();
+  await k.page.getByRole('dialog').getByRole('switch', { name: 'Chicken Alfredo' }).click();
+  await expect(g.page.getByRole('button', { name: /^Chicken Alfredo/ })).toContainText('Sold out');
+  await g.page.getByRole('button', { name: /View cart/ }).click();
+  await g.page.getByRole('button', { name: 'Place order' }).click();
+  await expect(g.page.getByRole('dialog').getByText('Sold out now')).toBeVisible();
+  await k.page.getByRole('dialog').getByRole('switch', { name: 'Chicken Alfredo' }).click();
+  await expect(g.page.getByRole('button', { name: /^Chicken Alfredo/, includeHidden: true })).not.toContainText('Sold out');
+  noErrors(k, g);
+});
+
+test('kitchen removes an unavailable item; staff take an order; cash with change closes the table', async ({ browser, baseURL }) => {
+  const w = await staff(browser, baseURL!, 'gulberg.waiter2', 'phone');
+  const k = await staff(browser, baseURL!, 'gulberg.kitchen', 'tablet');
+  const c = await staff(browser, baseURL!, 'gulberg.cashier');
+  const g = await guest(browser, baseURL!, 'gulberg', 'R2');
+  await w.page.goto('/app/demo-cafe/gulberg/waiter');
+  await w.page.getByRole('tab', { name: 'Tables' }).click();
+  await w.page.getByRole('button', { name: /^R2/ }).click();
+  await w.page.getByRole('button', { name: 'Take order' }).click();
+  const pad = w.page.getByRole('dialog', { name: /Order for table R2/ });
+  for (const name of ['Club Sandwich', 'Karak Chai']) {
+    await pad.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await w.page.getByRole('dialog').last().getByRole('button', { name: /^Add/ }).click();
+  }
+  await pad.getByRole('button', { name: 'Send to kitchen' }).click();
+  await expect(w.page.getByText(/Order \d+ sent/)).toBeVisible();
+
+  await k.page.goto('/app/demo-cafe/gulberg/kitchen');
+  const ticket = k.page.getByRole('article', { name: /Table R2$/ }).filter({ hasText: 'Club Sandwich' });
+  await ticket.getByRole('button', { name: /More for order/ }).click();
+  await k.page.getByRole('dialog').getByRole('button', { name: /Club Sandwich/ }).click();
+  const confirm = k.page.getByRole('dialog').last();
+  await confirm.getByRole('switch', { name: 'Also mark it as sold out' }).click();
+  await confirm.getByRole('button', { name: 'Out of stock' }).click();
+  await confirm.getByRole('button', { name: 'Item unavailable' }).click();
+  await g.page.getByRole('button', { name: 'Our orders' }).click();
+  await expect(g.page.getByText('Not available')).toBeVisible();
+  const chai = k.page.getByRole('article', { name: /Table R2$/ }).filter({ hasText: 'Karak Chai' });
+  await chai.getByRole('button', { name: 'Accept' }).click();
+  await chai.getByRole('button', { name: 'Start', exact: true }).click();
+  await chai.getByRole('button', { name: 'Ready', exact: true }).click();
+  await w.page.getByRole('tab', { name: /To serve/ }).click();
+  await w.page.getByRole('button', { name: 'Served' }).click();
+
+  await c.page.goto('/app/demo-cafe/gulberg/cashier');
+  await c.page.getByRole('button', { name: /^R2\b/ }).click();
+  await c.page.getByRole('button', { name: 'Make bill' }).click();
+  // Discount within the cashier's limit, then a refused one above it.
+  await c.page.getByRole('button', { name: 'Add discount' }).click();
+  await c.page.getByRole('dialog').getByLabel('Percent').last().fill('50');
+  await c.page.getByRole('dialog').getByLabel('Reason').fill('Regular guest');
+  await c.page.getByRole('dialog').getByRole('button', { name: 'Add discount' }).click();
+  await expect(c.page.getByRole('status').or(c.page.getByRole('alert')).filter({ hasText: /limit|allowed/i }).first()).toBeVisible();
+  await c.page.getByRole('dialog').getByLabel('Percent').last().fill('10');
+  await c.page.getByRole('dialog').getByRole('button', { name: 'Add discount' }).click();
+  await expect(c.page.getByText('Discount 10%')).toBeVisible();
+  await c.page.getByRole('button', { name: 'Issue bill' }).click();
+  // 240 - 24 = 216, service 10.80, rounded 227.
+  await expect(c.page.getByText('Rs 227').first()).toBeVisible();
+  await c.page.getByLabel('Cash given').fill('500');
+  await expect(c.page.getByText('Rs 273')).toBeVisible();
+  await c.page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(c.page.getByText('Payment recorded')).toBeVisible();
+  await c.page.getByRole('button', { name: 'Close table' }).click();
+  await expect(c.page.getByText('Table is free')).toBeVisible();
+  noErrors(w, k, c, g);
+});
+
+test('guest in Urdu: right to left, item names in Urdu, order goes through', async ({ browser, baseURL }) => {
+  const g = await guest(browser, baseURL!, 'dha', '3', 'ur');
+  await expect(g.page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await g.page.getByRole('button', { name: /^کڑک چائے/ }).first().click();
+  await g.page.getByRole('dialog').getByRole('button', { name: /^شامل/ }).click();
+  await g.page.getByRole('button', { name: /ٹوکری|کارٹ/ }).first().click();
+  await g.page.getByRole('dialog').getByRole('button', { name: /آرڈر/ }).last().click();
+  await expect(g.page.getByText(/آرڈر .*\d/).first()).toBeVisible();
+  // Another branch, another price: the DHA menu is its own.
+  await expect(async () => {
+    const page = await g.ctx.newPage();
+    await page.goto(`/t/${qrToken('dha', '4')}`);
+    await expect(page.getByRole('button', { name: /^دودھ پتی/ })).toContainText('320');
+    await page.close();
+  }).toPass();
+  noErrors(g);
+});
+
+test('menu assistant answers in Roman Urdu from the menu and only proposes', async ({ browser, baseURL }) => {
+  const g = await guest(browser, baseURL!, 'gulberg', 'R4');
+  await g.page.getByRole('button', { name: 'Ask about the menu' }).click();
+  const chat = g.page.getByRole('dialog');
+  await chat.getByPlaceholder('Type your question').fill('kuch spicy dikhao 900 tak, chicken');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await expect(chat.getByText('Zinger Burger').first()).toBeVisible();
+  // Nothing was ordered by asking.
+  await g.page.keyboard.press('Escape');
+  await g.page.getByRole('button', { name: 'Our orders' }).click();
+  await expect(g.page.getByText('No orders yet')).toBeVisible();
+  noErrors(g);
+});
+
+test('a replaced QR stops working and says so kindly', async ({ browser, baseURL }) => {
+  const m = await staff(browser, baseURL!, 'gulberg.manager');
+  await m.page.goto('/app/demo-cafe/gulberg/admin/tables');
+  await m.page.getByRole('button', { name: /^R6/ }).click();
+  await m.page.getByRole('button', { name: 'Replace QR' }).click();
+  await m.page.getByRole('dialog').last().getByRole('button', { name: 'Replace QR' }).click();
+  await expect(m.page.getByText('New QR is ready')).toBeVisible();
+  const g = await guest(browser, baseURL!, 'gulberg', 'R6');
+  await expect(g.page.getByText('This QR code is no longer active')).toBeVisible();
+  noErrors(m, g);
+});
+
+test('people see only their own screens', async ({ browser, baseURL }) => {
+  const w = await staff(browser, baseURL!, 'gulberg.waiter1');
+  await w.page.goto('/app/demo-cafe/gulberg/cashier');
+  await expect(w.page.getByText('You do not have access to this screen')).toBeVisible();
+  for (const path of ['/app/demo-cafe/dha/waiter', '/platform', '/app/no-such-place/x/kitchen']) {
+    await w.page.goto(path);
+    await expect(w.page.getByText('This page does not exist')).toBeVisible();
+  }
+  const anon = await browser.newContext({ baseURL });
+  const p = await anon.newPage();
+  await p.goto('/app/demo-cafe/gulberg/kitchen');
+  await expect(p).toHaveURL(/\/app\/login/);
+  await p.goto('/demo');
+  await expect(p.getByLabel('Access code')).toBeVisible();
+  await p.goto('/demo/pane/kitchen');
+  await expect(p.getByText('This page does not exist')).toBeVisible();
+});
+
+test('lost connection is shown to the guest, and the page recovers', async ({ browser, baseURL }) => {
+  const g = await guest(browser, baseURL!, 'gulberg', 'R5');
+  await expect(g.page.getByRole('button', { name: /^Karak Chai/ })).toBeVisible();
+  await g.ctx.setOffline(true);
+  await expect(g.page.getByText('No connection. We keep trying.')).toBeVisible({ timeout: 30_000 });
+  await g.ctx.setOffline(false);
+  await expect(g.page.getByText('No connection. We keep trying.')).toBeHidden({ timeout: 30_000 });
+});
+
+test('founder: wizard creates a restaurant that goes live', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
+  await setLang(ctx, baseURL!, 'en');
+  const res = await ctx.request.post('/api/auth/login', { data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD }, headers: { origin: baseURL! } });
+  expect(res.ok()).toBeTruthy();
+  const p = await ctx.newPage();
+  await p.goto('/platform/create');
+  await p.getByLabel('Restaurant name').fill('Test Dhaba');
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByRole('button', { name: /^Growth/ }).click();
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByLabel('Branch name').fill('Model Town');
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByLabel('Tables').fill('4');
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByLabel("Owner's name").fill('Test Owner');
+  await p.getByLabel("Owner's email").fill('owner.test@example.local');
+  await p.getByLabel('First password').fill('a-long-test-password');
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByRole('button', { name: 'Create restaurant' }).click();
+  await expect(p.getByText('Restaurant created')).toBeVisible();
+  await p.getByRole('button', { name: /Use the café template/ }).click();
+  await expect(p.getByText(/items added to the draft/)).toBeVisible();
+  await p.getByRole('button', { name: 'Publish the menu' }).click();
+  await expect(p.getByText('Menu published').first()).toBeVisible();
+  await p.getByRole('button', { name: 'Next' }).click();
+  const href = await p.getByRole('link', { name: 'Preview' }).getAttribute('href');
+  const guestPage = await ctx.newPage();
+  await guestPage.goto(href!);
+  await expect(guestPage.getByText('Please order with our staff. You can read the menu here.')).toBeVisible();
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByRole('button', { name: 'Go live' }).click();
+  await expect(p.getByText('The restaurant is live')).toBeVisible();
+  await guestPage.reload();
+  await expect(guestPage.getByText('Please order with our staff.')).toHaveCount(0);
+
+  // The new owner can log in, and sees nothing of the demo restaurant.
+  const ownerCtx = await browser.newContext({ baseURL });
+  const login = await ownerCtx.request.post('/api/auth/login', { data: { email: 'owner.test@example.local', password: 'a-long-test-password' }, headers: { origin: baseURL! } });
+  expect(login.ok()).toBeTruthy();
+  const op = await ownerCtx.newPage();
+  await op.goto('/app');
+  await expect(op).toHaveURL(/test-dhaba\/admin/);
+  await op.goto('/app/demo-cafe/admin/overview');
+  await expect(op.getByText('This page does not exist')).toBeVisible();
+});
+
+test('demo console: four live panes, simulator and reset', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
+  await setLang(ctx, baseURL!, 'en');
+  const p = await ctx.newPage();
+  await p.goto('/demo');
+  await p.getByLabel('Access code').fill('wrong');
+  await p.getByRole('button', { name: 'Open the demo' }).click();
+  await expect(p.getByText('That code is not right.')).toBeVisible();
+  await p.getByLabel('Access code').fill(DEMO_CODE);
+  await p.getByRole('button', { name: 'Open the demo' }).click();
+  const kitchen = p.frameLocator('iframe[title="Kitchen screen"]');
+  await expect(kitchen.getByText('Live', { exact: true })).toBeVisible();
+  await expect(p.frameLocator('iframe[title="Waiter phone"]').getByRole('tab', { name: /Tasks/ })).toBeVisible();
+  await expect(p.frameLocator('iframe[title="Cashier"]').getByRole('tab', { name: 'Day summary' })).toBeVisible();
+  await expect(p.frameLocator('iframe[title="Guest phone, table 2"]').getByText('Table 2')).toBeVisible();
+
+  // An order from the guest pane appears on the other panes.
+  const gp = p.frameLocator('iframe[title="Guest phone, table 2"]');
+  await gp.getByRole('button', { name: /^Karak Chai/ }).click();
+  await gp.getByRole('dialog').getByRole('button', { name: /^Add/ }).click();
+  await gp.getByRole('button', { name: /View cart/ }).click();
+  await gp.getByRole('button', { name: 'Place order' }).click();
+  const wp = p.frameLocator('iframe[title="Waiter phone"]');
+  await wp.getByRole('tab', { name: /Approve/ }).click();
+  await wp.getByRole('button', { name: 'Approve' }).click();
+  await expect(kitchen.getByRole('article', { name: /Table 2$/ })).toBeVisible();
+
+  await p.getByRole('button', { name: 'Simulate a busy evening' }).click();
+  await expect(kitchen.getByRole('article').nth(2)).toBeVisible({ timeout: 45_000 });
+  await p.getByRole('button', { name: /^Stop/ }).click();
+  await p.getByRole('button', { name: 'Reset', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(p.getByText('Demo is fresh')).toBeVisible({ timeout: 40_000 });
+  await expect(kitchen.getByRole('article')).toHaveCount(0);
+});
+
+test('marketing pages are static, bilingual and honest', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Served.');
+  await page.getByRole('link', { name: 'اردو' }).first().click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.goto('/privacy');
+  await expect(page.getByText('Draft for legal review')).toBeVisible();
+  await page.goto('/no-such-page');
+  await expect(page.getByText('This page does not exist')).toBeVisible();
+});
