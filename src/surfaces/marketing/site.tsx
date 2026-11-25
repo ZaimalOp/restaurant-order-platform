@@ -53,6 +53,7 @@ export async function Landing({ locale }: { locale: Locale }) {
   const points = (role: string) => t.raw(`roles.${role}.points`) as string[];
   return (
     <div dir={dirOf(locale)} className="bg-paper text-ink">
+      <main>
       <section className="tile relative overflow-hidden text-white">
         <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
           <p className="font-display text-xl font-bold">{product()}</p>
@@ -192,6 +193,7 @@ export async function Landing({ locale }: { locale: Locale }) {
           <Cta t={t} />
         </div>
       </section>
+      </main>
       <Footer t={t} locale={locale} />
     </div>
   );
