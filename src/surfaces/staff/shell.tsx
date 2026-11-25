@@ -47,8 +47,8 @@ export function StaleBanner() {
   );
 }
 
-type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin';
-const SCREENS: { key: Screen; icon: LucideIcon; need: string }[] = [
+type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports';
+const SCREENS: { key: Exclude<Screen, 'reports'>; icon: LucideIcon; need: string }[] = [
   { key: 'floor', icon: Table2, need: 'task.assign' },
   { key: 'kitchen', icon: ChefHat, need: 'kitchen.view' },
   { key: 'waiter', icon: ConciergeBell, need: 'task.view' },
@@ -137,7 +137,7 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
           ) : null}
         </header>
       )}
-      <IdleLock minutes={screen === 'cashier' || screen === 'floor' || screen === 'admin' ? me.data.autoLockMinutes : 0} hasPin={me.data.hasPin && !api.pane} />
+      <IdleLock minutes={screen === 'cashier' || screen === 'floor' || screen === 'admin' || screen === 'reports' ? me.data.autoLockMinutes : 0} hasPin={me.data.hasPin && !api.pane} />
       <main className="flex min-h-0 flex-1 flex-col">{allowed ? children : <EmptyState icon={Lock} title={t('denied')} hint={t('deniedHint')} />}</main>
     </div>
   );

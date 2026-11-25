@@ -11,6 +11,7 @@
     "dev": "tsx scripts/dev.ts",
     "build": "next build",
     "start": "next start",
+    "preview": "tsx scripts/dev.ts --prod",
     "check": "tsx scripts/check.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",

@@ -76,13 +76,14 @@ export interface Catalogue {
     aliases: string[];
     prepMinutesEstimate: number | null;
     sortOrder: number;
+    urduIsDraft?: boolean;
   }[];
   variants: { id: string; itemId: string; nameEn: string; nameUr: string | null; pricePaisa: number; isDefault: boolean; sortOrder: number }[];
   groups: { id: string; nameEn: string; nameUr: string | null; minSelect: number; maxSelect: number; required: boolean }[];
   options: { id: string; groupId: string; nameEn: string; nameUr: string | null; priceDeltaPaisa: number; isDefault: boolean; sortOrder: number }[];
   itemGroups: { itemId: string; groupId: string; sortOrder: number }[];
   overrides: { itemId: string; pricePaisa: number | null; variantPrices: Record<string, number> | null; hidden: boolean }[];
-  stations: { id: string; isDefault: boolean; sortOrder: number }[];
+  stations: { id: string; name?: string; isDefault: boolean; sortOrder: number }[];
   routes: { categoryId: string | null; itemId: string | null; stationId: string }[];
 }
 

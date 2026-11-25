@@ -7,6 +7,7 @@ import { listAudit } from '@/modules/audit';
 import { listStations } from '@/modules/menu';
 import { pushPublicKey, subscribePush } from '@/modules/notifications';
 import { applyMenuImport, startMenuImport } from '@/pipeline/import';
+import { overdueTickets } from '@/pipeline/views';
 import { branchOp, orgOp } from '../../_lib/op';
 
 const id = z.uuid();
@@ -33,7 +34,7 @@ const importRow: z.ZodType<ImportRow> = z.object({
 
 /** Reports, audit, AI settings, menu import, push. */
 export const insightOps = {
-  'reports.today': branchOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: none, run: (ctx) => today(ctx) }),
+  'reports.today': branchOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: none, run: async (ctx) => ({ ...(await today(ctx)), overdueTickets: await overdueTickets(ctx) }) }),
   'reports.range': branchOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: range, run: (ctx, i) => report(ctx, i.from, i.to) }),
   'reports.branches': orgOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: range, run: (ctx, i) => branchComparison(ctx, i.from, i.to) }),
   'reports.export': branchOp({ kind: 'query', permission: 'analytics.export', module: 'analytics', input: z.object({ kind: z.enum(['days', 'items']), from: z.iso.date(), to: z.iso.date() }), run: async (ctx, i) => ({ csv: await exportCsv(ctx, i.kind, i.from, i.to) }) }),

@@ -16,7 +16,8 @@ const orderRules = [...ORDER, ...Object.keys(EXTRA)].map((m) => ({
   to: { path: `^${R}/modules/`, pathNot: `^${R}/modules/(${[m, ...readable(m)].join('|')})/` },
 }));
 
-const SERVER_CORE = `^${R}/core/(db|auth|outbox|audit|storage|ratelimit|flags|env|tenant)`;
+// Two lists inside these folders are plain data and browser-safe: role keys and flag keys.
+const SERVER_CORE = `^${R}/core/(db|auth/(?!permissions[.]ts)|outbox|audit|storage|ratelimit|flags/(?!keys[.]ts)|env|tenant)`;
 
 module.exports = {
   forbidden: [

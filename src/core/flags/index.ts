@@ -1,29 +1,10 @@
 import { memo, type TenantContext } from '../tenant';
 
-/** Feature flags (§3.5). Core defines the rule; modules register the data sources (D-11). */
-export const FLAG_KEYS = [
-  'ordering.qr',
-  'kitchen.stations',
-  'kitchen.print',
-  'service.requests',
-  'service.tasks',
-  'service.web_push',
-  'billing.enabled',
-  'billing.guest_view',
-  'billing.split',
-  'payments.static_qr',
-  'payments.provider',
-  'ai.assistant',
-  'ai.menu_import',
-  'ai.voice',
-  'analytics.reports',
-  'guest.feedback',
-  'branches.multi',
-  'notifications.external',
-] as const;
-export type FlagKey = (typeof FLAG_KEYS)[number];
-export const isFlagKey = (k: string): k is FlagKey => (FLAG_KEYS as readonly string[]).includes(k);
+import { FLAG_KEYS, type FlagKey } from './keys';
 
+export * from './keys';
+
+/** Core defines the rule; modules register the data sources (D-11). */
 export type FlagMap = Partial<Record<FlagKey, boolean>>;
 
 export interface FlagSources {

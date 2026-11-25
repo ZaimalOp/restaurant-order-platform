@@ -62,7 +62,11 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   const C: Record<string, unknown>[] = [];
   const at = (d: Date, s: number) => new Date(d.getTime() + s * 1000);
 
-  for (let d = days; d >= 1; d--) {
+  const cutoff = clock.now().getTime() - 5 * 60_000;
+  const all = [V, O, I, B, L, P, R, T, F];
+
+  // Day 0 is today up to now, so "Today" is never empty in a pitch. Every visit is closed: tables stay free.
+  for (let d = days; d >= 0; d--) {
     const date = addDays(today, -d);
     const opening = new Date(businessDayStart(date, ctx.branch.businessDayStartsAt, ctx.branch.timezone).getTime() + 3 * 3_600_000);
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -78,6 +82,7 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
     }).sort((a, b) => a - b);
 
     for (const start of starts) {
+      const mark = { lengths: all.map((x) => x.length), orderNo, billNo };
       const visitId = randomUUID();
       const table = tables[Math.floor(rand() * tables.length)];
       const opened = at(opening, start);
@@ -127,6 +132,11 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
       const issued = at(askedBill, between(60, evening ? 300 : 180));
       const paid = at(issued, between(60, 420));
       const closed = at(paid, between(30, 400));
+      if (closed.getTime() > cutoff) {
+        all.forEach((x, k) => (x.length = mark.lengths[k]));
+        ({ orderNo, billNo } = mark);
+        continue;
+      }
       V.push({ ...base, id: visitId, table_id: table.id, status: 'CLOSED', opened_via: 'guest', config_version: version, guest_count: 1 + Math.floor(rand() * 5), bill_requested_at: askedBill, paid_at: paid, closed_at: closed, last_activity_at: closed, created_at: opened, updated_at: closed });
       if (!lines.length) continue;
       const billId = randomUUID();
@@ -162,6 +172,6 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   await insert('staff_tasks', T);
   await insert('guest_feedback', F);
   await insert('branch_counters', C);
-  for (let d = days; d >= 1; d--) await rollupDay(ctx, addDays(today, -d));
+  for (let d = days; d >= 0; d--) await rollupDay(ctx, addDays(today, -d));
   return { orders: O.length };
 }

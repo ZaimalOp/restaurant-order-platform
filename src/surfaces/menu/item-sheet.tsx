@@ -151,7 +151,7 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
           </Field>
         ) : null}
       </div>
-      <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky -bottom-4 -mb-4 flex items-center gap-3 border-t border-line bg-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {soldOut ? (
           <p className="flex-1 py-2 text-center font-semibold text-s-alert">{tc('soldOut')}</p>
         ) : canOrder ? (

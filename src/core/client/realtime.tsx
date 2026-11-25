@@ -61,7 +61,10 @@ export function RealtimeProvider({ children, supabase }: { children: ReactNode; 
     document.addEventListener('visibilitychange', onFocus);
 
     let stop = () => {};
-    if (supabase && !api.pane) {
+    // Whole-restaurant pages (`_`) are not live; they refetch on focus.
+    if (api.branch === '_') {
+      linkRef.current = 'live';
+    } else if (supabase && !api.pane) {
       void import('@supabase/ssr').then(async ({ createBrowserClient }) => {
         if (closed) return;
         const me = (await qc.fetchQuery({ queryKey: ['me.branch', api.org, api.branch, null], queryFn: () => fetch(`/api/staff/${api.org}/${api.branch}/me.branch`).then((r) => r.json()).then((b) => b.data) })) as { branch: { id: string } };

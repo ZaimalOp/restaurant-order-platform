@@ -7,7 +7,7 @@ import { flagsFor, isEnabled } from '@/core/flags';
 import { writeAudit } from '@/core/audit';
 import { signal } from '@/core/realtime';
 import { getConfig, METHOD_TYPES, REQUEST_TYPES } from '@/modules/config';
-import { checkPin, hasPin, setOwnPin } from '@/modules/identity';
+import { accessIn, checkPin, hasPin, setOwnPin } from '@/modules/identity';
 import { countPrint } from '@/modules/kitchen';
 import { currentMenu, setAvailability, soldOutIds } from '@/modules/menu';
 import { placeOrderSchema } from '@/modules/ordering';
@@ -36,14 +36,18 @@ export const operationOps = {
     kind: 'query',
     permission: null,
     input: none,
-    run: async (ctx) => ({
+    run: async (ctx) => {
+      const mine = ctx.actor.type === 'staff' ? await accessIn(ctx.actor.userId, ctx.orgId) : null;
+      const open = (id: string) => !mine || mine.some((a) => a.branchId === null || a.branchId === id);
+      return {
       org: { id: ctx.org.id, slug: ctx.org.slug, name: ctx.org.name, status: ctx.org.status, isDemo: ctx.org.isDemo },
       actor: ctx.actor.type === 'staff' ? { name: ctx.actor.name, role: ctx.actor.roleKey } : { name: 'Support', role: 'support' },
       permissions: [...ctx.permissions],
       support: Boolean(ctx.supportSessionId),
-      branches: (await listBranches(ctx.orgId)).map((b) => ({ id: b.id, slug: b.slug, name: b.name, status: b.status })),
+      branches: (await listBranches(ctx.orgId)).filter((b) => open(b.id)).map((b) => ({ id: b.id, slug: b.slug, name: b.name, status: b.status })),
       hasPin: await hasPin(ctx),
-    }),
+      };
+    },
   }),
   'me.branch': branchOp({
     kind: 'query',

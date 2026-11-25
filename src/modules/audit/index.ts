@@ -15,7 +15,7 @@ export async function listAudit(ctx: TenantContext, f: { action?: string; text?:
         eq(auditLogs.orgId, ctx.orgId),
         ctx.branchId ? eq(auditLogs.branchId, ctx.branchId) : undefined,
         f.action ? ilike(auditLogs.action, `${f.action.replace(/[%_]/g, '')}%`) : undefined,
-        f.text ? or(ilike(auditLogs.reason, `%${f.text.replace(/[%_]/g, '')}%`), ilike(auditLogs.actorName, `%${f.text.replace(/[%_]/g, '')}%`)) : undefined,
+        f.text ? or(ilike(auditLogs.action, `%${f.text.replace(/[%]/g, '').replace(/_/g, '\_')}%`), ilike(auditLogs.reason, `%${f.text.replace(/[%_]/g, '')}%`), ilike(auditLogs.actorName, `%${f.text.replace(/[%_]/g, '')}%`)) : undefined,
         f.from ? gte(auditLogs.createdAt, f.from) : undefined,
         f.to ? lt(auditLogs.createdAt, f.to) : undefined,
         f.before ? lt(auditLogs.createdAt, f.before) : undefined,

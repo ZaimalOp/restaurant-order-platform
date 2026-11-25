@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 
 import { Button, cn, ConfirmDialog, EmptyState, ErrorNote, Modal, Pill, Segmented, Select, SkeletonList, Toggle } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
+import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { RECALL_SECONDS, urgency } from '@/modules/kitchen/client';
@@ -15,6 +15,22 @@ import { LinkPill, StaffShell } from '../staff/shell';
 
 type Board = Json<StaffOutput<'kitchen.board'>>;
 type Ticket = Board['tickets'][number];
+
+/** Opens the browser's print dialog, or prints silently when the browser runs in kiosk-printing mode. */
+function printTicket(ticket: Ticket, width: number, locale: string, t: ReturnType<typeof useTranslations<'kitchen'>>): void {
+  const active = ticket.items.filter((i) => i.status === 'active');
+  const copy = ticket.printedCount > 0 ? `<p class="re">${t('reprint')}</p>` : '';
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const lines = active.map((i) => `<li><b>${i.quantity} × ${esc(pick(locale, i.nameEn, i.nameUr))}</b>${i.variantEn ? ` ${esc(pick(locale, i.variantEn, i.variantUr))}` : ''}${i.modifiers.length ? `<br>${esc(i.modifiers.map((m) => pick(locale, m.en, m.ur)).join(', '))}` : ''}${i.note ? `<br><i>${esc(i.note)}</i>` : ''}</li>`).join('');
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${ticket.orderNumber}</title><style>@page{size:${width}mm auto;margin:3mm}body{font:14px sans-serif;width:${width - 8}mm;margin:0}h1{font-size:26px;margin:0}ul{list-style:none;padding:0;margin:8px 0}li{padding:6px 0;border-top:1px dashed #000;font-size:16px}.re{font-weight:700;border:2px solid #000;text-align:center}</style><body dir="${locale === 'ur' ? 'rtl' : 'ltr'}">${copy}<h1>${esc(t('table', { label: ticket.table }))}</h1><p>#${ticket.orderNumber} · ${new Date(ticket.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p><ul>${lines}</ul>${ticket.note ? `<p><b>${esc(ticket.note)}</b></p>` : ''}</body>`;
+  frame.onload = () => {
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 60_000);
+  };
+  document.body.append(frame);
+}
 
 export function KitchenScreen() {
   return (
@@ -26,6 +42,9 @@ export function KitchenScreen() {
 
 function KitchenBoard() {
   const t = useTranslations('kitchen');
+  const locale = useLocale();
+  const api = useStaffApi();
+  const printed = useStaffCommand('kitchen.printed');
   const errText = useErrorText();
   const shift = useShift({ fullscreen: true });
   const [station, setStation] = useState('');
@@ -40,6 +59,14 @@ function KitchenBoard() {
     setFlash(new Set(fresh));
     setTimeout(() => setFlash(new Set()), 2500);
     if (board.data?.config.sound) playAlert('ticket');
+    // Automatic printing is for the one kitchen screen on the pass, never for a demo pane.
+    const print = board.data?.config.print;
+    if (print?.enabled && print.autoPrintOnSubmit && !api.pane) {
+      for (const x of board.data?.tickets.filter((k) => fresh.includes(k.id) && k.printedCount === 0) ?? []) {
+        printTicket(x, print.paperWidthMm, locale, t);
+        printed.mutate({ ticketId: x.id });
+      }
+    }
   });
 
   if (board.isPending) return <SkeletonList className="m-4 h-40" />;
@@ -69,7 +96,7 @@ function KitchenBoard() {
           {t('soldOutPanel')}
         </Button>
         <span className="ms-auto flex items-center gap-2">
-          <LinkPill />
+          {api.pane ? <LinkPill /> : null}
           <StartShift shift={shift} compact />
         </span>
       </div>
@@ -249,19 +276,7 @@ function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; boa
   const canReject = ticket.orderStatus === 'SUBMITTED' || ticket.orderStatus === 'ACCEPTED';
 
   function print() {
-    const width = board.config.print.paperWidthMm;
-    const copy = ticket.printedCount > 0 ? `<p class="re">${t('reprint')}</p>` : '';
-    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-    const lines = active.map((i) => `<li><b>${i.quantity} × ${esc(pick(locale, i.nameEn, i.nameUr))}</b>${i.variantEn ? ` ${esc(pick(locale, i.variantEn, i.variantUr))}` : ''}${i.modifiers.length ? `<br>${esc(i.modifiers.map((m) => pick(locale, m.en, m.ur)).join(', '))}` : ''}${i.note ? `<br><i>${esc(i.note)}</i>` : ''}</li>`).join('');
-    const doc = `<!doctype html><meta charset="utf-8"><title>${ticket.orderNumber}</title><style>@page{size:${width}mm auto;margin:3mm}body{font:14px sans-serif;width:${width - 8}mm;margin:0}h1{font-size:26px;margin:0}ul{list-style:none;padding:0;margin:8px 0}li{padding:6px 0;border-top:1px dashed #000;font-size:16px}.re{font-weight:700;border:2px solid #000;text-align:center}</style><body dir="${locale === 'ur' ? 'rtl' : 'ltr'}">${copy}<h1>${esc(t('table', { label: ticket.table }))}</h1><p>#${ticket.orderNumber} · ${new Date(ticket.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p><ul>${lines}</ul>${ticket.note ? `<p><b>${esc(ticket.note)}</b></p>` : ''}</body>`;
-    const frame = document.createElement('iframe');
-    frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
-    frame.srcdoc = doc;
-    frame.onload = () => {
-      frame.contentWindow?.print();
-      setTimeout(() => frame.remove(), 60_000);
-    };
-    document.body.append(frame);
+    printTicket(ticket, board.config.print.paperWidthMm, locale, t);
     printed.mutate({ ticketId: ticket.id });
     onOpenChange(false);
   }

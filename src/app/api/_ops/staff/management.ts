@@ -31,6 +31,7 @@ import {
   soldOutIds,
 } from '@/modules/menu';
 import { assertWithinLimit, entitlements, findOrg, getSubscription, listBranches, updateBranch, updateBranding } from '@/modules/platform';
+import { imageUrls } from '@/pipeline/guest';
 import { applyPreset, createBranch, patchBranchConfig, publishMenu, resetConfigSection, saveBranchConfig } from '@/pipeline/setup';
 import { branchOp, orgOp } from '../../_lib/op';
 
@@ -60,7 +61,7 @@ export const managementOps = {
     input: none,
     run: async (ctx) => {
       const [c, off, versions] = await Promise.all([loadCatalogue(ctx), soldOutIds(ctx), listVersions(ctx, 5)]);
-      return { ...c, soldOut: [...off], versions };
+      return { ...c, items: c.items.map((i) => ({ ...i, images: imageUrls(i.imagePath) })), stations: c.stations.map((s) => ({ ...s, name: s.name ?? '' })), soldOut: [...off], versions };
     },
   }),
   'menu.saveCategory': branchOp({
@@ -133,7 +134,10 @@ export const managementOps = {
     refs: { itemId: 'item' },
     run: async (ctx, i) => void (await saveOverride(ctx, i)),
   }),
-  'menu.preview': branchOp({ kind: 'query', permission: 'menu.publish', input: none, run: (ctx) => publishPreview(ctx) }),
+  'menu.preview': branchOp({ kind: 'query', permission: 'menu.publish', input: none, run: async (ctx) => {
+    const p = await publishPreview(ctx);
+    return { ...p, draft: { ...p.draft, items: p.draft.items.map((i) => ({ ...i, images: imageUrls(i.image) })) } };
+  } }),
   'menu.publish': branchOp({ kind: 'command', permission: 'menu.publish', input: none, run: (ctx) => publishMenu(ctx) }),
   'station.save': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id: id.optional(), name, isDefault: z.boolean().optional(), printEnabled: z.boolean().optional() }), refs: { id: 'station' }, run: async (ctx, i) => ({ id: (await saveStation(ctx, i)).id }) }),
   'station.archive': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id }), refs: { id: 'station' }, run: async (ctx, i) => void (await archiveStation(ctx, i.id)) }),

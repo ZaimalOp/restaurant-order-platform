@@ -17,6 +17,9 @@
   --brand-soft: #dceeec;
   --on-brand: #ffffff;
   --saffron: #e2a11b;
+  /* Chart series, checked with the palette validator (D-40). */
+  --viz-1: #00948a;
+  --viz-2: #c2571a;
 
   --s-new: #1a56c4;
   --s-new-soft: #e2ebfb;
@@ -76,6 +79,8 @@
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
   --color-saffron: var(--saffron);
+  --color-viz-1: var(--viz-1);
+  --color-viz-2: var(--viz-2);
   --color-s-new: var(--s-new);
   --color-s-new-soft: var(--s-new-soft);
   --color-s-prep: var(--s-prep);
@@ -266,5 +271,74 @@
   }
   .print-page {
     break-after: page;
+  }
+}
+
+/* A4 sheet of table tents: four to a page, cut along the dashed lines. */
+.qr-sheet {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 210mm;
+  margin: 0 auto;
+}
+.qr-tent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2mm;
+  height: 138mm;
+  padding: 8mm 6mm;
+  border: 0.3mm dashed #9aa8a6;
+  text-align: center;
+  break-inside: avoid;
+}
+.qr-tent header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2mm;
+}
+.qr-tent header img {
+  width: 16mm;
+  height: 16mm;
+  border-radius: 3mm;
+  object-fit: cover;
+}
+.qr-name {
+  font-weight: 700;
+  font-size: 13pt;
+}
+.qr-code {
+  width: 52mm;
+  height: 52mm;
+}
+.qr-table {
+  font-size: 22pt;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.qr-table [lang='ur'] {
+  font-size: 18pt;
+}
+.qr-line {
+  font-size: 11.5pt;
+  font-weight: 600;
+}
+.qr-help {
+  display: flex;
+  flex-direction: column;
+  font-size: 8.5pt;
+  color: #444;
+}
+.qr-tent [lang='ur'] {
+  font-family: 'Noto Naskh Arabic Variable', serif;
+}
+@media print {
+  @page {
+    margin: 0;
+  }
+  .qr-sheet {
+    width: 210mm;
   }
 }

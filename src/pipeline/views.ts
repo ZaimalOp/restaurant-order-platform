@@ -375,3 +375,10 @@ export async function ticketForPrint(ctx: BranchContext, orderId: string, ticket
   const ticket = (await ticketsOfOrder(ctx, orderId)).find((t) => t.id === ticketId);
   return ticket ?? null;
 }
+
+/** Kitchen tickets past the late limit right now (reports, §11.7). */
+export async function overdueTickets(ctx: BranchContext): Promise<number> {
+  const [{ config }, tickets] = await Promise.all([getConfig(ctx), openTickets(ctx)]);
+  const now = clock.now().getTime();
+  return tickets.filter((t) => urgency((now - t.createdAt.getTime()) / 1000, config.kitchen.overdueAfterMinutes) === 'overdue').length;
+}
