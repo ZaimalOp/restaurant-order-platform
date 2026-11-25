@@ -26,12 +26,13 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
 
 ## Exact next step
 
-1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://restaurant-order-platform.vercel.app` (free when checked); product name stays TableFlow for now.
+1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://restaurant-order-platform-psi.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.
    - [x] `.env.live` written with every secret made here (`pnpm cloud:setup --new`); database connections forced to be encrypted.
    - [x] Supabase project `restaurant-order-platform`, in Tokyo (founder's choice, D-49); `.env.live` filled in and saved; `vercel.json` set to `hnd1`.
    - [ ] `pnpm cloud:setup`, then `pnpm db:seed --production` and `pnpm db:seed:demo --production`.
-   - [ ] Founder: make the empty private repository in the browser (`gh auth login` is not needed: the Git login stored on this laptop is accepted by GitHub). Then push; CI green.
-   - [ ] Vercel project from the repository; founder pastes `.env.live` into its environment variables plus `ENABLE_EXPERIMENTAL_COREPACK=1`; deploy; `/api/health`.
+   - [x] Private repository `ZaimalOp/restaurant-order-platform`, `main` pushed 2026-11-26 with the Git login stored on this laptop. [ ] CI result not seen yet (no GitHub login for `gh`).
+   - [x] Vercel project `restaurant-order-platform` linked to the repository, `ENABLE_EXPERIMENTAL_COREPACK=1` set. First build passed (Node 26 on Linux); the address is public; `/api/health` answers 503 "database unreachable" because the settings are not there yet.
+   - [ ] Founder: the database password in both addresses of `.env.live`, then *Import .env* in Vercel (Production only). Then a push to `main` deploys with them; `/api/health` must be 200.
 2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.
 3. A fluent reader goes through the Urdu (screens in `docs/screenshots/m10/*-ur-*`).
 4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.

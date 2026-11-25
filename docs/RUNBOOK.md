@@ -53,7 +53,7 @@ It checks the settings, applies migrations, creates the file buckets, tests them
 
 **4. GitHub**: make an empty private repository in the browser (no README), then `git remote add origin …` and `git push -u origin main`. Git on the founder's laptop already has a GitHub login, so `gh auth login` is not needed. CI runs by itself.
 
-**5. Vercel**: import the repository. Add every line of `.env.live` as an environment variable (Production). Set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the right pnpm. Deploy, then add the domain.
+**5. Vercel**: import the repository. Settings → Environment Variables → *Import .env* → choose `.env.live`, Production only (previews must not touch live data). If Vercel gives a different `.vercel.app` address than expected, put it in `NEXT_PUBLIC_APP_URL` first. Set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the right pnpm. Deploy, then add the domain.
 Use a paid plan for real customers; the free one does not allow commercial use.
 
 **6. Seed** (once). `--production` makes any script read `.env.live`.
