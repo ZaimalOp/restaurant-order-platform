@@ -5,7 +5,8 @@ import { authProvider } from '@/core/auth/provider';
 import { env } from '@/core/env';
 import { AppError } from '@/core/errors';
 import { rawSql } from '@/core/db';
-import { rateLimit } from '@/core/ratelimit';
+import { sha256 } from '@/core/ids';
+import { assertNotLimited, rateLimit } from '@/core/ratelimit';
 import { ensureProfile, findUsername } from '@/modules/identity';
 import { findOrgBySlug, upsertPlatformUser } from '@/modules/platform';
 import { assertSameOrigin, errorResponse, json, metaOf, readInput } from '../../_lib/http';
@@ -31,8 +32,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
       return json({ data: { ok: true } });
     }
     if (action !== 'login') throw new AppError('NOT_FOUND');
-    await rateLimit('loginPerIp', meta.ipHash ?? 'x');
     const i = await readInput(req, login);
+    const ip = meta.ipHash ?? 'x';
+    const account = sha256('email' in i ? i.email.toLowerCase() : `${i.org.toLowerCase()}/${i.username.toLowerCase()}`).slice(0, 24);
+    await assertNotLimited('loginFailPerIp', ip);
+    await assertNotLimited('loginFailPerAccount', account);
     let email: string;
     if ('email' in i) email = i.email.toLowerCase();
     else {
@@ -42,7 +46,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
       email = (found ? await emailFor(found.userId) : null) ?? 'nobody@invalid.invalid';
     }
     const user = await auth.signIn(email, i.password);
-    if (!user) throw new AppError('UNAUTHENTICATED', 'Wrong details');
+    if (!user) {
+      await Promise.all([rateLimit('loginFailPerIp', ip), rateLimit('loginFailPerAccount', account)]);
+      throw new AppError('UNAUTHENTICATED', 'Wrong details');
+    }
     if (env().PLATFORM_ADMIN_EMAILS.includes(user.email.toLowerCase())) {
       await upsertPlatformUser(user.userId, user.email);
       await ensureProfile(user.userId, user.email.split('@')[0]);

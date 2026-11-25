@@ -25,6 +25,11 @@ const T: Record<string, Record<Script, (x?: string) => string>> = {
     ur: (x) => `یہ رہا${x ? `: ${x}` : ''}۔`,
     roman: (x) => `Yeh dekhein${x ? `: ${x}` : ''}.`,
   },
+  nothing: {
+    en: () => 'Nothing on the menu fits all of that. Shall I call a waiter?',
+    ur: () => 'مینو میں ایسی کوئی چیز نہیں۔ کیا ویٹر کو بلا دوں؟',
+    roman: () => 'Menu mein aisi koi cheez nahi. Kya waiter ko bula doon?',
+  },
   picks: {
     en: () => 'These are our favourites.',
     ur: () => 'یہ ہماری پسندیدہ چیزیں ہیں۔',
@@ -84,6 +89,56 @@ function faqAnswer(g: Grounding, q: string, script: Script): string | null {
   return best?.text ?? null;
 }
 
+const BUDGET =
+  /(?:under|below|less than|up ?to|within|max(?:imum)?|se kam|سے کم)\s*(?:rs\.?\s*)?(\d[\d,]{2,5})|(\d[\d,]{2,5})\s*(?:rs|rupees|rupay|rupe|روپے)?\s*(?:tak\b|se kam|ke andar|andar|mein\b|or less|تک|سے کم|کے اندر|میں)/i;
+/** Food words guests use, and what to look for on the menu. */
+const FOODS: [RegExp, string][] = [
+  [/chicken|murgh|مرغ|چکن/i, 'chicken'],
+  [/\bbeef\b|بیف/i, 'beef'],
+  [/\bmutton\b|gosht|مٹن|گوشت/i, 'mutton'],
+  [/burger|برگر/i, 'burger'],
+  [/sandwich|سینڈوچ/i, 'sandwich'],
+  [/pasta|پاستا/i, 'pasta'],
+  [/karahi|kadhai|کڑاہی/i, 'karahi'],
+  [/biryani|biriyani|chawal|\brice\b|بریانی|چاول/i, 'rice'],
+  [/\bchai\b|\bchaye\b|\btea\b|چائے/i, 'chai'],
+  [/coffee|کافی/i, 'coffee'],
+  [/shake|شیک/i, 'shake'],
+  [/juice|جوس/i, 'juice'],
+  [/dessert|meetha|sweet|میٹھا/i, 'dessert'],
+  [/breakfast|nashta|ناشتہ/i, 'breakfast'],
+];
+
+interface Wish {
+  maxPaisa: number | null;
+  spicy: boolean;
+  veg: boolean;
+  foods: string[];
+}
+function readWish(q: string): Wish {
+  const m = BUDGET.exec(q);
+  return {
+    maxPaisa: m ? Number((m[1] ?? m[2]).replace(/,/g, '')) * 100 : null,
+    spicy: /spicy|teekh|tikha|mirch|chatpat|تیکھ|مرچ|چٹپٹ/i.test(q),
+    veg: /\bveg|sabzi|meatless|سبزی/i.test(q),
+    foods: FOODS.filter(([re]) => re.test(q)).map(([, w]) => w),
+  };
+}
+const cheapest = (i: SnapItem): number => (i.variants.length ? Math.min(...i.variants.map((v) => v.pricePaisa)) : i.pricePaisa);
+
+function matchWish(g: Grounding, w: Wish): SnapItem[] {
+  const category = new Map(g.menu.categories.map((c) => [c.id, c.nameEn]));
+  const text = (i: SnapItem) => normalise(`${i.nameEn} ${i.nameUr ?? ''} ${i.descriptionEn ?? ''} ${i.aliases.join(' ')} ${category.get(i.categoryId) ?? ''}`);
+  return g.menu.items
+    .filter((i) => !g.soldOut.has(i.id))
+    .filter((i) => w.maxPaisa === null || cheapest(i) <= w.maxPaisa)
+    .filter((i) => !w.spicy || (i.spice ?? 0) >= 1)
+    .filter((i) => !w.veg || i.veg === true)
+    .filter((i) => w.foods.length === 0 || w.foods.some((f) => text(i).includes(f)))
+    .sort((a, b) => (w.spicy ? (b.spice ?? 0) - (a.spice ?? 0) : 0) || cheapest(b) - cheapest(a))
+    .slice(0, 6);
+}
+
 const name = (i: SnapItem, s: Script) => (s === 'ur' && i.nameUr ? i.nameUr : i.nameEn);
 let n = 0;
 const call = (tool: string, input: unknown): ToolCall => ({ id: `mock_${++n}`, name: tool, input });
@@ -119,6 +174,14 @@ export function mockAnswer(g: Grounding, question: string, history: string[] = [
   }
   if (asksContents && ingredient) return { text: T.unsure[s](), toolCalls: [waiter(question.slice(0, 100))] };
 
+  // "kuch spicy dikhao 900 tak, chicken": several wishes at once, all of them kept.
+  const wish = readWish(q);
+  if (wish.maxPaisa !== null || (wish.foods.length && (wish.spicy || wish.veg))) {
+    const items = matchWish(g, wish);
+    if (items.length) return { text: T.show[s](), toolCalls: [show(items)] };
+    return { text: T.nothing[s](), toolCalls: [waiter('')] };
+  }
+
   // "mujhe do chai chahiye", "add 2 burgers"
   if (named.length && g.allowCart && /(add|order|want|chahiye|chahye|lena|give me|i'?ll have|دے دیں|چاہیے|شامل)/i.test(q)) {
     const i = named[0];
@@ -136,12 +199,6 @@ export function mockAnswer(g: Grounding, question: string, history: string[] = [
   }
   if (named.length && /(price|how much|cost|kitn|rate|قیمت|کتنے)/i.test(q)) return { text: T.price[s](named.slice(0, 3).map((i) => `${name(i, s)} — ${describePrice(i)}`).join(', ')), toolCalls: [show(named.slice(0, 3))] };
 
-  const budget = /(?:under|below|less than|se kam|سے کم)\s*(?:rs\.?\s*)?([\d,]{3,6})|(?:rs\.?\s*)?([\d,]{3,6})\s*(?:se kam|سے کم)/i.exec(q);
-  if (budget) {
-    const max = Number((budget[1] ?? budget[2]).replace(/,/g, '')) * 100;
-    const items = g.menu.items.filter((i) => !g.soldOut.has(i.id) && (i.variants.length ? Math.min(...i.variants.map((v) => v.pricePaisa)) : i.pricePaisa) <= max).slice(0, 8);
-    return items.length ? { text: T.show[s](), toolCalls: [show(items)] } : { text: T.unsure[s](), toolCalls: [waiter('')] };
-  }
   const chips: [RegExp, Chip][] = [
     [/spicy|teekh|mirch|تیکھ|مرچ/i, 'spicy'],
     [/veg|sabzi|meatless|سبزی/i, 'vegetarian'],

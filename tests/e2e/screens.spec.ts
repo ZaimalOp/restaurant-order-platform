@@ -1,0 +1,199 @@
+import { mkdirSync } from 'node:fs';
+
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+
+import { DEMO_CODE, guest, setLang, SIZES, staff, type Lang, type Size } from './helpers';
+
+/**
+ * Screens in both languages and the sizes they are used at (§19.6), plus an accessibility scan of each.
+ * Pictures go to docs/screenshots/<folder>; set SHOTS=1 to refresh the pictures on the marketing page too.
+ */
+const DIR = `docs/screenshots/${process.env.SCREENS_DIR ?? 'm10'}`;
+mkdirSync(DIR, { recursive: true });
+
+async function capture(page: Page, name: string, lang: Lang, size: Size, opts: { full?: boolean; axe?: boolean } = {}): Promise<void> {
+  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(350);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect.soft(wide, `${name} ${lang} ${size}: sideways scroll`).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: `${DIR}/${name}-${lang}-${size}.jpg`, type: 'jpeg', quality: 72, fullPage: opts.full, scale: 'css' });
+  if (opts.axe !== false && lang === 'en') {
+    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+    expect.soft(bad, `${name} ${size}: accessibility`).toEqual([]);
+  }
+}
+
+async function shot(page: Page, name: string, lang: Lang): Promise<void> {
+  if (!process.env.SHOTS) return;
+  mkdirSync('public/images/shots', { recursive: true });
+  await page.waitForTimeout(400);
+  const png = await page.screenshot({ type: 'png' });
+  await sharp(png).resize({ width: name === 'guest' || name === 'waiter' ? 780 : 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(`public/images/shots/${name}-${lang}.webp`);
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('a busy café to photograph', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL });
+  const unlock = await ctx.request.post('/api/demo/unlock', { data: { code: DEMO_CODE }, headers: { origin: baseURL! } });
+  expect(unlock.ok()).toBeTruthy();
+  await ctx.request.post('/api/demo/reset', { headers: { origin: baseURL! }, timeout: 60_000 });
+  for (let i = 0; i < 26; i++) {
+    await ctx.request.post('/api/demo/simulate', { headers: { origin: baseURL! } });
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+});
+
+for (const lang of ['en', 'ur'] as const) {
+  test(`guest phone (${lang})`, async ({ browser, baseURL }) => {
+    const label = lang === 'en' ? '2' : '1';
+    const g = await guest(browser, baseURL!, 'gulberg', label, lang);
+    await capture(g.page, 'guest-menu', lang, 'phone');
+    await shot(g.page, 'guest', lang);
+    const first = lang === 'en' ? 'Karak Chai' : 'کڑک چائے';
+    const second = lang === 'en' ? 'Zinger Burger' : 'زنگر برگر';
+    await g.page.getByRole('button', { name: new RegExp(`^${second}`) }).first().click();
+    await g.page.waitForTimeout(400);
+    await capture(g.page, 'guest-item', lang, 'phone');
+    await g.page.keyboard.press('Escape');
+    for (const n of [first, second]) {
+      await g.page.getByRole('button', { name: new RegExp(`^${n}`) }).first().click();
+      await g.page.getByRole('dialog').getByRole('button', { name: lang === 'en' ? /^Add/ : /^ڈالیں/ }).click();
+      await expect(g.page.getByRole('dialog')).toBeHidden();
+    }
+    await g.page.getByRole('button', { name: lang === 'en' ? /View cart/ : /ٹوکری دیکھیں/ }).click();
+    await g.page.waitForTimeout(400);
+    await capture(g.page, 'guest-cart', lang, 'phone');
+    await g.page.getByRole('dialog').getByRole('button', { name: lang === 'en' ? 'Place order' : 'آرڈر کریں' }).click();
+    await g.page.waitForTimeout(1500);
+    await capture(g.page, 'guest-orders', lang, 'phone');
+    await g.page.getByRole('button', { name: lang === 'en' ? 'Call waiter' : /ویٹر/ }).first().click();
+    await g.page.waitForTimeout(400);
+    await capture(g.page, 'guest-assist', lang, 'phone');
+    await g.page.keyboard.press('Escape');
+    await g.page.getByRole('button', { name: lang === 'en' ? 'Menu' : 'مینو', exact: true }).click();
+    await g.page.getByRole('button', { name: lang === 'en' ? 'Ask about the menu' : /پوچھیں/ }).first().click();
+    const chat = g.page.getByRole('dialog');
+    await chat.getByRole('textbox').fill(lang === 'en' ? 'kuch spicy dikhao 900 tak, chicken' : 'کچھ مرچ والا دکھائیں 900 تک');
+    await chat.getByRole('button').last().click();
+    await g.page.waitForTimeout(1500);
+    await capture(g.page, 'guest-chat', lang, 'phone');
+    for (const size of ['tablet', 'desktop'] as const) {
+      const big = await guest(browser, baseURL!, 'gulberg', label, lang, size);
+      await capture(big.page, 'guest-menu', lang, size, { axe: false });
+      await big.ctx.close();
+    }
+    await g.ctx.close();
+  });
+
+  test(`staff screens (${lang})`, async ({ browser, baseURL }) => {
+    for (const size of ['tablet', 'desktop', 'phone'] as const) {
+      const k = await staff(browser, baseURL!, 'gulberg.kitchen', size, lang);
+      await k.page.goto('/app/demo-cafe/gulberg/kitchen');
+      await capture(k.page, 'kitchen', lang, size);
+      if (size === 'desktop') {
+        await k.page.setViewportSize({ width: 1280, height: 860 });
+        await shot(k.page, 'kitchen', lang);
+      }
+      await k.ctx.close();
+    }
+    const w = await staff(browser, baseURL!, 'gulberg.waiter1', 'phone', lang);
+    await w.page.goto('/app/demo-cafe/gulberg/waiter');
+    await capture(w.page, 'waiter-tasks', lang, 'phone');
+    await shot(w.page, 'waiter', lang);
+    const tabs = w.page.getByRole('tab');
+    for (const [i, n] of [
+      [4, 'waiter-serve'],
+      [5, 'waiter-approve'],
+      [6, 'waiter-tables'],
+    ] as const) {
+      await tabs.nth(i).click();
+      await capture(w.page, n, lang, 'phone');
+    }
+    await w.ctx.close();
+    for (const size of ['desktop', 'tablet'] as const) {
+      const c = await staff(browser, baseURL!, 'gulberg.cashier', size, lang);
+      await c.page.goto('/app/demo-cafe/gulberg/cashier');
+      await c.page.getByRole('button', { name: /Rs|روپے/ }).first().click();
+      await capture(c.page, 'cashier-visit', lang, size);
+      if (size === 'desktop') {
+        await c.page.setViewportSize({ width: 1280, height: 860 });
+        await shot(c.page, 'cashier', lang);
+        await c.page.setViewportSize(SIZES.desktop);
+      }
+      await c.page.getByRole('tab').nth(1).click().catch(() => {});
+      await capture(c.page, 'cashier-day', lang, size, { axe: size === 'desktop' });
+      await c.ctx.close();
+    }
+    for (const size of ['desktop', 'tablet', 'phone'] as const) {
+      const m = await staff(browser, baseURL!, 'gulberg.manager', size, lang);
+      await m.page.goto('/app/demo-cafe/gulberg/floor');
+      await capture(m.page, 'floor', lang, size, { axe: size === 'desktop' });
+      await m.ctx.close();
+    }
+  });
+
+  test(`owner and admin (${lang})`, async ({ browser, baseURL }) => {
+    for (const size of ['desktop', 'phone'] as const) {
+      const o = await staff(browser, baseURL!, 'owner', size, lang);
+      for (const s of ['menu', 'availability', 'import', 'tables', 'stations', 'settings', 'hours', 'taxes', 'payments', 'ai', 'team']) {
+        await o.page.goto(`/app/demo-cafe/gulberg/admin/${s}`);
+        await capture(o.page, `admin-${s}`, lang, size, { axe: size === 'desktop' });
+      }
+      await o.page.goto('/app/demo-cafe/gulberg/admin/menu');
+      await o.page.getByRole('button', { name: lang === 'en' ? 'Edit: Karak Chai' : /کڑک چائے/ }).first().click();
+      await capture(o.page, 'admin-item', lang, size, { axe: size === 'desktop' });
+      await o.page.goto('/app/demo-cafe/gulberg/reports');
+      await o.page.waitForTimeout(1200);
+      await capture(o.page, 'reports', lang, size, { full: true, axe: size === 'desktop' });
+      if (size === 'desktop') {
+        await o.page.setViewportSize({ width: 1280, height: 860 });
+        await o.page.mouse.wheel(0, 260);
+        await shot(o.page, 'reports', lang);
+        await o.page.setViewportSize(SIZES.desktop);
+      }
+      for (const s of ['overview', 'branches', 'branding', 'modules', 'subscription', 'audit']) {
+        await o.page.goto(`/app/demo-cafe/admin/${s}`);
+        await capture(o.page, `org-${s}`, lang, size, { axe: size === 'desktop' });
+      }
+      await o.ctx.close();
+    }
+  });
+
+  test(`platform, demo, login and marketing (${lang})`, async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
+    await setLang(ctx, baseURL!, lang);
+    const p = await ctx.newPage();
+    for (const size of ['phone', 'tablet', 'desktop'] as const) {
+      await p.setViewportSize(SIZES[size]);
+      await p.goto(lang === 'ur' ? '/ur' : '/');
+      await p.waitForTimeout(1100);
+      await capture(p, 'marketing', lang, size, { full: true });
+    }
+    await p.goto('/app/login');
+    await capture(p, 'login', lang, 'desktop');
+    const login = await ctx.request.post('/api/auth/login', { data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD }, headers: { origin: baseURL! } });
+    expect(login.ok()).toBeTruthy();
+    for (const [path, n] of [
+      ['/platform', 'platform-dashboard'],
+      ['/platform/restaurants', 'platform-restaurants'],
+      ['/platform/create', 'platform-create'],
+      ['/platform/trial', 'platform-trial'],
+      ['/platform/plans', 'platform-plans'],
+      ['/platform/system', 'platform-system'],
+      ['/platform/demo', 'platform-demo'],
+    ]) {
+      await p.goto(path);
+      await capture(p, n, lang, 'desktop');
+    }
+    await ctx.request.post('/api/demo/unlock', { data: { code: DEMO_CODE }, headers: { origin: baseURL! } });
+    await p.goto('/demo');
+    await p.waitForTimeout(3500);
+    await capture(p, 'demo-console', lang, 'desktop', { axe: false });
+    await ctx.close();
+  });
+}
+

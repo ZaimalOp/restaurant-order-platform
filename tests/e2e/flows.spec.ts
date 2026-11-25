@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 import { addItem, DEMO_CODE, guest, noErrors, qrToken, setLang, SIZES, staff } from './helpers';
 
+// Live screens keep connections open: close each test's browsers before the next.
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
+
 test('a price change reaches guests only after publishing', async ({ browser, baseURL }) => {
   const m = await staff(browser, baseURL!, 'gulberg.manager');
   const g = await guest(browser, baseURL!, 'gulberg', '7');
@@ -102,9 +107,9 @@ test('guest in Urdu: right to left, item names in Urdu, order goes through', asy
   const g = await guest(browser, baseURL!, 'dha', '3', 'ur');
   await expect(g.page.locator('html')).toHaveAttribute('dir', 'rtl');
   await g.page.getByRole('button', { name: /^کڑک چائے/ }).first().click();
-  await g.page.getByRole('dialog').getByRole('button', { name: /^شامل/ }).click();
-  await g.page.getByRole('button', { name: /ٹوکری|کارٹ/ }).first().click();
-  await g.page.getByRole('dialog').getByRole('button', { name: /آرڈر/ }).last().click();
+  await g.page.getByRole('dialog').getByRole('button', { name: /^ڈالیں/ }).click();
+  await g.page.getByRole('button', { name: /ٹوکری دیکھیں/ }).click();
+  await g.page.getByRole('dialog').getByRole('button', { name: 'آرڈر کریں' }).click();
   await expect(g.page.getByText(/آرڈر .*\d/).first()).toBeVisible();
   // Another branch, another price: the DHA menu is its own.
   await expect(async () => {
@@ -200,7 +205,7 @@ test('founder: wizard creates a restaurant that goes live', async ({ browser, ba
   await guestPage.goto(href!);
   await expect(guestPage.getByText('Please order with our staff. You can read the menu here.')).toBeVisible();
   await p.getByRole('button', { name: 'Next' }).click();
-  await p.getByRole('button', { name: 'Go live' }).click();
+  await p.getByRole('button', { name: 'Go live', exact: true }).click();
   await expect(p.getByText('The restaurant is live')).toBeVisible();
   await guestPage.reload();
   await expect(guestPage.getByText('Please order with our staff.')).toHaveCount(0);

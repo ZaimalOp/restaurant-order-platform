@@ -21,7 +21,7 @@ export interface Grounding {
 }
 
 export type Script = 'en' | 'ur' | 'roman';
-const ROMAN = /\b(hai|hain|kya|kia|mein|mujhe|muje|chahiye|chahye|kitna|kitne|kitni|acha|achi|aur|nahi|nahin|koi|konsa|konsi|ka|ki|ke|ko|batao|bataein|dikhao|teekha|meetha|sabzi|wala|wali|se|liye|aap|hum|garam|thanda)\b/gi;
+const ROMAN = /\b(hai|hain|kya|kia|mein|mujhe|muje|chahiye|chahye|kitna|kitne|kitni|acha|achi|aur|nahi|nahin|koi|konsa|konsi|ka|ki|ke|ko|batao|bataein|dikhao|teekha|meetha|sabzi|wala|wali|se|liye|aap|hum|garam|thanda|kuch|kuchh|tak|andar|kam|dikha|dedo|dena|wale)\b/gi;
 
 /** Reply in the script the guest typed (§13.5). */
 export function detectScript(text: string): Script {

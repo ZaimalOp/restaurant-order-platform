@@ -75,7 +75,11 @@ rmSync('.data/e2e-storage', { recursive: true, force: true });
 
 run('pnpm', ['exec', 'tsx', '--conditions=react-server', 'scripts/seed.ts'], 'Seeding');
 run('pnpm', ['exec', 'tsx', '--conditions=react-server', 'scripts/seed-demo.ts'], 'Seeding the demo');
-if (!args.includes('--skip-build')) run('pnpm', ['exec', 'next', 'build'], 'Build');
+if (!args.includes('--skip-build')) {
+  // A laptop short of memory can kill a build worker; a second try usually fits.
+  const first = spawnSync('pnpm', ['exec', 'next', 'build'], { stdio: 'inherit', env, shell: win });
+  if (first.status !== 0) run('pnpm', ['exec', 'next', 'build'], 'Build');
+}
 
 const server: ChildProcess = spawn('pnpm', ['exec', 'next', 'start', '--port', String(PORT)], { stdio: ['ignore', 'inherit', 'inherit'], env, shell: win });
 const sweep = setInterval(() => void fetch(`${BASE}/api/internal/outbox/sweep`, { method: 'POST', headers: { authorization: `Bearer ${env.CRON_SECRET}` } }).catch(() => {}), 5000);

@@ -18,7 +18,9 @@ export const LIMITS = {
   requestPerTable: { limit: 12, windowSeconds: 60 },
   aiPerVisit: { limit: 10, windowSeconds: 60 },
   menuImportPerOrg: { limit: 10, windowSeconds: 3600 },
-  loginPerIp: { limit: 10, windowSeconds: 900 },
+  // Failures only: a whole café logs in from one address at the start of a shift.
+  loginFailPerIp: { limit: 40, windowSeconds: 900 },
+  loginFailPerAccount: { limit: 8, windowSeconds: 900 },
   demoCodePerIp: { limit: 10, windowSeconds: 900 },
   demoResetPerIp: { limit: 12, windowSeconds: 3600 },
   clientErrorPerIp: { limit: 20, windowSeconds: 300 },
@@ -54,6 +56,15 @@ export function setRateLimiter(l: RateLimiter | undefined): void {
 export async function rateLimit(name: keyof typeof LIMITS, subject: string): Promise<void> {
   const r = await limiter.hit(`${name}:${subject}`, LIMITS[name]);
   if (!r.allowed) throw new AppError('RATE_LIMITED', 'Too many requests', { retryAfterSeconds: r.retryAfterSeconds });
+}
+
+/** Refuses when a limit is already used up, without counting this call. */
+export async function assertNotLimited(name: keyof typeof LIMITS, subject: string): Promise<void> {
+  const { limit, windowSeconds } = LIMITS[name];
+  const now = clock.now().getTime();
+  const start = Math.floor(now / (windowSeconds * 1000)) * windowSeconds * 1000;
+  const [row] = await db().execute<{ count: number }>(sql`select count from rate_limit_counters where key = ${`${name}:${subject}`} and window_start = ${new Date(start).toISOString()}::timestamptz`);
+  if (Number(row?.count ?? 0) >= limit) throw new AppError('RATE_LIMITED', 'Too many requests', { retryAfterSeconds: Math.max(1, Math.ceil((start + windowSeconds * 1000 - now) / 1000)) });
 }
 
 /** True for the first caller in each window: used to run periodic jobs once across instances. */
