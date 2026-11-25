@@ -13,10 +13,10 @@ export const useLink = () => useContext(LinkCtx);
 
 /** Which queries each signal topic refreshes. */
 export const TOPIC_QUERIES: Record<string, StaffOpName[]> = {
-  orders: ['kitchen.board', 'waiter.home', 'cashier.board', 'visit.detail', 'floor.view'],
+  orders: ['kitchen.board', 'waiter.home', 'cashier.board', 'visit.detail', 'floor.view', 'reports.today'],
   kitchen: ['kitchen.board', 'waiter.home', 'floor.view', 'visit.detail'],
   service: ['waiter.home', 'floor.view', 'cashier.board'],
-  bills: ['cashier.board', 'visit.detail', 'floor.view', 'waiter.home'],
+  bills: ['cashier.board', 'visit.detail', 'floor.view', 'waiter.home', 'reports.today'],
   payments: ['cashier.board', 'visit.detail', 'floor.view'],
   tables: ['waiter.home', 'cashier.board', 'floor.view', 'visit.detail', 'tables.list'],
   menu: ['menu.availability', 'menu.current'],

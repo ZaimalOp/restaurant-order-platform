@@ -25,6 +25,8 @@ export interface OutboxHandler {
   types: string[];
   /** When this flag is off for the branch, the handler is skipped. */
   flag?: FlagKey;
+  /** Slow work (reading photos): runs outside a transaction and must be safe to repeat. */
+  longRunning?: boolean;
   handle(ctx: TenantContext, event: OutboxEvent, tx: Tx): Promise<void>;
 }
 
@@ -93,6 +95,13 @@ async function process(event: OutboxEvent): Promise<'done' | 'failed' | 'dead'> 
       const ctx = await contextFactory(event.orgId, event.branchId);
       if (!ctx) break; // org or branch is gone
       if (h.flag && !(await isEnabled(ctx, h.flag))) continue;
+      if (h.longRunning) {
+        const before = await db().select().from(outboxHandlerRuns).where(and(eq(outboxHandlerRuns.eventId, event.id), eq(outboxHandlerRuns.handlerName, h.name)));
+        if (before.length) continue;
+        await h.handle(ctx, event, db() as unknown as Tx);
+        await db().insert(outboxHandlerRuns).values({ eventId: event.id, handlerName: h.name }).onConflictDoNothing();
+        continue;
+      }
       await withTx(async (tx) => {
         // The run record commits together with the handler's work, so a retry never repeats it.
         const ran = await tx.insert(outboxHandlerRuns).values({ eventId: event.id, handlerName: h.name }).onConflictDoNothing().returning();

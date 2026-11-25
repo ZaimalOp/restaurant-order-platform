@@ -2,11 +2,15 @@ import 'server-only';
 import { registerHandler } from '@/core/outbox';
 import { registerJob } from '@/core/outbox/jobs';
 import type { BranchContext } from '@/core/tenant';
+import { deleteExpiredChats } from '@/modules/ai';
+import { branchesToRoll, rollupRecent } from '@/modules/analytics';
+import { pushToUsers } from '@/modules/notifications';
 import { getOrder } from '@/modules/ordering';
 import { getAttempt } from '@/modules/payments';
-import { branchesWithOpenTasks, completeTaskTx, createTask, escalateBranch, getRequest } from '@/modules/service';
+import { branchesWithOpenTasks, completeTaskTx, createTask, escalateBranch, getPresence, getRequest } from '@/modules/service';
 import { getVisit } from '@/modules/session';
 import { backgroundContext } from './context';
+import { runMenuImport } from './import';
 import { expirePendingVisits } from './orders';
 
 /** Non-critical steps (§3.6): each is idempotent and belongs to a module that can be switched off. */
@@ -69,6 +73,51 @@ export function registerPipeline(): void {
     },
   });
 
+  registerHandler({
+    name: 'ai.menu-import',
+    types: ['menu_import.start'],
+    flag: 'ai.menu_import',
+    longRunning: true,
+    async handle(ctx, e) {
+      await runMenuImport(ctx as BranchContext, str(e.payload.jobId));
+    },
+  });
+  // Background alert for phones in a pocket. Best effort: staff screens always show the same thing.
+  registerHandler({
+    name: 'notifications.push',
+    types: ['service_request.created', 'order.ready', 'visit.pending'],
+    flag: 'service.web_push',
+    async handle(ctx, e) {
+      const onShift = (await getPresence(ctx)).filter((p) => p.status === 'on_shift').map((p) => p.userId);
+      const titles: Record<string, string> = { 'service_request.created': 'Guest request', 'order.ready': 'Order ready', 'visit.pending': 'New table to approve' };
+      await pushToUsers(ctx, onShift, { title: titles[e.type], body: ctx.branch?.name ?? '', url: `/app/${ctx.org.slug}/${ctx.branch?.slug}/waiter` });
+    },
+  });
+  registerHandler({
+    name: 'analytics.rollup',
+    types: ['visit.closed'],
+    flag: 'analytics.reports',
+    async handle(ctx) {
+      await rollupRecent(ctx as BranchContext);
+    },
+  });
+
+  registerJob({ name: 'ai-retention', everySeconds: 3600, run: () => deleteExpiredChats() });
+  registerJob({
+    name: 'analytics-rollup',
+    everySeconds: 600,
+    async run() {
+      let n = 0;
+      for (const b of await branchesToRoll()) {
+        const ctx = (await backgroundContext(b.orgId, b.branchId, 'rollup')) as BranchContext | null;
+        if (ctx) {
+          await rollupRecent(ctx);
+          n++;
+        }
+      }
+      return n;
+    },
+  });
   registerJob({ name: 'expire-pending-visits', everySeconds: 30, run: () => expirePendingVisits() });
   registerJob({
     name: 'escalate-tasks',

@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawSql, withTx } from '@/core/db';
 import { signalsSince } from '@/core/realtime';
 import { isEnabled } from '@/core/flags';
+import { saveFaq } from '@/modules/ai';
 import { getConfig, saveTaxProfile, savePaymentMethod } from '@/modules/config';
 import { killedFlags, setKillSwitch, setOrgStatus } from '@/modules/platform';
 import { liveTasks } from '@/modules/service';
@@ -93,7 +94,13 @@ function inputFor(def: AnyStaffOp, ids: Record<string, string>): Record<string, 
     stationId: ids.station,
     toTableId: ids.table,
     messageId: ids.message,
-    from_: 1,
+    questionEn: 'Hello there?',
+    answerEn: 'Hi',
+    tags: [],
+    paths: ['org/x/uploads/y'],
+    rows: [{ key: 'r1', include: true, category: 'X', nameEn: 'X', nameUr: null, urduIsDraft: false, description: null, pricePaisa: 100, variants: [], lowConfidence: [], duplicateOf: null, stationId: null }],
+    endpoint: 'https://push.example/x',
+    keys: { p256dh: 'x', auth: 'y' },
   };
   if (def.refs && 'status' in filler && Object.values(def.refs).includes('request')) filler.status = 'completed';
   const out: Record<string, unknown> = { ...filler };
@@ -115,6 +122,8 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
   const tax = await inTx((tx) => saveTaxProfile(tx, ctx, { name: 'T', rules: { ratesBps: { default: 0 }, inclusive: true, baseIncludesServiceCharge: false } }));
   const bill = await issueBill(ctx, second.visit.id, 'cash');
   const attempt = await claimPayment(s1.ctx, { billId: bill.id, methodConfigId: qr.id, idempotencyKey: newKey() });
+  await saveFaq(ctx, { questionEn: 'Private question?', answerEn: 'Private answer', branchOnly: true });
+  await rawSql()`insert into menu_import_jobs (org_id, branch_id, status, extracted) values (${ctx.orgId}, ${ctx.branchId}, 'review', '[]')`;
   const [task] = await liveTasks(ctx);
   const q = async (text: string) => (await rawSql().unsafe<{ id: string }[]>(text))[0]?.id ?? ANY;
   const item = b.menu.items.find((i) => i.id === b.item.burger)!;

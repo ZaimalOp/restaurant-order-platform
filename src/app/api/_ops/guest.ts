@@ -6,6 +6,7 @@ import { AppError } from '@/core/errors';
 import { isEnabled, type FlagKey } from '@/core/flags';
 import { rateLimit } from '@/core/ratelimit';
 import { REQUEST_TYPES } from '@/modules/config';
+import { ask, rateAnswer } from '@/modules/ai';
 import { liveBillOfVisit } from '@/modules/billing';
 import { placeOrderSchema } from '@/modules/ordering';
 import { addFeedback, isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/session';
@@ -105,6 +106,22 @@ export const guestOps = {
       const { attempt, display, expiresAt } = await startProviderPayment(s.ctx, { ...i, billId: await openBill(s) });
       return { status: attempt.status, amountPaisa: attempt.amountPaisa, display, expiresAt };
     },
+  }),
+  ask: guestOp({
+    kind: 'command',
+    flag: 'ai.assistant',
+    input: z.object({ question: z.string().trim().min(1).max(400) }),
+    run: async (s, i, locale) => {
+      await notBlocked(s);
+      await rateLimit('aiPerVisit', `${s.ctx.orgId}:${s.visit?.id ?? s.device}`);
+      return ask(s.ctx, { question: i.question, locale, deviceHash: s.device, visitId: s.visit?.id ?? null, guestId: s.ctx.actor.type === 'guest' ? (s.ctx.actor.guestId ?? null) : null });
+    },
+  }),
+  rateAnswer: guestOp({
+    kind: 'command',
+    flag: 'ai.assistant',
+    input: z.object({ messageId: z.uuid(), rating: z.enum(['up', 'down']), reason: z.string().trim().max(200).nullish() }),
+    run: (s, i) => rateAnswer(s.ctx, { ...i, deviceHash: s.device }),
   }),
   feedback: guestOp({
     kind: 'command',
