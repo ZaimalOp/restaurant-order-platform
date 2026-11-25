@@ -34,8 +34,12 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
    - [x] Vercel project `restaurant-order-platform` linked to the repository, `ENABLE_EXPERIMENTAL_COREPACK=1` set. First build passed (Node 26 on Linux); the address is public; `/api/health` answers 503 "database unreachable" because the settings are not there yet.
    - [x] `.env.live` complete; `pnpm cloud:setup` passed on the real Supabase project (tables, row-level security, live updates, file storage, sweeper).
    - [x] New front end (D-50 to D-52).
-   - [ ] Founder: Vercel still has the placeholder in `DATABASE_URL`: `pnpm cloud:password --copy`, paste, save. Then redeploy; `/api/health` must be 200.
-   - [ ] Founder runs `pnpm db:seed --production` (shows their password once); then `pnpm db:seed:demo --production`.
+   - [x] Vercel `DATABASE_URL` fixed by the founder; the app now forgives pasting slips (`cleanDatabaseUrl`). `/api/health` 200, database reachable, 115 ms (2026-11-26).
+   - [x] Demo Café seeded on the live database with 30 days of history (646 s from Lahore). Its staff logins are in `.env.demo-logins.txt` on the founder's laptop (git-ignored).
+   - [x] Checked live as a guest: demo table menu, pictures from Supabase storage, an order placed and waiting for staff. Staff logins were not tried by Claude on the live site (they need passwords).
+   - [ ] Founder: `pnpm db:seed --production` (plans and the founder's own login, password shown once), then log in at `/platform`, set up the authenticator app.
+   - [ ] Founder: log in as a demo waiter and kitchen on the live site (`.env.demo-logins.txt`), approve the waiting order, check it reaches the kitchen live.
+   - [ ] GitHub Actions result not checked (no `gh` login).
 2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.
 3. A fluent reader goes through the Urdu (screens in `docs/screenshots/m10/*-ur-*`).
 4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.
