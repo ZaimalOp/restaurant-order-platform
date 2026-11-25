@@ -16,6 +16,7 @@ import { aiUsageByOrg, orgHealth, platformDashboard, rateLimitHits } from '@/mod
 import { METHOD_TYPES, PRESETS, type PresetKey } from '@/modules/config';
 import { activeTokens, listTables } from '@/modules/floor';
 import { activeSupportSession, endSupportSession, startSupportSession } from '@/modules/identity';
+import { webhooksToReview } from '@/modules/payments';
 import { entitlements, findOrg, getSubscription, listBranches, listKillSwitches, listOrgs, listPlans, recordSubscriptionPayment, savePlan, setKillSwitch, setOrgStatus, setTotp, updateSubscription, type PlatformActor } from '@/modules/platform';
 import { platformContext, type RequestMeta } from '@/pipeline/context';
 import { DEMO_SLUG, seedDemo } from '@/pipeline/demo/seed';
@@ -213,7 +214,7 @@ export const platformOps = {
     input: z.object({ id: id.optional(), code: z.string().trim().regex(/^[a-z0-9_-]{2,40}$/), name, entitlements: z.object({ flags: z.record(z.string(), z.boolean()), limits }), setupFeePaisa: paisa, monthlyFeePaisa: paisa, active: z.boolean() }),
     run: async (a, i) => ({ id: (await savePlan(a, i)).id }),
   }),
-  'platform.system': op({ kind: 'query', input: none, run: async () => ({ outbox: await outboxOverview(), ai: await aiUsageByOrg(), limits: await rateLimitHits(), sentry: Boolean(env().SENTRY_DSN), provider: env().AI_PROVIDER, supabase: env().usesSupabase }) }),
+  'platform.system': op({ kind: 'query', input: none, run: async () => ({ outbox: await outboxOverview(), ai: await aiUsageByOrg(), limits: await rateLimitHits(), payments: await webhooksToReview(), sentry: Boolean(env().SENTRY_DSN), provider: env().AI_PROVIDER, supabase: env().usesSupabase }) }),
   'platform.retry': op({ kind: 'command', admin: true, input: z.object({ ids: z.array(id).min(1).max(100) }), run: async (_a, i) => ({ retried: await retryEvents(i.ids) }) }),
   'platform.resetDemo': op({
     kind: 'command',

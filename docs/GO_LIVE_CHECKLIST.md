@@ -16,6 +16,7 @@ Target: ready in under 30 minutes of your time, live within one quiet afternoon.
 - [ ] Contains/allergen lines only where the owner is certain.
 - [ ] Stations and which category goes where.
 - [ ] Opening hours, business-day start (default 5 am).
+- [ ] Tax rates: reported for Punjab from 1 July 2026 are 8% on card, wallet and QR payments and 16% on cash ([Geo](https://www.geo.tv/latest/673313-fact-check-true-punjab-has-increased-restaurant-tax-on-card-payments-to-8), [Profit](https://profit.pakistantoday.com.pk/2026/07/01/punjab-increases-restaurant-sales-tax-on-digital-payments-to-8percent-from-today)). These change; enter only what their adviser confirms. Ask about PRA/FBR invoicing rules for their till.
 - [ ] Tax, service charge, rounding: make one bill by hand and compare to the rupee.
 - [ ] Payment methods. Their own QR: send Rs 1 to it and see it arrive **in their account** before switching it on.
 - [ ] Assistant: FAQ for parking, prayer area, Wi-Fi, halal, family seating, kids. Ask it ten real questions.

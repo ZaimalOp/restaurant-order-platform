@@ -175,3 +175,13 @@ export async function recordWebhook(tx: Conn, i: { providerKey: string; eventId:
 export async function finishWebhook(tx: Conn, id: string, result: string): Promise<void> {
   await tx.update(paymentWebhookEvents).set({ processedAt: clock.now(), result }).where(eq(paymentWebhookEvents.id, id));
 }
+
+/** Provider messages a person must look at: wrong amount, unknown payment, money after expiry (§15.3). */
+export async function webhooksToReview() {
+  return db()
+    .select({ id: paymentWebhookEvents.id, providerKey: paymentWebhookEvents.providerKey, orgId: paymentWebhookEvents.orgId, result: paymentWebhookEvents.result, createdAt: paymentWebhookEvents.createdAt })
+    .from(paymentWebhookEvents)
+    .where(and(sql`${paymentWebhookEvents.result} ~ '^(mismatch|needs review|unknown)'`, sql`${paymentWebhookEvents.createdAt} > now() - interval '90 days'`))
+    .orderBy(desc(paymentWebhookEvents.createdAt))
+    .limit(50);
+}

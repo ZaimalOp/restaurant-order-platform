@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { totpAt, verifyTotp, newTotpSecret, openSecret, sealSecret } from '@/core/auth/totp';
 import { rawSql } from '@/core/db';
 import { newId } from '@/core/ids';
-import { assertNotLimited, rateLimit } from '@/core/ratelimit';
+import { assertNotLimited, LIMITS, rateLimit } from '@/core/ratelimit';
 import { clock } from '@/core/time';
 import { listAudit } from '@/modules/audit';
 import { activeSupportSession, startSupportSession } from '@/modules/identity';
@@ -125,7 +125,7 @@ describe('login limits', () => {
   it('counts failures only, so a whole shift can log in from one address', async () => {
     const ip = `ip-${newId()}`;
     for (let i = 0; i < 60; i++) await assertNotLimited('loginFailPerIp', ip);
-    for (let i = 0; i < 40; i++) await rateLimit('loginFailPerIp', ip);
+    for (let i = 0; i < LIMITS.loginFailPerIp.limit; i++) await rateLimit('loginFailPerIp', ip);
     await expect(assertNotLimited('loginFailPerIp', ip)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
     await assertNotLimited('loginFailPerIp', `ip-${newId()}`);
   });

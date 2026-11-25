@@ -72,7 +72,7 @@ try {
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
   const buckets = [
     { name: 'menu', public: true, fileSizeLimit: '5MB', allowedMimeTypes: ['image/webp'] },
-    { name: 'private', public: false, fileSizeLimit: '10MB', allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/avif', 'application/pdf'] },
+    { name: 'private', public: false, fileSizeLimit: '8MB', allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/avif', 'application/pdf'] },
   ];
   for (const b of buckets) {
     const { data } = await admin.storage.getBucket(b.name);

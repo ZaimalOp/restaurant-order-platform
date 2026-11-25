@@ -146,7 +146,7 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         lines: lines.map((l) => ({ id: l.id, unitPaisa: l.unitPaisa, quantity: l.quantity })),
         adjustments: rand() < 0.06 ? [{ type: 'discount_percent' as const, value: 1000 }] : [],
         serviceChargeBps: config.billing.serviceCharge.enabled ? config.billing.serviceCharge.rateBps : 0,
-        tax: { rateBps: method === 'card_counter' ? 500 : 1600, inclusive: true, baseIncludesServiceCharge: false },
+        tax: { rateBps: method === 'cash' ? 1600 : 800, inclusive: true, baseIncludesServiceCharge: false },
         rounding: config.billing.rounding,
       };
       const r = calculateBill(input);

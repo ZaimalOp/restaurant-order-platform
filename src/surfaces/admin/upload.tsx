@@ -10,16 +10,16 @@ import { ApiError, useErrorText, useStaffCommand } from '@/core/client/api';
 import type { StaffInput } from '@/core/client/types';
 
 type Start = StaffInput<'upload.start'>;
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 8 * 1024 * 1024;
 
 /** Sends a file straight to storage; the server only hands out a short-lived target (D-18). */
 export function useUpload(purpose: Start['purpose']) {
   const start = useStaffCommand('upload.start');
   return async (file: File): Promise<string> => {
-    if (file.size > MAX_BYTES) throw new ApiError('FILE_TOO_LARGE', 413);
+    if (file.size > MAX_BYTES) throw new ApiError('UPLOAD_REJECTED', 413);
     const target = await start.mutateAsync({ contentType: file.type as Start['contentType'], purpose });
     const res = await fetch(target.url, { method: target.method, headers: target.headers, body: file });
-    if (!res.ok) throw new ApiError('UPLOAD_FAILED', res.status);
+    if (!res.ok) throw new ApiError('UPLOAD_REJECTED', res.status);
     return target.path;
   };
 }

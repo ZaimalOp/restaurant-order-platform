@@ -102,6 +102,7 @@ export const guestOps = {
     flag: 'payments.provider',
     input: z.object({ methodConfigId: z.uuid(), idempotencyKey: key }),
     run: async (s, i) => {
+      await notBlocked(s);
       await rateLimit('claimPerDevice', `${s.ctx.orgId}:${s.device}`);
       const { attempt, display, expiresAt } = await startProviderPayment(s.ctx, { ...i, billId: await openBill(s) });
       return { status: attempt.status, amountPaisa: attempt.amountPaisa, display, expiresAt };

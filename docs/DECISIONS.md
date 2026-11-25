@@ -90,7 +90,7 @@ Found on the first full read. Each has a default so the build never stops on it.
 - **D-40** Chart colours were chosen with a palette validator; percentages sit in the legend, not on the bars, to keep contrast.
 - **D-41** Translations are one file per namespace per language; a unit test keeps keys and arguments in step.
 - **D-42** Demo panes read the live stream with their own header; the demo console shows two phones full height beside kitchen and cashier instead of a strict 2x2.
-- **D-43** Login and demo-code limits count failures only: a whole café logs in from one address.
+- **D-43** Login and demo-code limits count failures only (20 per address, 8 per account in 15 minutes) instead of 10 attempts per address: a whole café logs in from one address at the start of a shift.
 - **D-44** Errors go to Sentry through a 60-line sender instead of the SDK.
 - **D-45** Backups are written with Node alone (COPY format, one snapshot) because the bundled PostgreSQL has no pg_dump; `--pg-dump` remains available.
 - **D-46** Playwright uses an installed Chrome locally; CI downloads Chromium. New packages must be a day old (`minimumReleaseAge`).

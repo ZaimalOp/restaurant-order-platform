@@ -1,6 +1,12 @@
 {
   "title": "پلیٹ فارم",
-  "nav": { "dashboard": "ڈیش بورڈ", "restaurants": "ریسٹورنٹ", "plans": "پلان", "system": "سسٹم", "demo": "ڈیمو" },
+  "nav": {
+    "dashboard": "ڈیش بورڈ",
+    "restaurants": "ریسٹورنٹ",
+    "plans": "پلان",
+    "system": "سسٹم",
+    "demo": "ڈیمو"
+  },
   "mfa": {
     "title": "دوسرا مرحلہ",
     "setup": "دوسرا مرحلہ لگائیں",
@@ -43,7 +49,13 @@
     "demo": "ڈیمو",
     "empty": "ابھی کوئی ریسٹورنٹ نہیں"
   },
-  "status": { "trial": "آزمائش", "active": "فعال", "past_due": "ادائیگی باقی", "suspended": "رکا ہوا", "cancelled": "منسوخ" },
+  "status": {
+    "trial": "آزمائش",
+    "active": "فعال",
+    "past_due": "ادائیگی باقی",
+    "suspended": "رکا ہوا",
+    "cancelled": "منسوخ"
+  },
   "org": {
     "branches": "برانچیں",
     "usage": "استعمال",
@@ -64,7 +76,11 @@
     "notes": "نوٹ",
     "recordPayment": "ادائیگی لکھیں",
     "kind": "کس لیے",
-    "kinds": { "setup": "سیٹ اپ", "monthly": "ماہانہ فیس", "other": "دیگر" },
+    "kinds": {
+      "setup": "سیٹ اپ",
+      "monthly": "ماہانہ فیس",
+      "other": "دیگر"
+    },
     "amount": "رقم (روپے)",
     "method": "کیسے ادا ہوئی",
     "reference": "حوالہ",
@@ -74,7 +90,13 @@
     "asPlan": "پلان کے مطابق",
     "forceOn": "آن",
     "forceOff": "آف",
-    "limits": { "branches": "برانچیں", "tables": "میزیں", "staff": "عملہ", "ai_messages_month": "ماہانہ AI سوال", "ai_messages_day": "روزانہ AI سوال" },
+    "limits": {
+      "branches": "برانچیں",
+      "tables": "میزیں",
+      "staff": "عملہ",
+      "ai_messages_month": "ماہانہ AI سوال",
+      "ai_messages_day": "روزانہ AI سوال"
+    },
     "support": "سپورٹ سیشن",
     "supportHint": "60 منٹ تک وہی دیکھیں جو وہ دیکھتے ہیں۔ انہیں پٹی نظر آتی ہے اور سب ریکارڈ ہوتا ہے۔",
     "startSupport": "سپورٹ سیشن شروع کریں",
@@ -93,7 +115,17 @@
   },
   "wizard": {
     "title": "ریسٹورنٹ بنائیں",
-    "steps": { "details": "تفصیل", "plan": "پلان", "branch": "پہلی برانچ", "tables": "میزیں", "owner": "مالک اور عملہ", "payments": "ادائیگی", "menu": "مینو", "preview": "دیکھیں", "live": "لائیو کریں" },
+    "steps": {
+      "details": "تفصیل",
+      "plan": "پلان",
+      "branch": "پہلی برانچ",
+      "tables": "میزیں",
+      "owner": "مالک اور عملہ",
+      "payments": "ادائیگی",
+      "menu": "مینو",
+      "preview": "دیکھیں",
+      "live": "لائیو کریں"
+    },
     "name": "ریسٹورنٹ کا نام",
     "code": "ریسٹورنٹ کوڈ",
     "codeHint": "عملہ لاگ اِن میں یہی لکھتا ہے۔ حروف، ہندسے اور ڈیش۔",
@@ -197,7 +229,9 @@
     "provider": "AI سروس",
     "database": "اکاؤنٹ اور فائلیں",
     "local": "یہ کمپیوٹر (ریہرسل)",
-    "supabase": "Supabase"
+    "supabase": "Supabase",
+    "payments": "آن لائن ادائیگیاں دیکھیں",
+    "paymentsHint": "ادائیگی سروس کے وہ پیغام جو کسی بل سے نہیں ملے۔ سروس سے ملائیں، پھر واپس کریں یا ادائیگی لکھیں۔"
   },
   "demo": {
     "title": "ڈیمو ریسٹورنٹ",

@@ -12,7 +12,7 @@
 - PINs are scrypt hashes. Passwords are scrypt hashes locally and kept by Supabase Auth in production. Guest and local session tokens are stored only as hashes.
 - Guest, founder second-step and demo cookies, and the local staff session, are `HttpOnly`, `SameSite=Lax` or stricter, `Secure` on https. The Supabase staff session is readable by our own pages, because live updates need it; the Content-Security-Policy is what protects it.
 - Commands also check `Origin` and `Sec-Fetch-Site`.
-- Login limits count failures: 40 per address and 8 per account in 15 minutes. A wrong username fails like a wrong password.
+- Login limits count failures: 20 per address and 8 per account in 15 minutes. A wrong username fails like a wrong password.
 - The founder console needs a second step (TOTP) in production; the secret is sealed with AES-GCM and a code works once. To anyone else the console answers "not found".
 - Support sessions need a reason, last 60 minutes, open one restaurant, show a banner, and are in the restaurant's own activity list.
 - Idle till and manager screens lock behind a PIN. The lock protects an unattended screen; the server still checks every action.
@@ -39,6 +39,11 @@ It sees one branch's published menu, availability, FAQ and hours, and nothing el
 ## Guests and privacy
 
 No name, number or email is asked for. The device code is different per restaurant and lasts 12 hours. Chat is deleted after 30 days.
+
+## Pakistani data-protection law (looked up 2026-11-25)
+
+No comprehensive data-protection act was found in force. The Personal Data Protection Bill 2023 was approved by the Cabinet but sources up to August 2026 still call it pending, and the commission it would create does not exist; a separate draft Data Governance Policy went to consultation in June–July 2026. Check again before launch and ask a lawyer. The system already keeps what such a law would ask for: little data, a stated purpose, short retention, separation by restaurant, export and deletion.
+Sources: [Recording Law](https://www.recordinglaw.com/world-laws/world-data-privacy-laws/pakistan-data-privacy-laws/), [DLA Piper](https://www.dlapiperdataprotection.com/index.html?t=law&c=PK), [Dawn, August 2026](https://www.dawn.com/news/2021159).
 
 ## Demo
 

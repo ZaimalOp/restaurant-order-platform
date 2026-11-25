@@ -401,7 +401,7 @@
     "title": "Import a menu",
     "hint": "Photograph your printed menu. You check every line before anything is saved, and nothing reaches guests until you publish.",
     "choose": "Choose photos or PDF",
-    "limits": "Up to 10 photos or PDFs, 10 MB each.",
+    "limits": "Up to 10 photos or PDFs, 8 MB each.",
     "reading": "Reading your menu. This takes about a minute.",
     "failed": "We could not read this menu. Try a sharper photo, or add items by hand.",
     "previous": "Earlier imports",

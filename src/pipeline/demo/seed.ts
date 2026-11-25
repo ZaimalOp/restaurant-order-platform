@@ -162,7 +162,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
     const { qr, provider, tax } = await withTx(async (tx) => ({
       qr: await savePaymentMethod(tx, ctx, { methodType: 'static_qr', labelEn: 'Our payment QR', labelUr: 'ہمارا ادائیگی QR', enabled: true, details: { accountTitle: 'DEMO CAFÉ — DO NOT PAY', displayId: 'DEMO', qrImagePath: payQr }, sortOrder: 2 }),
       provider: await savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'Pay online (demo)', labelUr: 'آن لائن ادائیگی (ڈیمو)', providerKey: 'mock', enabled: true, sortOrder: 3 }),
-      tax: await saveTaxProfile(tx, ctx, { name: 'Sales tax (demo rates)', rules: { ratesBps: { default: 1600, card_counter: 500, provider: 500 }, inclusive: true, baseIncludesServiceCharge: false } }),
+      tax: await saveTaxProfile(tx, ctx, { name: 'Sales tax (demo rates)', rules: { ratesBps: { default: 1600, card_counter: 800, static_qr: 800, provider: 800 }, inclusive: true, baseIncludesServiceCharge: false } }),
     }));
     await patchBranchConfig(ctx, { payments: { methods: [{ type: 'cash' }, { type: 'card_counter' }, { type: 'static_qr', configId: qr.id }, ...(b === 'gulberg' ? [{ type: 'provider' as const, configId: provider.id }] : [])] }, billing: { taxProfileId: tax.id } });
     // DHA shows that a branch can differ: one price and one hidden item.

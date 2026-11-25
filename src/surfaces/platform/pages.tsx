@@ -220,12 +220,13 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
 
 export function SystemPage() {
   const t = useTranslations('platform.system');
+  const locale = useLocale();
   const errText = useErrorText();
   const q = usePlatformQuery('platform.system', undefined, { refetchInterval: 15_000 });
   const retry = usePlatformCommand('platform.retry', ['platform.system', 'platform.dashboard']);
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
-  const { outbox, ai, limits, provider, supabase } = q.data;
+  const { outbox, ai, limits, payments, provider, supabase } = q.data;
   const fail = { onError: (e: unknown) => toast(errText(e), 'error') };
   return (
     <div className="space-y-5">
@@ -261,6 +262,20 @@ export function SystemPage() {
               <Button size="sm" variant="secondary" onClick={() => retry.mutate({ ids: [p.id] }, fail)}>
                 {t('retry')}
               </Button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section title={t('payments')} hint={t('paymentsHint')}>
+        {payments.length === 0 ? <p className="text-s-ready">{t('none')}</p> : null}
+        <ul className="divide-y divide-line">
+          {payments.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-3 py-2">
+              <Pill tone="alert">{p.providerKey}</Pill>
+              <span className="min-w-0 flex-1" dir="ltr">
+                {p.result}
+              </span>
+              <span className="text-sm text-muted">{formatDateTime(p.createdAt, locale)}</span>
             </li>
           ))}
         </ul>

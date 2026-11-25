@@ -197,6 +197,22 @@ describe('payments', () => {
     expect(after).toMatchObject({ status: 'PAID', paidPaisa: 89_000 });
     expect(await send(body())).toBe('ignored');
   });
+
+  it('money that arrives after the attempt ended is put in front of a person, not ignored', async () => {
+    const ctx = await b.ctx();
+    const m = await withTx((tx) => savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'Wallet', providerKey: 'mock', enabled: true }));
+    await setConfig(b, { payments: { methods: [{ type: 'provider', configId: m.id }] } });
+    const { visit } = await place([line(b, b.item.burger)], 2);
+    const bill = await issueBill(await cashier(), visit.id, 'provider');
+    const { attempt } = await startProviderPayment((await guest(2)).ctx, { billId: bill.id, methodConfigId: m.id, idempotencyKey: newKey() });
+    await rawSql()`update payment_attempts set status = 'EXPIRED' where id = ${attempt.id}`;
+    const eventId = newKey();
+    const raw = JSON.stringify({ eventId, providerRef: attempt.providerReference, status: 'SUCCEEDED', amountPaisa: 89_000, currency: 'PKR', reference: `B${bill.billNumber}-${bill.businessDate}`, at: Date.now() });
+    expect(await handleProviderWebhook('mock', new Headers({ 'x-mock-signature': signMock(raw) }), raw)).toBe('mismatch');
+    expect((await liveBillOfVisit(ctx, visit.id))?.status).toBe('ISSUED');
+    const [event] = await rawSql()<{ error: string }[]>`select * from payment_webhook_events where provider_event_id = ${eventId}`;
+    expect(JSON.stringify(event)).toContain('needs review: paid while EXPIRED');
+  });
 });
 
 describe('closing', () => {

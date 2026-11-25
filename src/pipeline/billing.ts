@@ -232,6 +232,12 @@ export async function handleProviderWebhook(providerKey: string, headers: Header
       log.error('payment webhook does not match the attempt', { org_id: ctx.orgId, branch_id: ctx.branchId, attempt_id: attempt.id });
       return 'mismatch';
     }
+    if (attempt.status !== 'PENDING' && attempt.status !== 'SUCCEEDED' && event.status === 'SUCCEEDED') {
+      // The guest paid after the attempt expired or was cancelled. A person must decide: accept or refund.
+      await finishWebhook(tx, seen.id, `needs review: paid while ${attempt.status}`);
+      log.error('payment arrived for a finished attempt', { org_id: ctx.orgId, branch_id: ctx.branchId, attempt_id: attempt.id });
+      return 'mismatch';
+    }
     if (attempt.status !== 'PENDING') {
       await finishWebhook(tx, seen.id, `ignored: attempt is ${attempt.status}`);
       return 'ignored';

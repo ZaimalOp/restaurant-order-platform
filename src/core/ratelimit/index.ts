@@ -19,7 +19,7 @@ export const LIMITS = {
   aiPerVisit: { limit: 10, windowSeconds: 60 },
   menuImportPerOrg: { limit: 10, windowSeconds: 3600 },
   // Failures only: a whole café logs in from one address at the start of a shift.
-  loginFailPerIp: { limit: 40, windowSeconds: 900 },
+  loginFailPerIp: { limit: 20, windowSeconds: 900 },
   loginFailPerAccount: { limit: 8, windowSeconds: 900 },
   demoCodePerIp: { limit: 10, windowSeconds: 900 },
   demoResetPerIp: { limit: 12, windowSeconds: 3600 },
