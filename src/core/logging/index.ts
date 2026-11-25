@@ -13,8 +13,10 @@ function clean(value: unknown, key = ''): unknown {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: value.message,
+      message: value.message.slice(0, 600),
       code: (value as { code?: string }).code,
+      // A database error hides the useful part one level down.
+      cause: value.cause instanceof Error ? { message: value.cause.message, code: (value.cause as { code?: string }).code } : undefined,
       stack: value.stack?.split('\n').slice(0, 6).join('\n'),
     };
   }

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 
 import { AppError } from '@/core/errors';
-import { rateLimit } from '@/core/ratelimit';
+import { assertNotLimited, rateLimit } from '@/core/ratelimit';
 import { seedDemo } from '@/pipeline/demo/seed';
 import { simulateTick } from '@/pipeline/demo/simulate';
 import { assertDemoUnlocked, unlockDemo } from '../../../_lib/demo';
@@ -17,9 +17,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
   try {
     assertSameOrigin(req);
     if (action === 'unlock') {
-      await rateLimit('demoCodePerIp', meta.ipHash ?? 'x');
+      await assertNotLimited('demoCodePerIp', meta.ipHash ?? 'x');
       const { code } = await readInput(req, z.object({ code: z.string().max(80) }));
-      if (!(await unlockDemo(code))) throw new AppError('UNAUTHENTICATED', 'Wrong code');
+      if (!(await unlockDemo(code))) {
+        await rateLimit('demoCodePerIp', meta.ipHash ?? 'x');
+        throw new AppError('UNAUTHENTICATED', 'Wrong code');
+      }
       return json({ data: { ok: true } });
     }
     await assertDemoUnlocked();

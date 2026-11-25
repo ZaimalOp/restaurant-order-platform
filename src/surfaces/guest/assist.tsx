@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, CircleHelp, ConciergeBell, Droplets, Footprints, ReceiptText, Scissors, Utensils, XCircle, type LucideIcon } from 'lucide-react';
+import { CircleCheck, CircleHelp, ConciergeBell, Droplets, Footprints, ReceiptText, Layers2, Utensils, XCircle, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -8,7 +8,7 @@ import { cn, Sheet } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { GuestError, guestCommand, type State } from './api';
 
-export const REQUEST_ICON: Record<string, LucideIcon> = { call_waiter: ConciergeBell, water: Droplets, cutlery: Utensils, napkins: Scissors, bill: ReceiptText, help: CircleHelp, cancel_item: XCircle };
+export const REQUEST_ICON: Record<string, LucideIcon> = { call_waiter: ConciergeBell, water: Droplets, cutlery: Utensils, napkins: Layers2, bill: ReceiptText, help: CircleHelp, cancel_item: XCircle };
 
 /** Always one tap away (§1.3). */
 export function AssistSheet({ token, open, onOpenChange, state, refresh }: { token: string; open: boolean; onOpenChange: (o: boolean) => void; state: State; refresh: () => Promise<void> }) {

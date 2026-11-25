@@ -52,7 +52,6 @@
     "TOO_MANY_OPTIONS": "Too many options chosen"
   },
   "removeLine": "Remove {name}",
-  "editLine": "Change {name}",
   "estimateTime": "About {n} min (estimate)",
   "ordersEmpty": "No orders yet",
   "ordersEmptyHint": "Your table's orders will appear here.",

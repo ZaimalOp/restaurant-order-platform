@@ -117,7 +117,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
                 <span className="shrink-0 font-semibold tnum">{formatPaisa(l.seenUnitPaisa * l.quantity, locale)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between">
-                <button type="button" aria-label={t('editLine', { name })} disabled={busy} onClick={() => onEdit(l)} className="press flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-strong">
+                <button type="button" aria-label={`${tc('edit')}: ${name}`} disabled={busy} onClick={() => onEdit(l)} className="press flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-strong">
                   <Pencil className="size-4" aria-hidden />
                   {tc('edit')}
                 </button>

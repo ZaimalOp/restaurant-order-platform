@@ -52,7 +52,6 @@
     "TOO_MANY_OPTIONS": "زیادہ آپشن چنے گئے"
   },
   "removeLine": "{name} ہٹائیں",
-  "editLine": "{name} تبدیل کریں",
   "estimateTime": "تقریباً {n} منٹ (اندازہ)",
   "ordersEmpty": "ابھی کوئی آرڈر نہیں",
   "ordersEmptyHint": "آپ کی میز کے آرڈر یہاں نظر آئیں گے۔",

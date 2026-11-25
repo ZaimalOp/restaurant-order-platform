@@ -26,7 +26,7 @@ export function Def({ text }: { text: string }) {
 
 export function Tile({ label, value, def, hint }: { label: string; value: ReactNode; def?: string; hint?: string }) {
   return (
-    <Card className="p-4">
+    <Card className="min-w-0 p-4">
       <p className="flex items-center justify-between gap-2 text-sm font-medium text-muted">
         {label}
         {def ? <Def text={def} /> : null}
@@ -39,7 +39,7 @@ export function Tile({ label, value, def, hint }: { label: string; value: ReactN
 
 export function Panel({ title, hint, def, children, className }: { title: string; hint?: string; def?: string; children: ReactNode; className?: string }) {
   return (
-    <Card className={cn('p-4 sm:p-5', className)}>
+    <Card className={cn('min-w-0 p-4 sm:p-5', className)}>
       <div className="mb-4 flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold">{title}</h2>
@@ -121,7 +121,7 @@ export function Columns({ data, format, label }: { data: { key: string; value: n
       <div className="flex gap-[2px] ps-16 pt-1.5">
         {data.map((d, i) => (
           <span key={d.key} className="relative h-4 min-w-0 flex-1">
-            {i % every === 0 ? <span className="absolute start-1/2 -translate-x-1/2 text-xs whitespace-nowrap text-muted tnum">{d.tick}</span> : null}
+            {i % every === 0 ? <span className={cn('absolute start-1/2 -translate-x-1/2 text-xs whitespace-nowrap text-muted tnum', (i / every) % 2 === 1 && 'max-sm:hidden')}>{d.tick}</span> : null}
           </span>
         ))}
       </div>
@@ -162,16 +162,14 @@ export function SplitBar({ parts }: { parts: { label: string; value: number; cls
         {parts
           .filter((p) => p.value > 0)
           .map((p) => (
-            <span key={p.label} className={cn('rounded-[4px] px-2 text-sm leading-7 font-semibold text-white', p.cls)} style={{ width: `${(p.value / total) * 100}%` }}>
-              {p.value / total > 0.12 ? `${Math.round((p.value / total) * 100)}%` : ''}
-            </span>
+            <span key={p.label} className={cn('rounded-[4px]', p.cls)} style={{ width: `${(p.value / total) * 100}%` }} />
           ))}
       </div>
       <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {parts.map((p) => (
           <li key={p.label} className="flex items-center gap-2">
             <span className={cn('size-3 rounded-sm', p.cls)} aria-hidden />
-            {p.label} <span className="text-muted tnum">{p.value.toLocaleString('en')}</span>
+            {p.label} <b className="tnum">{`${Math.round((p.value / total) * 100)}%`}</b> <span className="text-muted tnum">{p.value.toLocaleString('en')}</span>
           </li>
         ))}
       </ul>

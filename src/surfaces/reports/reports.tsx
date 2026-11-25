@@ -193,7 +193,7 @@ function Body({ r }: { r: Report }) {
           <Bars format={money} data={r.items.slice(0, 8).map((i) => ({ key: i.id, label: i.name, value: i.revenuePaisa, note: `${i.quantity}×` }))} />
           <TableToggle head={[t('item'), t('category'), t('quantity'), t('revenue')]} rows={r.items.map((i) => [i.name, i.category, i.quantity, money(i.revenuePaisa)])} />
         </Panel>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title={t('categories')}>
             <Bars format={money} data={r.categories.map((c) => ({ key: c.name, label: c.name, value: c.revenuePaisa, note: `${Math.round((c.revenuePaisa / catTotal) * 100)}%` }))} />
           </Panel>
@@ -217,7 +217,7 @@ function Body({ r }: { r: Report }) {
           </Table>
           <p className="mt-2 text-sm text-muted">{minHint}</p>
         </Panel>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title={t('methods')}>
             <Bars format={money} data={[...r.methods].sort((a, b) => b.paisa - a.paisa).map((m) => ({ key: m.method, label: tc(`method.${m.method}` as never), value: m.paisa, note: `${m.count}×` }))} />
           </Panel>

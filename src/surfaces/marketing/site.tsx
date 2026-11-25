@@ -72,7 +72,7 @@ export async function Landing({ locale }: { locale: Locale }) {
               <span className="word block">{t('hero.line2')}</span>
               <span className="word block">{t('hero.line3')}</span>
             </h1>
-            <p lang={other} dir={dirOf(other)} className={`mt-6 text-[#f2d493] ${locale === 'ur' ? 'font-display text-2xl font-bold' : 'font-nastaliq text-[clamp(1.5rem,4.5vw,2.1rem)] leading-[2.1]'}`}>
+            <p lang={other} dir={dirOf(other)} className={`mt-6 w-fit text-[#f2d493] ${locale === 'ur' ? 'font-display text-2xl font-bold' : 'font-nastaliq text-[clamp(1.5rem,4.5vw,2.1rem)] leading-[2.1]'}`}>
               {t('hero.urdu')}
             </p>
             <p className="mt-4 max-w-[34rem] text-lg leading-relaxed text-white/90">{t('hero.text')}</p>
@@ -204,7 +204,7 @@ function Heading({ locale, children }: { locale: Locale; children: ReactNode }) 
 function Role({ title, text, points, children, className = '', wide, flip, phone }: { title: string; text: string; points: string[]; children: ReactNode; className?: string; wide?: boolean; flip?: boolean; phone?: boolean }) {
   return (
     <article className={`overflow-hidden rounded-3xl border border-line bg-card text-ink ${className}`}>
-      <div className={wide ? `grid items-center gap-8 p-6 sm:p-9 lg:grid-cols-[1fr_1.7fr] ${flip ? 'lg:[&>*:first-child]:order-2 lg:grid-cols-[1.7fr_1fr]' : ''}` : 'grid h-full gap-6 p-6 pb-0 sm:grid-cols-[1.15fr_1fr] sm:p-8 sm:pb-0'}>
+      <div className={wide ? `grid items-center gap-8 p-6 sm:p-9 ${flip ? 'lg:grid-cols-[1.7fr_1fr] lg:[&>*:first-child]:order-2' : 'lg:grid-cols-[1fr_1.7fr]'}` : 'grid h-full gap-6 p-6 pb-0 sm:grid-cols-[1.15fr_1fr] sm:p-8 sm:pb-0'}>
         <div className={phone ? 'sm:pb-8' : ''}>
           <h3 className="text-2xl font-bold">{title}</h3>
           <p className="mt-2 text-lg text-muted">{text}</p>

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
 import { DEMO_CODE, guest, setLang, SIZES, staff, type Lang, type Size } from './helpers';
@@ -16,6 +16,15 @@ mkdirSync(DIR, { recursive: true });
 async function capture(page: Page, name: string, lang: Lang, size: Size, opts: { full?: boolean; axe?: boolean } = {}): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
   await page.waitForTimeout(350);
+  if (opts.full) {
+    // Pictures further down load when they come near.
+    for (let y = 0; y < (await page.evaluate(() => document.body.scrollHeight)); y += 600) {
+      await page.evaluate((to) => window.scrollTo(0, to), y);
+      await page.waitForTimeout(120);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+  }
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect.soft(wide, `${name} ${lang} ${size}: sideways scroll`).toBeLessThanOrEqual(1);
   await page.screenshot({ path: `${DIR}/${name}-${lang}-${size}.jpg`, type: 'jpeg', quality: 72, fullPage: opts.full, scale: 'css' });
@@ -34,17 +43,28 @@ async function shot(page: Page, name: string, lang: Lang): Promise<void> {
   await sharp(png).resize({ width: name === 'guest' || name === 'waiter' ? 780 : 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(`public/images/shots/${name}-${lang}.webp`);
 }
 
-test.describe.configure({ mode: 'serial' });
+
+/** Moves the café on, so a picture shows tickets in every column. */
+async function tick(browser: Browser, base: string, times: number, gapMs: number): Promise<void> {
+  const ctx = await browser.newContext({ baseURL: base });
+  await ctx.request.post('/api/demo/unlock', { data: { code: DEMO_CODE }, headers: { origin: base } });
+  for (let i = 0; i < times; i++) {
+    await ctx.request.post('/api/demo/simulate', { headers: { origin: base } });
+    await new Promise((r) => setTimeout(r, gapMs));
+  }
+  await ctx.close();
+}
+
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
 
 test('a busy café to photograph', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL });
   const unlock = await ctx.request.post('/api/demo/unlock', { data: { code: DEMO_CODE }, headers: { origin: baseURL! } });
   expect(unlock.ok()).toBeTruthy();
   await ctx.request.post('/api/demo/reset', { headers: { origin: baseURL! }, timeout: 60_000 });
-  for (let i = 0; i < 26; i++) {
-    await ctx.request.post('/api/demo/simulate', { headers: { origin: baseURL! } });
-    await new Promise((r) => setTimeout(r, 1500));
-  }
+  await tick(browser, baseURL!, 22, 1500);
 });
 
 for (const lang of ['en', 'ur'] as const) {
@@ -90,6 +110,7 @@ for (const lang of ['en', 'ur'] as const) {
   });
 
   test(`staff screens (${lang})`, async ({ browser, baseURL }) => {
+    await tick(browser, baseURL!, 14, 1500);
     for (const size of ['tablet', 'desktop', 'phone'] as const) {
       const k = await staff(browser, baseURL!, 'gulberg.kitchen', size, lang);
       await k.page.goto('/app/demo-cafe/gulberg/kitchen');

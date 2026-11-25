@@ -1,4 +1,6 @@
 import 'server-only';
+import { isForeignKeyViolation } from '@/core/db';
+import { log } from '@/core/logging';
 import { registerHandler } from '@/core/outbox';
 import { registerJob } from '@/core/outbox/jobs';
 import type { BranchContext } from '@/core/tenant';
@@ -13,6 +15,17 @@ import { getVisit } from '@/modules/session';
 import { backgroundContext } from './context';
 import { runMenuImport } from './import';
 import { expirePendingVisits } from './orders';
+
+/** One branch's trouble (or a demo reset under its feet) never stops the others (§3.2). */
+async function alone(job: string, b: { orgId: string; branchId: string }, fn: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    if (!isForeignKeyViolation(e)) log.error('sweeper step failed', { job, org_id: b.orgId, branch_id: b.branchId, error: e });
+    return false;
+  }
+}
 
 /** Non-critical steps (§3.6): each is idempotent and belongs to a module that can be switched off. */
 export function registerPipeline(): void {
@@ -111,10 +124,7 @@ export function registerPipeline(): void {
       let n = 0;
       for (const b of await branchesToRoll()) {
         const ctx = (await backgroundContext(b.orgId, b.branchId, 'rollup')) as BranchContext | null;
-        if (ctx) {
-          await rollupRecent(ctx);
-          n++;
-        }
+        if (ctx && (await alone('rollup', b, () => rollupRecent(ctx)))) n++;
       }
       return n;
     },
@@ -128,7 +138,7 @@ export function registerPipeline(): void {
       let n = 0;
       for (const b of await branchesWithOpenTasks()) {
         const ctx = (await backgroundContext(b.orgId, b.branchId, 'escalation')) as BranchContext | null;
-        if (ctx) n += await escalateBranch(ctx);
+        if (ctx) await alone('escalation', b, async () => void (n += await escalateBranch(ctx)));
       }
       return n;
     },
