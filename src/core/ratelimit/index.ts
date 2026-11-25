@@ -1,0 +1,59 @@
+import 'server-only';
+import { sql } from 'drizzle-orm';
+
+import { db } from '../db';
+import { AppError } from '../errors';
+import { clock } from '../time';
+
+export interface Limit {
+  limit: number;
+  windowSeconds: number;
+}
+
+/** §17 item 4. One place to tune. */
+export const LIMITS = {
+  orderPerDevice: { limit: 6, windowSeconds: 60 },
+  orderPerTable: { limit: 20, windowSeconds: 60 },
+  guestReadPerDevice: { limit: 240, windowSeconds: 60 },
+  requestPerTable: { limit: 12, windowSeconds: 60 },
+  aiPerVisit: { limit: 10, windowSeconds: 60 },
+  menuImportPerOrg: { limit: 10, windowSeconds: 3600 },
+  loginPerIp: { limit: 10, windowSeconds: 900 },
+  demoCodePerIp: { limit: 10, windowSeconds: 900 },
+  claimPerDevice: { limit: 5, windowSeconds: 300 },
+  staffCommandPerUser: { limit: 600, windowSeconds: 60 },
+} as const satisfies Record<string, Limit>;
+
+export interface RateLimiter {
+  hit(key: string, l: Limit): Promise<{ allowed: boolean; count: number; retryAfterSeconds: number }>;
+}
+
+/** Fixed-window counter in Postgres. Swappable: set another limiter at boot. */
+const postgresLimiter: RateLimiter = {
+  async hit(key, { limit, windowSeconds }) {
+    const now = clock.now().getTime();
+    const start = Math.floor(now / (windowSeconds * 1000)) * windowSeconds * 1000;
+    const [row] = await db().execute<{ count: number }>(sql`
+      insert into rate_limit_counters (key, window_start, count)
+      values (${key}, ${new Date(start).toISOString()}::timestamptz, 1)
+      on conflict (key, window_start) do update set count = rate_limit_counters.count + 1
+      returning count`);
+    const count = Number(row.count);
+    return { allowed: count <= limit, count, retryAfterSeconds: Math.max(1, Math.ceil((start + windowSeconds * 1000 - now) / 1000)) };
+  },
+};
+
+let limiter: RateLimiter = postgresLimiter;
+export function setRateLimiter(l: RateLimiter | undefined): void {
+  limiter = l ?? postgresLimiter;
+}
+
+export async function rateLimit(name: keyof typeof LIMITS, subject: string): Promise<void> {
+  const r = await limiter.hit(`${name}:${subject}`, LIMITS[name]);
+  if (!r.allowed) throw new AppError('RATE_LIMITED', 'Too many requests', { retryAfterSeconds: r.retryAfterSeconds });
+}
+
+/** True for the first caller in each window: used to run periodic jobs once across instances. */
+export async function takeSlot(key: string, windowSeconds: number): Promise<boolean> {
+  return (await postgresLimiter.hit(`slot:${key}`, { limit: 1, windowSeconds })).allowed;
+}

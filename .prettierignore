@@ -1,0 +1,7 @@
+node_modules
+.next
+drizzle
+pnpm-lock.yaml
+PRODUCT_MASTERPLAN.md
+CLAUDE.md
+docs

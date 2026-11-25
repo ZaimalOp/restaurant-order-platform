@@ -1,0 +1,277 @@
+import 'server-only';
+import { writeAudit } from '@/core/audit';
+import { withTx, type Tx } from '@/core/db';
+import { AppError } from '@/core/errors';
+import { emit } from '@/core/outbox';
+import { signal } from '@/core/realtime';
+import type { BranchContext } from '@/core/tenant';
+import { clock, isOpenAt } from '@/core/time';
+import { getConfig, getConfigVersion, type BranchConfig } from '@/modules/config';
+import { lockTable } from '@/modules/floor';
+import { cancelTicketItemFor, cancelTickets, createTickets } from '@/modules/kitchen';
+import { currentMenu, soldOutIds } from '@/modules/menu';
+import {
+  activeOrderCount,
+  cancelItem,
+  findByIdempotency,
+  findByTableAndKey,
+  getOrder,
+  guestMayCancel,
+  insertOrder,
+  lockOrder,
+  moveOrder,
+  ordersInLastHour,
+  ordersOfVisit,
+  validateCart,
+  visitHasOrders,
+  wouldBeWastage,
+  type OrderWithItems,
+  type PlaceOrderInput,
+} from '@/modules/ordering';
+import {
+  isDeviceBlocked,
+  joinVisit,
+  liveVisitAtTable,
+  lockVisit,
+  moveVisitStatus,
+  openVisitTx,
+  orderingAllowed,
+  pendingVisitsOlderThan,
+  touchVisit,
+  type VisitRow,
+} from '@/modules/session';
+import { backgroundContext } from './context';
+import { settleOrderFromTickets } from './kitchen';
+
+export interface PlacedOrder {
+  order: OrderWithItems;
+  visit: VisitRow;
+  repeated: boolean;
+}
+
+/** Why a guest cannot order right now; null when they can. Also drives the guest screen. */
+export function orderingBlock(ctx: BranchContext, config: BranchConfig, flags: { qr: boolean }, table: { qrOrderingPaused: boolean }): string | null {
+  if (ctx.org.status === 'suspended' || ctx.org.status === 'cancelled') return 'suspended';
+  if (ctx.branch.status === 'closed') return 'branch_closed';
+  if (ctx.branch.status === 'paused') return 'branch_paused';
+  if (ctx.branch.qrOrderingPaused || table.qrOrderingPaused) return 'paused';
+  if (!flags.qr) return 'qr_off';
+  if (config.ordering.respectOpeningHours && !isOpenAt(config.hours as Record<string, { open: string; close: string }[]>, clock.now(), ctx.branch.timezone)) return 'closed_hours';
+  return null;
+}
+
+/** Tickets go to the kitchen the moment an order is submitted; never while it waits for approval. */
+async function sendToKitchen(tx: Tx, ctx: BranchContext, order: OrderWithItems): Promise<void> {
+  await createTickets(tx, ctx, order);
+  await signal(tx, ctx, ['orders', 'kitchen'], 'order', order.id);
+  await emit(tx, ctx, 'order.submitted', { orderId: order.id });
+}
+
+interface PlaceOptions {
+  tableId: string;
+  input: PlaceOrderInput;
+  source: 'guest_qr' | 'staff';
+  device?: { hash: string; locale: string };
+  qrEnabled?: boolean;
+}
+
+/**
+ * The critical path (§3.6). One transaction: lock the table, find or open the visit, validate against the
+ * published menu, write order + snapshots + number + tickets. Idempotent by key.
+ */
+export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<PlacedOrder> {
+  const current = await getConfig(ctx);
+  return withTx(async (tx) => {
+    // Everything at one table happens in order: double taps and two phones cannot race (D-14).
+    const table = await lockTable(tx, ctx, o.tableId);
+    if (!table.isActive) throw new AppError('QR_INACTIVE');
+    let visit = await liveVisitAtTable(ctx, o.tableId, tx);
+
+    const earlier = visit ? await findByIdempotency(ctx, visit.id, o.input.idempotencyKey, tx) : await findByTableAndKey(ctx, o.tableId, o.input.idempotencyKey, tx);
+    if (earlier) {
+      const order = await getOrder(ctx, earlier.id, tx);
+      return { order, visit: visit ?? (await lockVisit(tx, ctx, earlier.sessionId)), repeated: true };
+    }
+
+    const guest = o.source === 'guest_qr';
+    const pinned = visit ? await getConfigVersion(ctx, visit.configVersion, tx) : current;
+    const config = pinned.config;
+
+    if (guest) {
+      const block = orderingBlock(ctx, current.config, { qr: o.qrEnabled ?? true }, table);
+      if (block) throw new AppError(block === 'suspended' ? 'ORG_SUSPENDED' : 'ORDERING_CLOSED', block, { reason: block });
+      if (o.device && (await isDeviceBlocked(ctx, o.device.hash, tx))) throw new AppError('GUEST_BLOCKED');
+      if (!visit && config.session.opening === 'staff_opens') throw new AppError('ORDERING_CLOSED', 'staff_opens', { reason: 'staff_opens' });
+      if (config.ordering.scope === 'after_first_order' && !(visit && (await visitHasOrders(ctx, visit.id, tx)))) throw new AppError('ORDERING_CLOSED', 'first_order_by_staff', { reason: 'first_order_by_staff' });
+    }
+    if (visit) {
+      const state = orderingAllowed(visit.status, config.ordering.allowOrdersAfterBillRequested || !guest);
+      if (state === 'closed') throw new AppError('VISIT_CLOSED');
+      if (state === 'bill_open') throw new AppError('ORDERING_CLOSED', 'bill_open', { reason: 'bill_open' });
+      if (state === 'bill_requested') throw new AppError('ORDERING_CLOSED', 'bill_requested', { reason: 'bill_requested' });
+      if (guest && (await ordersInLastHour(ctx, visit.id, tx)) >= config.ordering.maxOrdersPerVisitPerHour) throw new AppError('RATE_LIMITED', 'Too many orders', { rule: 'maxOrdersPerVisitPerHour' });
+    }
+
+    const menu = await currentMenu(ctx, tx);
+    if (!menu) throw new AppError('ORDERING_CLOSED', 'no_menu', { reason: 'no_menu' });
+    const cart = validateCart(menu.snapshot, await soldOutIds(ctx, tx), config, o.input.lines, { at: clock.now(), timeZone: ctx.branch.timezone, staff: !guest });
+
+    const isFirst = !visit || !(await visitHasOrders(ctx, visit.id, tx));
+    if (!visit) {
+      const status = guest && config.session.opening === 'guest_with_staff_approval' ? 'PENDING_APPROVAL' : 'OPEN';
+      visit = await openVisitTx(tx, ctx, { tableId: o.tableId, status, via: guest ? 'guest' : 'staff', configVersion: pinned.version });
+    } else if (!guest && visit.status === 'PENDING_APPROVAL') {
+      // A staff order is itself the approval.
+      visit = await moveVisitStatus(tx, ctx, visit, 'OPEN', { actor: 'staff' });
+      await submitPending(tx, ctx, visit.id);
+    } else if (visit.status === 'BILL_REQUESTED') {
+      visit = await moveVisitStatus(tx, ctx, visit, 'OPEN');
+    }
+    const device = o.device ? await joinVisit(tx, ctx, visit.id, o.device.hash, o.device.locale) : null;
+    const order = await insertOrder(tx, ctx, {
+      visitId: visit.id,
+      tableId: visit.tableId,
+      status: visit.status === 'PENDING_APPROVAL' ? 'PENDING_APPROVAL' : 'SUBMITTED',
+      source: o.source,
+      guestId: device?.id ?? null,
+      menuVersionId: menu.versionId,
+      configVersion: visit.configVersion,
+      idempotencyKey: o.input.idempotencyKey,
+      cart,
+      note: o.input.note || null,
+      isFirst,
+    });
+    if (order.status === 'SUBMITTED') await sendToKitchen(tx, ctx, order);
+    else {
+      await signal(tx, ctx, ['orders', 'service'], 'order', order.id);
+      await emit(tx, ctx, 'visit.pending', { visitId: visit.id, tableId: visit.tableId });
+    }
+    await touchVisit(tx, ctx, visit.id);
+    await signal(tx, ctx, 'tables', 'visit', visit.id);
+    return { order, visit, repeated: false };
+  });
+}
+
+/** Every order waiting in this visit goes to the kitchen (D-31). */
+async function submitPending(tx: Tx, ctx: BranchContext, visitId: string): Promise<number> {
+  let n = 0;
+  for (const o of await ordersOfVisit(ctx, visitId, tx)) {
+    if (o.status !== 'PENDING_APPROVAL') continue;
+    const moved = await moveOrder(tx, ctx, o, 'SUBMITTED', 'staff');
+    await sendToKitchen(tx, ctx, { ...moved, items: o.items });
+    n++;
+  }
+  return n;
+}
+
+export async function approveVisit(ctx: BranchContext, visitId: string): Promise<{ orders: number }> {
+  return withTx(async (tx) => {
+    const visit = await lockVisit(tx, ctx, visitId);
+    if (visit.status === 'OPEN') return { orders: 0 }; // another waiter was faster
+    await moveVisitStatus(tx, ctx, visit, 'OPEN');
+    const orders = await submitPending(tx, ctx, visitId);
+    await writeAudit(tx, ctx, { action: 'visit.approve', entityType: 'visit', entityId: visitId });
+    await emit(tx, ctx, 'visit.decided', { visitId });
+    await signal(tx, ctx, ['tables', 'service'], 'visit', visitId);
+    return { orders };
+  });
+}
+
+export async function rejectVisit(ctx: BranchContext, visitId: string, reason: string): Promise<void> {
+  if (reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  await withTx(async (tx) => {
+    const visit = await lockVisit(tx, ctx, visitId);
+    await moveVisitStatus(tx, ctx, visit, 'CANCELLED', { reason });
+    for (const o of await ordersOfVisit(ctx, visitId, tx)) if (o.status === 'PENDING_APPROVAL') await moveOrder(tx, ctx, o, 'REJECTED', 'staff', { reason });
+    await writeAudit(tx, ctx, { action: 'visit.reject', entityType: 'visit', entityId: visitId, reason });
+    await emit(tx, ctx, 'visit.decided', { visitId });
+    await signal(tx, ctx, ['tables', 'orders', 'service'], 'visit', visitId);
+  });
+}
+
+/** Sweeper: pending visits nobody approved (§8.3, D-30). Each branch uses its own expiry. */
+export async function expirePendingVisits(): Promise<number> {
+  let n = 0;
+  const now = clock.now();
+  for (const v of await pendingVisitsOlderThan(new Date(now.getTime() - 60_000))) {
+    const ctx = (await backgroundContext(v.orgId, v.branchId, 'expiry')) as BranchContext | null;
+    if (!ctx) continue;
+    const { config } = await getConfigVersion(ctx, v.configVersion);
+    if (now.getTime() - v.createdAt.getTime() < config.session.pendingApprovalExpiryMinutes * 60_000) continue;
+    await withTx(async (tx) => {
+      const visit = await lockVisit(tx, ctx, v.id);
+      if (visit.status !== 'PENDING_APPROVAL') return;
+      await moveVisitStatus(tx, ctx, visit, 'CANCELLED', { reason: 'approval_expired' });
+      for (const o of await ordersOfVisit(ctx, v.id, tx)) if (o.status === 'PENDING_APPROVAL') await moveOrder(tx, ctx, o, 'CANCELLED', 'system', { reason: 'approval_expired' });
+      await emit(tx, ctx, 'visit.decided', { visitId: v.id });
+      await signal(tx, ctx, ['tables', 'orders', 'service'], 'visit', v.id);
+      n++;
+    });
+  }
+  return n;
+}
+
+/** Guest changes their mind before the kitchen starts. */
+export async function guestCancelOrder(ctx: BranchContext, visitId: string, orderId: string): Promise<void> {
+  await withTx(async (tx) => {
+    const order = await lockOrder(tx, ctx, orderId);
+    if (order.sessionId !== visitId) throw new AppError('NOT_FOUND', 'Order not found');
+    const { config } = await getConfigVersion(ctx, order.configVersion, tx);
+    if (!config.ordering.guestCanCancelBeforeAccepted || !guestMayCancel(order.status)) throw new AppError('ILLEGAL_TRANSITION', 'Too late to cancel');
+    await moveOrder(tx, ctx, order, 'CANCELLED', 'guest', { reason: 'guest' });
+    await cancelTickets(tx, ctx, orderId, 'system', 'guest cancelled');
+    const visit = await lockVisit(tx, ctx, visitId);
+    // The only order of a visit nobody approved yet: the visit goes too.
+    if (visit.status === 'PENDING_APPROVAL' && (await activeOrderCount(ctx, visitId, tx)) === 0) {
+      await moveVisitStatus(tx, ctx, visit, 'CANCELLED', { reason: 'guest cancelled' });
+      await emit(tx, ctx, 'visit.decided', { visitId });
+    }
+    await emit(tx, ctx, 'order.cancelled', { orderId });
+    await signal(tx, ctx, ['orders', 'kitchen', 'tables'], 'order', orderId);
+  });
+}
+
+export async function staffCancelOrder(ctx: BranchContext, orderId: string, reason: string): Promise<void> {
+  if (reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  await withTx(async (tx) => {
+    const order = await lockOrder(tx, ctx, orderId);
+    const wastage = wouldBeWastage(order.status);
+    await moveOrder(tx, ctx, order, 'CANCELLED', 'staff', { reason, wastage });
+    await cancelTickets(tx, ctx, orderId, 'staff', reason);
+    await writeAudit(tx, ctx, { action: 'order.cancel', entityType: 'order', entityId: orderId, before: { status: order.status }, after: { wastage }, reason });
+    await emit(tx, ctx, 'order.cancelled', { orderId });
+    await signal(tx, ctx, ['orders', 'kitchen'], 'order', orderId);
+  });
+}
+
+export async function rejectOrder(ctx: BranchContext, orderId: string, reason: string): Promise<void> {
+  if (reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  await withTx(async (tx) => {
+    const order = await lockOrder(tx, ctx, orderId);
+    await moveOrder(tx, ctx, order, 'REJECTED', 'kitchen', { reason });
+    await cancelTickets(tx, ctx, orderId, 'kitchen', reason);
+    await writeAudit(tx, ctx, { action: 'order.reject', entityType: 'order', entityId: orderId, before: { status: order.status }, reason });
+    await emit(tx, ctx, 'order.cancelled', { orderId });
+    await signal(tx, ctx, ['orders', 'kitchen'], 'order', orderId);
+  });
+}
+
+/** One line off the order, by the kitchen (unavailable) or the cashier. The rest continues (§8.1). */
+export async function cancelOrderItem(ctx: BranchContext, i: { orderId: string; orderItemId: string; reason: string; by: 'kitchen' | 'staff' }): Promise<{ menuItemId: string; orderCancelled: boolean }> {
+  if (i.reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  return withTx(async (tx) => {
+    const order = await lockOrder(tx, ctx, i.orderId);
+    if (order.status === 'SERVED' && i.by === 'kitchen') throw new AppError('ILLEGAL_TRANSITION', 'Already served');
+    if (order.status === 'CANCELLED' || order.status === 'REJECTED') throw new AppError('ILLEGAL_TRANSITION', 'Order is closed');
+    const { item, remaining } = await cancelItem(tx, ctx, order, i.orderItemId, i.reason);
+    const touched = await cancelTicketItemFor(tx, ctx, i.orderItemId);
+    if (remaining === 0 && order.status !== 'SERVED') {
+      await moveOrder(tx, ctx, order, 'CANCELLED', i.by === 'kitchen' ? 'system' : 'staff', { reason: i.reason, wastage: wouldBeWastage(order.status) });
+      await cancelTickets(tx, ctx, i.orderId, i.by, i.reason);
+      await emit(tx, ctx, 'order.cancelled', { orderId: i.orderId });
+    } else if (touched) await settleOrderFromTickets(tx, ctx, i.orderId, touched.ticketId, i.by);
+    await writeAudit(tx, ctx, { action: 'order.item_cancel', entityType: 'order_item', entityId: i.orderItemId, reason: i.reason, after: { by: i.by } });
+    await signal(tx, ctx, ['orders', 'kitchen'], 'order', i.orderId);
+    return { menuItemId: item.menuItemId, orderCancelled: remaining === 0 };
+  });
+}

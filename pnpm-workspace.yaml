@@ -1,0 +1,10 @@
+# Supply-chain guard: never install a release younger than 24 hours.
+minimumReleaseAge: 1440
+# Only these packages may run install scripts (native binaries they need).
+allowBuilds:
+  '@embedded-postgres/windows-x64': true
+  '@embedded-postgres/linux-x64': true
+  '@parcel/watcher': false
+  '@swc/core': false
+  esbuild: true
+  sharp: true

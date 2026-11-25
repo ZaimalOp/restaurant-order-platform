@@ -1,0 +1,270 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. Product palette comes from Lahore's glazed kashi tiles: peacock teal, cobalt, a little saffron.
+ * Status colours are fixed across the whole app (masterplan §19.2). The one recurring shape is the kitchen chit.
+ */
+:root {
+  --ink: #182a2c;
+  --muted: #56676a;
+  --paper: #f3f6f5;
+  --card: #ffffff;
+  --sunk: #e9efed;
+  --line: #d5dfdc;
+  --line-strong: #7f9391;
+  --brand: #0b6e6e;
+  --brand-strong: #075253;
+  --brand-soft: #dceeec;
+  --on-brand: #ffffff;
+  --saffron: #e2a11b;
+
+  --s-new: #1a56c4;
+  --s-new-soft: #e2ebfb;
+  --s-prep: #9a4a06;
+  --s-prep-soft: #fdeed9;
+  --s-ready: #12703a;
+  --s-ready-soft: #dcf3e4;
+  --s-done: #56626f;
+  --s-done-soft: #e8ecf0;
+  --s-alert: #b91c1c;
+  --s-alert-soft: #fce4e4;
+  --s-hold: #5f35b5;
+  --s-hold-soft: #ece5fa;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Kitchen display: dark by default, high contrast, readable across a hot room. */
+.kds {
+  --ink: #f2f6f5;
+  --muted: #a9bab8;
+  --paper: #0e1a1b;
+  --card: #18292b;
+  --sunk: #122122;
+  --line: #2c4144;
+  --line-strong: #7d9794;
+  --brand: #39b8b0;
+  --brand-strong: #64d3cb;
+  --brand-soft: #16393a;
+  --on-brand: #04201f;
+  --s-new: #8ab6ff;
+  --s-new-soft: #18305a;
+  --s-prep: #ffbf6b;
+  --s-prep-soft: #47300f;
+  --s-ready: #7fe0a3;
+  --s-ready-soft: #123d24;
+  --s-done: #b4c0cb;
+  --s-done-soft: #2a3640;
+  --s-alert: #ff9d9d;
+  --s-alert-soft: #561c1c;
+  --s-hold: #c9b1ff;
+  --s-hold-soft: #35245f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-sunk: var(--sunk);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-saffron: var(--saffron);
+  --color-s-new: var(--s-new);
+  --color-s-new-soft: var(--s-new-soft);
+  --color-s-prep: var(--s-prep);
+  --color-s-prep-soft: var(--s-prep-soft);
+  --color-s-ready: var(--s-ready);
+  --color-s-ready-soft: var(--s-ready-soft);
+  --color-s-done: var(--s-done);
+  --color-s-done-soft: var(--s-done-soft);
+  --color-s-alert: var(--s-alert);
+  --color-s-alert-soft: var(--s-alert-soft);
+  --color-s-hold: var(--s-hold);
+  --color-s-hold-soft: var(--s-hold-soft);
+  --font-sans: 'Inter Variable', 'Noto Naskh Arabic Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', 'Noto Naskh Arabic Variable', system-ui, sans-serif;
+  --font-nastaliq: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic Variable', serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    font-feature-settings: 'cv05', 'cv11';
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  html[lang='ur'] body {
+    line-height: 1.75;
+  }
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button'],
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    display: none;
+  }
+  dialog::backdrop {
+    background: rgb(8 24 25 / 0.5);
+  }
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+@utility press {
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  &:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+}
+/* The chit: a paper slip with a torn lower edge. Used for orders, tickets and bills, nowhere else. */
+@utility chit {
+  --tooth: 7px;
+  padding-block-end: calc(var(--tooth) + 12px);
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+}
+@utility chit-shadow {
+  filter: drop-shadow(0 1px 1px rgb(10 40 40 / 0.1)) drop-shadow(0 5px 14px rgb(10 40 40 / 0.09));
+}
+@utility perforation {
+  border-block-start: 2px dashed var(--line);
+}
+
+/* Radix dialog and sheet */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(8 24 25 / 0.52);
+}
+.overlay[data-state='open'] {
+  animation: fade-in 180ms var(--ease-out);
+}
+.overlay[data-state='closed'] {
+  animation: fade-out 130ms ease;
+}
+.sheet[data-state='open'] {
+  animation: sheet-in 300ms var(--ease-drawer);
+}
+.sheet[data-state='closed'] {
+  animation: sheet-out 190ms ease;
+}
+.modal[data-state='open'] {
+  animation: modal-in 190ms var(--ease-out);
+}
+.modal[data-state='closed'] {
+  animation: fade-out 120ms ease;
+}
+.toast {
+  transition: transform 260ms var(--ease-out), opacity 200ms ease;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+/* New ticket on the kitchen display: draws the eye once or twice, then rests. */
+@keyframes ticket-flash {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: inset 0 0 0 5px var(--s-new);
+  }
+}
+.flash {
+  animation: ticket-flash 700ms ease 3;
+}
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  animation: pulse-soft 1.4s ease-in-out infinite;
+  background: var(--sunk);
+  border-radius: 10px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spinner {
+  animation: spin 650ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print: only what is marked printable. */
+@media print {
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    break-after: page;
+  }
+}

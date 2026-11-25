@@ -1,0 +1,288 @@
+import 'server-only';
+import { writeAudit } from '@/core/audit';
+import { db, withTx, type Tx } from '@/core/db';
+import { AppError } from '@/core/errors';
+import { log } from '@/core/logging';
+import { emit } from '@/core/outbox';
+import { signal } from '@/core/realtime';
+import type { BranchContext } from '@/core/tenant';
+import { addAdjustment, applyPaid, draftBill, getBill, liveBillOfVisit, lockBill, moveBill, removeAdjustment, setExternalRef, setTaxBasis, type BillRow, type FullBill } from '@/modules/billing';
+import { getConfigVersion, getPaymentMethod, type BranchConfig, type MethodType } from '@/modules/config';
+import { activeOrderCount, allocateBillNumber } from '@/modules/ordering';
+import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, recordWebhook, refundsOfBill, type AttemptRow } from '@/modules/payments';
+import { completeTaskTx } from '@/modules/service';
+import { lockVisit, moveVisitStatus } from '@/modules/session';
+import { backgroundContext } from './context';
+
+async function configOfVisit(tx: Tx, ctx: BranchContext, visitId: string): Promise<BranchConfig> {
+  const visit = await lockVisit(tx, ctx, visitId);
+  return (await getConfigVersion(ctx, visit.configVersion, tx)).config;
+}
+
+/** Make or refresh the draft. Anyone allowed to issue can look before issuing. */
+export async function prepareBill(ctx: BranchContext, visitId: string, method: MethodType | null): Promise<FullBill> {
+  return withTx(async (tx) => {
+    const config = await configOfVisit(tx, ctx, visitId);
+    const bill = await draftBill(tx, ctx, { visitId, config, method, allocate: () => allocateBillNumber(tx, ctx) });
+    await signal(tx, ctx, 'bills', 'bill', bill.id);
+    return bill;
+  });
+}
+
+/** Two cashiers at once: the visit lock and the one-live-bill index leave exactly one bill. */
+export async function issueBill(ctx: BranchContext, visitId: string, method: MethodType | null): Promise<FullBill> {
+  return withTx(async (tx) => {
+    const visit = await lockVisit(tx, ctx, visitId);
+    const { config } = await getConfigVersion(ctx, visit.configVersion, tx);
+    if ((await activeOrderCount(ctx, visitId, tx)) > 0) {
+      // Food still on its way may go on the bill, but nothing may be waiting for approval.
+      if (visit.status === 'PENDING_APPROVAL') throw new AppError('ACTIVE_ORDERS', 'Approve the order first');
+    }
+    const existing = await liveBillOfVisit(ctx, visitId, tx);
+    if (existing && existing.status !== 'DRAFT') return existing; // the other cashier issued it
+    const draft = await draftBill(tx, ctx, { visitId, config, method, allocate: () => allocateBillNumber(tx, ctx) });
+    const issued = await moveBill(tx, ctx, draft, 'ISSUED');
+    const open = await moveVisitStatus(tx, ctx, visit, 'BILL_OPEN');
+    if (issued.totalPaisa === 0) {
+      await moveBill(tx, ctx, issued, 'PAID');
+      await moveVisitStatus(tx, ctx, open, 'PAID');
+    }
+    await writeAudit(tx, ctx, { action: 'bill.issue', entityType: 'bill', entityId: draft.id, after: { total: issued.totalPaisa, number: issued.billNumber } });
+    await emit(tx, ctx, 'bill.issued', { billId: draft.id, visitId });
+    await signal(tx, ctx, ['bills', 'tables'], 'bill', draft.id);
+    return getBill(ctx, draft.id, tx);
+  });
+}
+
+export async function discountBill(ctx: BranchContext, billId: string, i: { type: 'discount_percent' | 'discount_amount' | 'comp'; value: number; reason: string }): Promise<FullBill> {
+  return withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, billId);
+    const out = await addAdjustment(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), i);
+    await signal(tx, ctx, 'bills', 'bill', billId);
+    return out;
+  });
+}
+
+export async function undoDiscount(ctx: BranchContext, billId: string, adjustmentId: string): Promise<FullBill> {
+  return withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, billId);
+    const out = await removeAdjustment(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), adjustmentId);
+    await signal(tx, ctx, 'bills', 'bill', billId);
+    return out;
+  });
+}
+
+export async function reopenBill(ctx: BranchContext, billId: string, reason: string): Promise<void> {
+  if (reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  await withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, billId);
+    if (bill.paidPaisa > 0) throw new AppError('CONFLICT', 'Something is already paid on this bill');
+    await cancelOpenAttempts(tx, ctx, billId, 'bill reopened');
+    await moveBill(tx, ctx, bill, 'DRAFT', { reason });
+    const visit = await lockVisit(tx, ctx, bill.sessionId);
+    if (visit.status === 'BILL_OPEN') await moveVisitStatus(tx, ctx, visit, 'OPEN', { reason });
+    await writeAudit(tx, ctx, { action: 'bill.reopen', entityType: 'bill', entityId: billId, reason });
+    await signal(tx, ctx, ['bills', 'tables', 'payments'], 'bill', billId);
+  });
+}
+
+export async function voidBill(ctx: BranchContext, billId: string, reason: string): Promise<void> {
+  if (reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  await withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, billId);
+    if (bill.paidPaisa > 0) throw new AppError('CONFLICT', 'Refund the payments first');
+    await cancelOpenAttempts(tx, ctx, billId, 'bill voided');
+    await moveBill(tx, ctx, bill, 'VOIDED', { reason });
+    const visit = await lockVisit(tx, ctx, bill.sessionId);
+    if (visit.status === 'BILL_OPEN' || visit.status === 'PAID') {
+      const back = visit.status === 'PAID' ? await moveVisitStatus(tx, ctx, visit, 'BILL_OPEN', { reason }) : visit;
+      await moveVisitStatus(tx, ctx, back, 'OPEN', { reason });
+    }
+    await writeAudit(tx, ctx, { action: 'bill.void', entityType: 'bill', entityId: billId, reason, before: { status: bill.status, total: bill.totalPaisa } });
+    await signal(tx, ctx, ['bills', 'tables', 'payments'], 'bill', billId);
+  });
+}
+
+/** After a verified payment: bill status, visit PAID when nothing is left, receipt event. */
+async function settle(tx: Tx, ctx: BranchContext, attempt: AttemptRow): Promise<BillRow> {
+  const bill = await applyPaid(tx, ctx, attempt.billId, attempt.amountPaisa);
+  if (bill.status === 'PAID') {
+    const visit = await lockVisit(tx, ctx, bill.sessionId);
+    if (visit.status === 'BILL_OPEN') await moveVisitStatus(tx, ctx, visit, 'PAID', { actor: ctx.actor.type === 'system' ? 'system' : 'staff' });
+    await cancelOpenAttempts(tx, ctx, bill.id, 'bill paid');
+  }
+  await emit(tx, ctx, 'payment.succeeded', { attemptId: attempt.id, billId: bill.id });
+  await signal(tx, ctx, ['payments', 'bills', 'tables'], 'payment', attempt.id);
+  return bill;
+}
+
+export interface CounterPayment {
+  billId: string;
+  method: 'cash' | 'card_counter';
+  amountPaisa: number;
+  cashTenderedPaisa?: number | null;
+  reference?: string | null;
+  idempotencyKey: string;
+}
+
+/** Cash or the restaurant's own card machine: the cashier is the verification. Idempotent by key. */
+export async function recordPayment(ctx: BranchContext, i: CounterPayment): Promise<{ bill: BillRow; changePaisa: number; attemptId: string }> {
+  return withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, i.billId);
+    const earlier = (await attemptsOfBill(ctx, i.billId, tx)).find((a) => a.idempotencyKey === i.idempotencyKey);
+    if (earlier) return { bill, changePaisa: earlier.changePaisa ?? 0, attemptId: earlier.id };
+    if (bill.status !== 'ISSUED' && bill.status !== 'PARTIALLY_PAID') throw new AppError('CONFLICT', 'This bill is not open for payment');
+    const config = await configOfVisit(tx, ctx, bill.sessionId);
+    if (!config.payments.methods.some((m) => m.type === i.method)) throw new AppError('VALIDATION', 'This payment method is switched off');
+    const left = bill.totalPaisa - bill.paidPaisa;
+    if (i.amountPaisa <= 0 || i.amountPaisa > left) throw new AppError('CONFLICT', 'The amount does not match what is left to pay', { leftPaisa: left });
+    const tendered = i.method === 'cash' ? (i.cashTenderedPaisa ?? i.amountPaisa) : null;
+    if (tendered !== null && tendered < i.amountPaisa) throw new AppError('VALIDATION', 'Not enough cash');
+    const change = tendered === null ? 0 : tendered - i.amountPaisa;
+    const { attempt } = await createAttempt(tx, ctx, { billId: i.billId, methodType: i.method, amountPaisa: i.amountPaisa, idempotencyKey: i.idempotencyKey, cashTenderedPaisa: tendered, changePaisa: tendered === null ? null : change });
+    const done = await moveAttempt(tx, ctx, attempt, 'SUCCEEDED', 'staff', { source: 'staff', providerReference: i.reference ?? undefined });
+    const after = await settle(tx, ctx, done);
+    await writeAudit(tx, ctx, { action: 'payment.record', entityType: 'payment', entityId: attempt.id, after: { method: i.method, amount: i.amountPaisa, billId: i.billId } });
+    return { bill: after, changePaisa: change, attemptId: attempt.id };
+  });
+}
+
+/** Guest taps "I've paid". Creates a claim and nothing more: the bill stays unpaid (hard rule 7). */
+export async function claimPayment(ctx: BranchContext, i: { billId: string; methodConfigId: string; reference?: string | null; idempotencyKey: string }): Promise<AttemptRow> {
+  return withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, i.billId);
+    if (bill.status !== 'ISSUED' && bill.status !== 'PARTIALLY_PAID') throw new AppError('CONFLICT', 'This bill is not open for payment');
+    const method = await getPaymentMethod(ctx, i.methodConfigId, tx);
+    if (method.methodType !== 'static_qr' || !method.enabled) throw new AppError('VALIDATION', 'This payment method is switched off');
+    const open = (await attemptsOfBill(ctx, i.billId, tx)).find((a) => a.status === 'CLAIMED');
+    if (open) return open; // one claim at a time; a second phone sees the same one
+    const { attempt, created } = await createAttempt(tx, ctx, { billId: i.billId, methodType: 'static_qr', methodConfigId: method.id, amountPaisa: bill.totalPaisa - bill.paidPaisa, idempotencyKey: i.idempotencyKey });
+    if (!created) return attempt;
+    const claimed = await moveAttempt(tx, ctx, attempt, 'CLAIMED', 'guest', { guestReference: i.reference ?? null });
+    const visit = await lockVisit(tx, ctx, bill.sessionId);
+    await emit(tx, ctx, 'payment.claimed', { attemptId: attempt.id, billId: bill.id, tableId: visit.tableId });
+    await signal(tx, ctx, ['payments', 'service'], 'payment', attempt.id);
+    return claimed;
+  });
+}
+
+export async function verifyPayment(ctx: BranchContext, attemptId: string): Promise<BillRow> {
+  return withTx(async (tx) => {
+    const first = await getAttempt(ctx, attemptId, tx);
+    await lockBill(tx, ctx, first.billId); // bill before attempt, everywhere
+    const attempt = await getAttempt(ctx, attemptId, tx);
+    if (attempt.methodType !== 'static_qr') throw new AppError('VALIDATION', 'Only restaurant QR claims are verified by hand');
+    const done = await moveAttempt(tx, ctx, attempt, 'SUCCEEDED', 'staff', { source: 'staff' });
+    const bill = await settle(tx, ctx, done);
+    await completeTaskTx(tx, ctx, 'verify_payment', attemptId);
+    await writeAudit(tx, ctx, { action: 'payment.verify', entityType: 'payment', entityId: attemptId, after: { amount: attempt.amountPaisa } });
+    return bill;
+  });
+}
+
+export async function rejectPayment(ctx: BranchContext, attemptId: string, reason: string): Promise<void> {
+  await withTx(async (tx) => {
+    const attempt = await getAttempt(ctx, attemptId, tx);
+    await moveAttempt(tx, ctx, attempt, 'REJECTED', 'staff', { reason: reason || 'not received' });
+    await completeTaskTx(tx, ctx, 'verify_payment', attemptId);
+    await writeAudit(tx, ctx, { action: 'payment.reject', entityType: 'payment', entityId: attemptId, reason });
+    await signal(tx, ctx, ['payments', 'bills'], 'payment', attemptId);
+  });
+}
+
+// ── Provider payments ───────────────────────────────────────────────────────
+export async function startProviderPayment(ctx: BranchContext, i: { billId: string; methodConfigId: string; idempotencyKey: string }): Promise<{ attempt: AttemptRow; display: unknown; expiresAt?: Date }> {
+  const method = await getPaymentMethod(ctx, i.methodConfigId);
+  const provider = method.providerKey ? paymentProvider(method.providerKey) : undefined;
+  if (method.methodType !== 'provider' || !method.enabled || !provider) throw new AppError('VALIDATION', 'This payment method is switched off');
+  const bill = await getBill(ctx, i.billId);
+  if (bill.status !== 'ISSUED' && bill.status !== 'PARTIALLY_PAID') throw new AppError('CONFLICT', 'This bill is not open for payment');
+  const amountPaisa = bill.totalPaisa - bill.paidPaisa;
+  const made = await provider.createPayment(ctx, { billId: bill.id, amountPaisa, currency: 'PKR', reference: `B${bill.billNumber}-${bill.businessDate}` });
+  const attempt = await withTx(async (tx) => {
+    const { attempt, created } = await createAttempt(tx, ctx, { billId: bill.id, methodType: 'provider', methodConfigId: method.id, providerKey: provider.key, providerReference: made.providerRef, amountPaisa, idempotencyKey: i.idempotencyKey });
+    return created ? moveAttempt(tx, ctx, attempt, 'PENDING', 'system') : attempt;
+  });
+  return { attempt, display: made.display, expiresAt: made.expiresAt };
+}
+
+export type WebhookResult = 'processed' | 'duplicate' | 'mismatch' | 'unknown' | 'ignored';
+
+/** Signature first, then once-only, then amount + currency + reference must match the attempt (§15.3). */
+export async function handleProviderWebhook(providerKey: string, headers: Headers, rawBody: string): Promise<WebhookResult> {
+  const provider = paymentProvider(providerKey);
+  if (!provider) throw new AppError('NOT_FOUND', 'Unknown provider');
+  const { valid, event } = await provider.verifyWebhook(headers, rawBody);
+  if (!valid || !event) throw new AppError('UNAUTHENTICATED', 'Bad webhook signature');
+  const found = await findByProviderRef(providerKey, event.providerRef);
+  const ctx = found ? ((await backgroundContext(found.orgId, found.branchId, `webhook:${providerKey}`)) as BranchContext | null) : null;
+  return withTx(async (tx) => {
+    const seen = await recordWebhook(tx, { providerKey, eventId: event.eventId, orgId: found?.orgId ?? null, payload: event, valid: true });
+    if (!seen.fresh || !seen.id) return 'duplicate';
+    if (!found || !ctx) {
+      await finishWebhook(tx, seen.id, 'unknown payment');
+      return 'unknown';
+    }
+    const first = await getAttempt(ctx, found.id, tx);
+    const bill = await lockBill(tx, ctx, first.billId);
+    const attempt = await getAttempt(ctx, found.id, tx);
+    const expected = `B${bill.billNumber}-${bill.businessDate}`;
+    if (event.amountPaisa !== attempt.amountPaisa || event.currency !== attempt.currency.trim() || event.reference !== expected) {
+      await finishWebhook(tx, seen.id, 'mismatch: needs review');
+      log.error('payment webhook does not match the attempt', { org_id: ctx.orgId, branch_id: ctx.branchId, attempt_id: attempt.id });
+      return 'mismatch';
+    }
+    if (attempt.status !== 'PENDING') {
+      await finishWebhook(tx, seen.id, `ignored: attempt is ${attempt.status}`);
+      return 'ignored';
+    }
+    const moved = await moveAttempt(tx, ctx, attempt, event.status, 'provider', { source: 'provider_webhook', reason: event.status === 'FAILED' ? 'provider reported failure' : undefined });
+    if (event.status === 'SUCCEEDED') await settle(tx, ctx, moved);
+    else await signal(tx, ctx, ['payments', 'bills'], 'payment', attempt.id);
+    await finishWebhook(tx, seen.id, 'processed');
+    return 'processed';
+  });
+}
+
+/** Companion mode: the restaurant's till made the official invoice (§11.4). */
+export async function settleExternally(ctx: BranchContext, i: { billId: string; invoiceRef: string; method: 'cash' | 'card_counter'; idempotencyKey: string }): Promise<BillRow> {
+  const bill = await getBill(ctx, i.billId);
+  if (bill.mode !== 'companion') throw new AppError('VALIDATION', 'Companion mode is off');
+  const ref = i.invoiceRef.trim();
+  if (!ref) throw new AppError('REASON_REQUIRED', 'Till invoice number needed');
+  await withTx((tx) => setExternalRef(tx, ctx, i.billId, ref));
+  const { bill: after } = await recordPayment(ctx, { billId: i.billId, method: i.method, amountPaisa: bill.totalPaisa - bill.paidPaisa, reference: ref, idempotencyKey: i.idempotencyKey });
+  return after;
+}
+
+export async function refundPayment(ctx: BranchContext, i: { attemptId: string; amountPaisa: number; reason: string }): Promise<BillRow> {
+  if (i.reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
+  return withTx(async (tx) => {
+    const attempt = await getAttempt(ctx, i.attemptId, tx);
+    if (attempt.status !== 'SUCCEEDED') throw new AppError('CONFLICT', 'Only a completed payment can be refunded');
+    await lockBill(tx, ctx, attempt.billId);
+    const already = (await refundsOfBill(ctx, attempt.billId, tx)).filter((r) => r.paymentAttemptId === attempt.id && r.status !== 'failed').reduce((s, r) => s + r.amountPaisa, 0);
+    if (i.amountPaisa <= 0 || already + i.amountPaisa > attempt.amountPaisa) throw new AppError('CONFLICT', 'Refund is larger than the payment');
+    await insertRefund(tx, ctx, { billId: attempt.billId, attemptId: attempt.id, amountPaisa: i.amountPaisa, reason: i.reason });
+    const bill = await applyPaid(tx, ctx, attempt.billId, -i.amountPaisa);
+    const visit = await lockVisit(tx, ctx, bill.sessionId);
+    if (visit.status === 'PAID' && bill.status !== 'PAID') await moveVisitStatus(tx, ctx, visit, 'BILL_OPEN', { reason: 'refund' });
+    await writeAudit(tx, ctx, { action: 'payment.refund', entityType: 'payment', entityId: attempt.id, after: { amount: i.amountPaisa }, reason: i.reason });
+    await signal(tx, ctx, ['payments', 'bills'], 'payment', attempt.id);
+    return bill;
+  });
+}
+
+/** Cashier picks how the guest will pay; tax may change with it (§14.2). */
+export async function chooseMethod(ctx: BranchContext, billId: string, method: MethodType): Promise<{ bill: FullBill; differencePaisa: number }> {
+  return withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, billId);
+    const out = await setTaxBasis(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), method);
+    if (out.differencePaisa !== 0) await signal(tx, ctx, 'bills', 'bill', billId);
+    return out;
+  });
+}
+
+export async function billFor(ctx: BranchContext, visitId: string): Promise<FullBill | null> {
+  return liveBillOfVisit(ctx, visitId, db());
+}

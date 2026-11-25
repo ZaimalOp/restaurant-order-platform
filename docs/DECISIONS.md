@@ -1,0 +1,84 @@
+# DECISIONS
+
+Technical decisions: what, why, what else was considered. Masterplan changes are proposed here and never made in the masterplan itself.
+
+**Status:** `decided` = follow it. `proposed` = default until its milestone starts, then confirm or change. `spike` = needs a test first. `founder` = the founder's call; the stated default applies until they answer.
+
+---
+
+## Part 1 — Tools and environment
+
+Checked on this machine on 25 November 2026.
+
+| ID | Decision | Why | Alternatives | Status |
+|---|---|---|---|---|
+| D-01 | pnpm 12, Node 26 LTS line (26.13.1 current), Next.js 16, React 19. Exact versions pinned in the lockfile. | Masterplan §4: current stable. Local Node is 26.6.0, from before that line became LTS. Corepack is not installed, so pnpm is installed through npm. | Node 24 LTS | decided |
+| D-02 | TypeScript **6.0.x**, not 7.0 | typescript-eslint 8.74 requires `<6.1.0`; dependency-cruiser 18.9 accepts `<7.0.0` or `>=7.1.0`. The boundary linter is a hard rule, so it wins over the newest compiler. | TS 7 with a second compiler for linting | decided |
+| D-03 | Tests run on embedded PostgreSQL **17.x** (npm `embedded-postgres`, MIT). Data directory outside the project, in a path without spaces. | No Docker, no Postgres, no WSL distro here, and about 1.3 GB RAM free. Tests need many parallel connections. All published builds are tagged beta, so it is for tests only. | PGlite (single connection, cannot run concurrency tests); Docker Desktop (memory); cloud database (slow per test) | spike P0.2 |
+| D-04 | Two test tiers. **Tier 1:** plain Postgres plus a shim that creates `auth.uid()`, the Supabase roles and the realtime publication; RLS tested by switching role and JWT claims. **Tier 2:** real Supabase for `supabase-js`, login and realtime tests. | §21.5 wants a Postgres container in CI; §21.3 wants `supabase-js` and realtime tests. A bare container has neither. | Supabase stack everywhere (no Docker locally) | decided |
+| D-05 | Username staff use a synthetic email per §6.1, but the domain is chosen by test: try `.invalid` through the admin API, then a subdomain the founder owns. | Supabase Auth documents `email_address_invalid` for example and test domains. Whether it covers `.invalid` on the admin API is untested. | Own password table (more security surface) | spike M1 |
+| D-06 | `DIRECT_DATABASE_URL` uses the Supabase **session pooler**; runtime uses the transaction pooler with prepared statements off. Only transaction-scoped advisory locks. | Free-plan direct connections are IPv6-only and this network failed an IPv6 test. | IPv4 add-on (paid) | decided |
+| D-07 | Sweeper is triggered by Supabase `pg_cron` + `pg_net` every 30 seconds. A local script does the same in development. | Escalation starts at 90 s. Vercel documents a 15-minute minimum on Hobby; Supabase documents sub-minute schedules. | Vercel schedules on a paid plan | decided |
+| D-08 | Supabase region Mumbai (`ap-south-1`), server functions in the matching region. | Connect time from here: Mumbai 0.17 s, Frankfurt 0.25 s, Singapore 0.27 s (one sample each). | Singapore | founder (default Mumbai) |
+| D-09 | Git starts in M0. LF line endings enforced. Tag `m<N>` per milestone. | Windows machine, Linux CI. | — | decided |
+
+---
+
+## Part 2 — Gaps and conflicts found in the masterplan
+
+Found on the first full read. Each has a default so the build never stops on it.
+
+### Architecture
+
+| ID | What the masterplan says | Problem | Resolution | Status |
+|---|---|---|---|---|
+| D-10 | Dependency order starts at `identity` (§3.4) | `platform` is missing, but identity references organizations | `platform → identity → config → …` | decided |
+| D-11 | `core` imports no module (§3.4), yet `core/flags` and `authorize()` need plan, membership and config data | Circular | Core defines interfaces; modules register implementations in one composition root | decided |
+| D-12 | Modules write only their own tables; §3.6 lists the pipeline commands | Some required cross-module writes are not listed. `publishMenu` writes `branches.current_menu_version_id`; `issueBill` needs `branch_counters`, owned by ordering; cancel, recall, reopen and similar touch two or more modules | Extra commands in `BUILD_PIPELINE.md` §3.2. The pipeline calls each owner's public function; ordering exposes number allocation | decided |
+| D-13 | `placeOrder` creates kitchen tickets (§3.6); kitchen is M6 | M5 cannot meet its own spec | Ticket tables and creation step move to M5; transitions and UI stay in M6 | decided |
+| D-14 | Idempotency is unique on `(session_id, key)` | The first order has no session yet, so two taps could race | `placeOrder` locks the table row first; the visit index is the backstop | decided |
+| D-15 | Golden path must pass at M8 and ends with "analytics updated" (§21.2) | Analytics is M11 | At M8 assert the `visit.closed` outbox event; tighten the assertion in M11 | decided |
+| D-16 | `branch_counters` has `last_value` in §3.9 and two columns in §7.2 | Inconsistent | Follow §7.2 | decided |
+
+### Security and hosting
+
+| ID | What the masterplan says | Problem | Resolution | Status |
+|---|---|---|---|---|
+| D-17 | RLS grants access through memberships | Any logged-in waiter could read PIN hashes or audit rows directly through the public API | Default deny. SELECT policies only on tables the browser needs (first `realtime_signals`); none on secrets. No write policies at all. Positive controls in the isolation suite | decided |
+| D-18 | Uploads up to 8 MB (§17, item 5) | Vercel request bodies stop at 4.5 MB | Server issues a signed upload URL to a private bucket; server then checks and re-encodes. Not a `supabase-js` write | decided |
+| D-19 | Strict CSP with nonces (§17, item 6); fast static marketing (§20.4) | Nonces require per-request rendering | Nonce policy on app and guest routes, static policy on marketing. Exact mechanism confirmed in M14 | proposed |
+| D-20 | Demo panes cannot use cookies (§20.2) | Retrofitting at M10 would touch every staff screen | Screens use one API client with a swappable credential from M2. Pane token accepted only when `is_demo = true`. Panes poll | decided |
+| D-21 | Audit is append-only (§17, item 9); reset wipes the demo (§20.2) | Conflict | One SQL function deletes demo rows and checks `is_demo` itself | decided |
+| D-22 | `/app/[org]/admin` and `/app/[org]/[branch]` (§1.2) | A branch called "admin" would be unreachable | Reserved slug list | decided |
+| D-23 | Managers may manage staff (App. B) | Nothing stops a manager creating an owner | A user may only grant roles below their own, within their branch | decided |
+| D-24 | Guest sees the visit of the table they scanned | A photo of the QR works from anywhere once a visit is open | Keep; first-order approval, device block and QR rotation limit it. Recorded as a known limitation | decided |
+
+### Data model and configuration
+
+| ID | What the masterplan says | Problem | Resolution | Status |
+|---|---|---|---|---|
+| D-25 | Full event history for stateful entities (§7.1) | No history table for visits or payments | Add `session_events`, `payment_events` | decided |
+| D-26 | Pause QR ordering for a table (§10.3, §11.5) | `tables` has no such column | Add `tables.qr_ordering_paused` | decided |
+| D-27 | Feedback after payment (§10.2) | No table, owner or milestone | `guest_feedback`, owned by `session`, built in M8 | proposed |
+| D-28 | Discount cap per role (§14.2), idle lock time (§6.1), daily AI cap (§13.7) | Not in the config schema or plan limits | Add `billing.discountCaps` (M8), `security.autoLockMinutes` (M14), `ai_messages_day` (M9) | decided |
+| D-29 | Same setting in two places: `billing.enabled` config and flag; `pricesIncludeTax` and tax profile; `businessDay` and branch columns; `payments.methods` and `payment_method_configs` | Two sources of truth | Config booleans **are** the branch level of the flag. Tax profile wins; `pricesIncludeTax` applies only with no profile. Config owns business day and mirrors to the branch in `saveBranchConfig`. Method rows own details; config owns which are shown and their order | decided |
+
+### State machines
+
+| ID | Missing case | Resolution | Status |
+|---|---|---|---|
+| D-30 | A pending visit expires (§8.3) but its orders have no system exit | `PENDING_APPROVAL → CANCELLED` by system, reason `approval_expired` | decided |
+| D-31 | Two phones order before approval | Approval submits every pending order of the visit | decided |
+| D-32 | "Recall last ready" (§11.2) has no transition | Ticket `READY → IN_PROGRESS`, order `READY → PREPARING`, within 60 s and before pickup | decided |
+| D-33 | When is a multi-station order ACCEPTED? | On the first acknowledged ticket. Rejecting rejects the whole order; one station's problem uses item-unavailable | decided |
+| D-34 | Visit transitions shown only as a straight line (§8.3) | Also allow: OPEN → BILL_OPEN (cashier issues directly); BILL_REQUESTED → OPEN (guest orders more, if allowed); BILL_OPEN → OPEN (reopen or void); OPEN → CLOSED (nothing billable, or billing disabled, or override) | decided |
+| D-35 | New order while a bill is open | Refused until the bill is reopened | decided |
+| D-36 | Guest phone after a table move | The device keeps access to its own visit; the old table's QR starts fresh | decided |
+
+---
+
+## Part 3 — For the founder
+
+| ID | Question | Default if unanswered |
+|---|---|---|
+| D-37 | PITCH-READY is M10, but the owner's dashboard and reports are M11. At the pitch an owner sees the floor view and the cashier's end-of-day summary, not charts; the 30 days of demo history stays unseen until M11. Is that fine? | Keep the masterplan order; build M11 straight after M10 |

@@ -1,0 +1,360 @@
+import { z } from 'zod';
+
+import { ROLE_KEYS } from '@/core/auth/permissions';
+import { writeAudit } from '@/core/audit';
+import { withTx } from '@/core/db';
+import { AppError, invalid, notFound } from '@/core/errors';
+import { FLAG_KEYS, flagsFor } from '@/core/flags';
+import { randomToken } from '@/core/ids';
+import { storage } from '@/core/storage';
+import { publishMenuImage, storePrivateImage } from '@/core/storage/images';
+import { branchConfigSchema, getConfig, getOrgConfig, listPaymentMethods, listTaxProfiles, METHOD_TYPES, PRESETS, savePaymentMethod, saveOrgConfig, saveTaxProfile, settingsHistory, type BranchConfig, type PresetKey } from '@/modules/config';
+import { activeTokens, archiveArea, createTables, listAreas, listTables, revokeToken, rotateToken, saveArea, updateTable } from '@/modules/floor';
+import { countStaff, createStaff, listStaff, resetStaffPassword, setStaffActive, updateStaff } from '@/modules/identity';
+import {
+  archiveCategory,
+  archiveGroup,
+  archiveItem,
+  archiveStation,
+  bulkPrices,
+  ITEM_TAGS,
+  listVersions,
+  loadCatalogue,
+  publishPreview,
+  saveCategory,
+  saveGroup,
+  saveItem,
+  saveOverride,
+  saveStation,
+  setItemImage,
+  setRoute,
+  soldOutIds,
+} from '@/modules/menu';
+import { assertWithinLimit, entitlements, findOrg, getSubscription, listBranches, updateBranch, updateBranding } from '@/modules/platform';
+import { applyPreset, createBranch, patchBranchConfig, publishMenu, resetConfigSection, saveBranchConfig } from '@/pipeline/setup';
+import { branchOp, orgOp } from '../../_lib/op';
+
+const id = z.uuid();
+const none = z.object({}).optional();
+const name = z.string().trim().min(1).max(120);
+const optText = (n: number) => z.string().trim().max(n).nullish();
+const paisa = z.number().int().nonnegative().max(1_000_000_00);
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const slug = z.string().trim().min(3).max(40);
+const section = z.enum(Object.keys(branchConfigSchema.shape) as [keyof BranchConfig, ...(keyof BranchConfig)[]]);
+
+/** Setting up and running the restaurant: menu, floor, settings, team. */
+export const managementOps = {
+  // ── Uploads: the browser sends files straight to storage (D-18) ───────────
+  'upload.start': orgOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({ contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/avif', 'application/pdf']), purpose: z.enum(['menu', 'import', 'payment_qr', 'logo']) }),
+    run: async (ctx, i) => storage().createUpload(`org/${ctx.orgId}/uploads/${i.purpose}/${randomToken(14)}`, i.contentType),
+  }),
+
+  // ── Menu catalogue ────────────────────────────────────────────────────────
+  'menu.catalogue': branchOp({
+    kind: 'query',
+    permission: 'menu.view',
+    input: none,
+    run: async (ctx) => {
+      const [c, off, versions] = await Promise.all([loadCatalogue(ctx), soldOutIds(ctx), listVersions(ctx, 5)]);
+      return { ...c, soldOut: [...off], versions };
+    },
+  }),
+  'menu.saveCategory': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({ id: id.optional(), branchOnly: z.boolean().default(false), nameEn: name, nameUr: optText(120), sortOrder: z.number().int().optional(), schedule: z.object({ from: hhmm, to: hhmm }).nullish() }),
+    refs: { id: 'category' },
+    run: async (ctx, { branchOnly, ...i }) => ({ id: (await saveCategory(ctx, { ...i, branchId: branchOnly ? ctx.branchId : null })).id }),
+  }),
+  'menu.archiveCategory': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id }), refs: { id: 'category' }, run: async (ctx, i) => void (await archiveCategory(ctx, i.id)) }),
+  'menu.saveItem': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({
+      id: id.optional(),
+      branchOnly: z.boolean().default(false),
+      categoryId: id,
+      nameEn: name,
+      nameUr: optText(120),
+      descriptionEn: optText(500),
+      descriptionUr: optText(500),
+      basePricePaisa: paisa,
+      spiceLevel: z.number().int().min(0).max(3).nullish(),
+      isVegetarian: z.boolean().nullish(),
+      containsEn: optText(200),
+      containsUr: optText(200),
+      tags: z.array(z.enum(ITEM_TAGS)).max(4).default([]),
+      aliases: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+      prepMinutesEstimate: z.number().int().min(1).max(180).nullish(),
+      sortOrder: z.number().int().optional(),
+      variants: z.array(z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), pricePaisa: paisa, isDefault: z.boolean().optional() })).max(12).default([]),
+      modifierGroupIds: z.array(id).max(12).default([]),
+    }),
+    refs: { id: 'item', categoryId: 'category' },
+    run: async (ctx, { branchOnly, ...i }) => ({ id: (await saveItem(ctx, { ...i, branchId: branchOnly ? ctx.branchId : null, urduIsDraft: false })).id }),
+  }),
+  'menu.archiveItem': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id }), refs: { id: 'item' }, run: async (ctx, i) => void (await archiveItem(ctx, i.id)) }),
+  'menu.itemImage': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({ itemId: id, rawPath: z.string().max(300).nullable() }),
+    refs: { itemId: 'item' },
+    run: async (ctx, i) => {
+      const path = i.rawPath ? await publishMenuImage(ctx.orgId, i.rawPath) : null;
+      await setItemImage(ctx, i.itemId, path);
+      return { path };
+    },
+  }),
+  'menu.bulkPrices': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ changes: z.array(z.object({ itemId: id, basePricePaisa: paisa })).min(1).max(500) }), run: (ctx, i) => bulkPrices(ctx, i.changes) }),
+  'menu.saveGroup': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({
+      id: id.optional(),
+      nameEn: name,
+      nameUr: optText(120),
+      minSelect: z.number().int().min(0).max(20),
+      maxSelect: z.number().int().min(1).max(20),
+      required: z.boolean(),
+      options: z.array(z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), priceDeltaPaisa: z.number().int().min(-1_000_000).max(10_000_000), isDefault: z.boolean().optional() })).min(1).max(40),
+    }),
+    refs: { id: 'modifierGroup' },
+    run: async (ctx, i) => ({ id: (await saveGroup(ctx, i)).id }),
+  }),
+  'menu.archiveGroup': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id }), refs: { id: 'modifierGroup' }, run: async (ctx, i) => void (await archiveGroup(ctx, i.id)) }),
+  'menu.override': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({ itemId: id, pricePaisa: paisa.nullable(), variantPrices: z.record(id, paisa).nullish(), hidden: z.boolean() }),
+    refs: { itemId: 'item' },
+    run: async (ctx, i) => void (await saveOverride(ctx, i)),
+  }),
+  'menu.preview': branchOp({ kind: 'query', permission: 'menu.publish', input: none, run: (ctx) => publishPreview(ctx) }),
+  'menu.publish': branchOp({ kind: 'command', permission: 'menu.publish', input: none, run: (ctx) => publishMenu(ctx) }),
+  'station.save': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id: id.optional(), name, isDefault: z.boolean().optional(), printEnabled: z.boolean().optional() }), refs: { id: 'station' }, run: async (ctx, i) => ({ id: (await saveStation(ctx, i)).id }) }),
+  'station.archive': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id }), refs: { id: 'station' }, run: async (ctx, i) => void (await archiveStation(ctx, i.id)) }),
+  'station.route': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    input: z.object({ categoryId: id.nullish(), itemId: id.nullish(), stationId: id.nullable() }).refine((v) => Boolean(v.categoryId) !== Boolean(v.itemId), 'Choose a category or an item'),
+    refs: { categoryId: 'category', stationId: 'station' },
+    run: (ctx, i) => setRoute(ctx, i),
+  }),
+
+  // ── Floor ─────────────────────────────────────────────────────────────────
+  'tables.list': branchOp({
+    kind: 'query',
+    permission: 'floor.manage',
+    input: none,
+    run: async (ctx) => {
+      const [areas, tables, tokens] = await Promise.all([listAreas(ctx), listTables(ctx), activeTokens(ctx)]);
+      const by = new Map(tokens.map((t) => [t.tableId, t.token]));
+      return { areas, tables: tables.map((t) => ({ ...t, token: by.get(t.id) ?? null })) };
+    },
+  }),
+  'area.save': branchOp({ kind: 'command', permission: 'floor.manage', input: z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), sortOrder: z.number().int().optional() }), refs: { id: 'area' }, run: async (ctx, i) => ({ id: (await saveArea(ctx, i)).id }) }),
+  'area.archive': branchOp({ kind: 'command', permission: 'floor.manage', input: z.object({ id }), refs: { id: 'area' }, run: (ctx, i) => archiveArea(ctx, i.id) }),
+  'table.create': branchOp({
+    kind: 'command',
+    permission: 'floor.manage',
+    input: z.object({ areaId: id, prefix: z.string().trim().max(6).default(''), from: z.number().int().min(0).max(9999), count: z.number().int().min(1).max(60), seats: z.number().int().min(1).max(40) }),
+    refs: { areaId: 'area' },
+    run: async (ctx, i) => ({ created: (await createTables(ctx, i)).length }),
+  }),
+  'table.update': branchOp({
+    kind: 'command',
+    permission: 'floor.manage',
+    input: z.object({ id, label: z.string().trim().min(1).max(12).optional(), seats: z.number().int().min(1).max(40).optional(), areaId: id.optional(), isActive: z.boolean().optional() }),
+    refs: { id: 'table', areaId: 'area' },
+    run: async (ctx, i) => void (await updateTable(ctx, i)),
+  }),
+  'table.rotateQr': branchOp({ kind: 'command', permission: 'floor.manage', input: z.object({ tableId: id }), refs: { tableId: 'table' }, run: async (ctx, i) => ({ token: await rotateToken(ctx, i.tableId) }) }),
+  'table.revokeQr': branchOp({ kind: 'command', permission: 'floor.manage', input: z.object({ tableId: id }), refs: { tableId: 'table' }, run: (ctx, i) => revokeToken(ctx, i.tableId) }),
+
+  // ── Branch settings ───────────────────────────────────────────────────────
+  'settings.get': branchOp({
+    kind: 'query',
+    permission: 'settings.workflow.edit',
+    input: none,
+    run: async (ctx) => {
+      const [{ version, config }, history, taxProfiles, methods, flags] = await Promise.all([getConfig(ctx), settingsHistory(ctx), listTaxProfiles(ctx), listPaymentMethods(ctx), flagsFor(ctx)]);
+      const withQr = await Promise.all(methods.map(async (m) => ({ ...m, qrUrl: m.details.qrImagePath ? await storage().signedUrl(m.details.qrImagePath, 600) : null })));
+      return { version, config, history, taxProfiles, methods: withQr, flags };
+    },
+  }),
+  'settings.save': branchOp({
+    kind: 'command',
+    permission: 'settings.workflow.edit',
+    input: z.object({ section, value: z.unknown() }),
+    run: async (ctx, i) => {
+      // Tax and payment sections need their own permissions (Appendix B).
+      if (i.section === 'billing' && !ctx.permissions.has('settings.tax.edit')) throw new AppError('FORBIDDEN');
+      if (i.section === 'payments' && !ctx.permissions.has('settings.payments.edit')) throw new AppError('FORBIDDEN');
+      if (i.section === 'ai' && !ctx.permissions.has('settings.ai.edit')) throw new AppError('FORBIDDEN');
+      const { config } = await getConfig(ctx);
+      return { version: (await saveBranchConfig(ctx, { ...config, [i.section]: i.value })).version };
+    },
+  }),
+  'settings.preset': branchOp({ kind: 'command', permission: 'settings.workflow.edit', input: z.object({ preset: z.enum(Object.keys(PRESETS) as [PresetKey, ...PresetKey[]]) }), run: async (ctx, i) => ({ version: (await applyPreset(ctx, i.preset)).version }) }),
+  'settings.reset': branchOp({
+    kind: 'command',
+    permission: 'settings.workflow.edit',
+    input: z.object({ section }),
+    run: async (ctx, i) => {
+      if ((i.section === 'billing' && !ctx.permissions.has('settings.tax.edit')) || (i.section === 'payments' && !ctx.permissions.has('settings.payments.edit'))) throw new AppError('FORBIDDEN');
+      return { version: (await resetConfigSection(ctx, i.section)).version };
+    },
+  }),
+  'tax.save': branchOp({
+    kind: 'command',
+    permission: 'settings.tax.edit',
+    input: z.object({
+      id: id.optional(),
+      name,
+      rules: z.object({
+        ratesBps: z.object({ default: z.number().int().min(0).max(5000) }).catchall(z.number().int().min(0).max(5000)),
+        inclusive: z.boolean(),
+        baseIncludesServiceCharge: z.boolean(),
+      }),
+      use: z.boolean().default(true),
+    }),
+    refs: { id: 'taxProfile' },
+    run: async (ctx, i) => {
+      const saved = await withTx(async (tx) => {
+        const row = await saveTaxProfile(tx, ctx, { id: i.id, name: i.name, rules: i.rules as never });
+        await writeAudit(tx, ctx, { action: 'tax.save', entityType: 'tax_profile', entityId: row.id, after: row });
+        return row;
+      });
+      if (i.use) await patchBranchConfig(ctx, { billing: { taxProfileId: saved.id } });
+      return { id: saved.id };
+    },
+  }),
+  'payments.saveMethod': branchOp({
+    kind: 'command',
+    permission: 'settings.payments.edit',
+    input: z.object({
+      id: id.optional(),
+      methodType: z.enum(METHOD_TYPES),
+      labelEn: name,
+      labelUr: optText(120),
+      accountTitle: optText(120),
+      displayId: optText(120),
+      rawQrPath: z.string().max(300).nullish(),
+      providerKey: z.enum(['mock']).nullish(),
+      enabled: z.boolean(),
+    }),
+    refs: { id: 'paymentMethod' },
+    run: async (ctx, i) => {
+      const before = i.id ? (await listPaymentMethods(ctx)).find((m) => m.id === i.id) : undefined;
+      if (i.id && !before) throw notFound('Payment method not found');
+      const qrImagePath = i.rawQrPath ? await storePrivateImage(ctx.orgId, i.rawQrPath, 'payment-qr') : before?.details.qrImagePath;
+      if (i.methodType === 'static_qr' && i.enabled && (!qrImagePath || !i.accountTitle)) throw invalid('Upload your QR image and enter the account title');
+      const row = await withTx(async (tx) => {
+        const r = await savePaymentMethod(tx, ctx, {
+          id: i.id,
+          methodType: i.methodType,
+          labelEn: i.labelEn,
+          labelUr: i.labelUr,
+          details: { accountTitle: i.accountTitle ?? undefined, displayId: i.displayId ?? undefined, qrImagePath },
+          providerKey: i.methodType === 'provider' ? (i.providerKey ?? 'mock') : null,
+          enabled: i.enabled,
+        });
+        await writeAudit(tx, ctx, { action: 'payment_method.save', entityType: 'payment_method', entityId: r.id, before: before ?? null, after: r });
+        return r;
+      });
+      // The config decides which methods are offered (D-29): keep it in step with the switch.
+      const { config } = await getConfig(ctx);
+      const others = config.payments.methods.filter((m) => m.configId !== row.id && !(m.type === row.methodType && !m.configId));
+      await patchBranchConfig(ctx, { payments: { methods: i.enabled ? [...others, { type: row.methodType, configId: row.id }] : others } });
+      return { id: row.id };
+    },
+  }),
+
+  // ── Org: branding, branches, team, subscription ───────────────────────────
+  'org.get': orgOp({
+    kind: 'query',
+    permission: null,
+    input: none,
+    run: async (ctx) => {
+      const [org, branches, ent, modules] = await Promise.all([findOrg(ctx.orgId), listBranches(ctx.orgId), entitlements(ctx.orgId), getOrgConfig(ctx.orgId)]);
+      if (!org) throw notFound();
+      return {
+        org: { id: org.id, slug: org.slug, name: org.name, brandColor: org.brandColor, logoUrl: org.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null, defaultLocale: org.defaultLocale, status: org.status, trialEndsAt: org.trialEndsAt, isDemo: org.isDemo },
+        branches: branches.map((b) => ({ id: b.id, slug: b.slug, name: b.name, address: b.address, phone: b.phone, status: b.status, hasMenu: Boolean(b.currentMenuVersionId) })),
+        limits: ent.limits,
+        planFlags: ent.flags,
+        modules: modules.modules,
+      };
+    },
+  }),
+  'org.branding': orgOp({
+    kind: 'command',
+    permission: 'org.settings.edit',
+    input: z.object({ name: name.optional(), brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), rawLogoPath: z.string().max(300).nullish(), defaultLocale: z.enum(['en', 'ur']).optional() }),
+    run: async (ctx, i) => {
+      const logoPath = i.rawLogoPath ? await publishMenuImage(ctx.orgId, i.rawLogoPath) : undefined;
+      await withTx((tx) => updateBranding(tx, ctx, { name: i.name, brandColor: i.brandColor, defaultLocale: i.defaultLocale, ...(logoPath ? { logoPath } : {}) }));
+    },
+  }),
+  'org.modules': orgOp({
+    kind: 'command',
+    permission: 'org.settings.edit',
+    input: z.object({ modules: z.partialRecord(z.enum(FLAG_KEYS), z.boolean()) }),
+    run: (ctx, i) => withTx((tx) => saveOrgConfig(tx, ctx, { modules: i.modules })),
+  }),
+  'branch.create': orgOp({
+    kind: 'command',
+    permission: 'org.branches.manage',
+    flag: 'branches.multi',
+    input: z.object({ slug, name, address: optText(200), phone: optText(40), preset: z.enum(Object.keys(PRESETS) as [PresetKey, ...PresetKey[]]).optional() }),
+    run: async (ctx, i) => ({ slug: (await createBranch(ctx, i)).slug }),
+  }),
+  'branch.update': orgOp({
+    kind: 'command',
+    permission: 'org.branches.manage',
+    input: z.object({ id, name: name.optional(), address: optText(200), phone: optText(40), status: z.enum(['active', 'paused', 'closed']).optional() }),
+    refs: { id: 'branch' },
+    run: async (ctx, { id: branchId, ...patch }) => void (await withTx((tx) => updateBranch(tx, ctx, branchId, patch))),
+  }),
+  'staff.list': branchOp({ kind: 'query', permission: 'org.staff.manage', input: none, run: (ctx) => listStaff(ctx) }),
+  'staff.create': branchOp({
+    kind: 'command',
+    permission: 'org.staff.manage',
+    input: z.object({
+      displayName: name,
+      roleKey: z.enum(ROLE_KEYS),
+      allBranches: z.boolean().default(false),
+      email: z.email().nullish(),
+      username: z.string().trim().min(2).max(32).nullish(),
+      password: z.string().min(8).max(200),
+      pin: z.string().regex(/^\d{4,6}$/).nullish(),
+    }),
+    run: async (ctx, { allBranches, ...i }) => {
+      await assertWithinLimit(ctx.orgId, 'staff', await countStaff(ctx.orgId));
+      const orgWide = i.roleKey === 'org_owner' || i.roleKey === 'org_admin' || allBranches;
+      return { membershipId: (await createStaff(ctx, { ...i, branchId: orgWide ? null : ctx.branchId })).membershipId };
+    },
+  }),
+  'staff.update': branchOp({
+    kind: 'command',
+    permission: 'org.staff.manage',
+    input: z.object({ membershipId: id, displayName: name.optional(), roleKey: z.enum(ROLE_KEYS).optional() }),
+    refs: { membershipId: 'membership' },
+    run: (ctx, { membershipId, ...patch }) => updateStaff(ctx, membershipId, patch),
+  }),
+  'staff.active': branchOp({ kind: 'command', permission: 'org.staff.manage', input: z.object({ membershipId: id, active: z.boolean() }), refs: { membershipId: 'membership' }, run: (ctx, i) => setStaffActive(ctx, i.membershipId, i.active) }),
+  'staff.password': branchOp({ kind: 'command', permission: 'org.staff.manage', input: z.object({ membershipId: id, password: z.string().min(8).max(200) }), refs: { membershipId: 'membership' }, run: (ctx, i) => resetStaffPassword(ctx, i.membershipId, i.password) }),
+  'org.subscription': orgOp({
+    kind: 'query',
+    permission: 'org.subscription.view',
+    input: none,
+    run: async (ctx) => {
+      const s = await getSubscription(ctx.orgId);
+      return s ? { status: s.status, plan: s.plan.name, monthlyFeePaisa: s.plan.monthlyFeePaisa, setupFeePaisa: s.plan.setupFeePaisa, currentPeriodEnd: s.currentPeriodEnd, limits: s.plan.entitlements.limits, payments: s.payments.map((p) => ({ kind: p.kind, amountPaisa: p.amountPaisa, receivedAt: p.receivedAt, method: p.method })) } : null;
+    },
+  }),
+};

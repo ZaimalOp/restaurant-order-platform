@@ -1,0 +1,223 @@
+import 'server-only';
+import { env } from '@/core/env';
+import { AppError } from '@/core/errors';
+import { flagsFor, type FlagKey } from '@/core/flags';
+import { hmac, randomToken } from '@/core/ids';
+import { storage } from '@/core/storage';
+import { requireBranch, type BranchContext } from '@/core/tenant';
+import { clock } from '@/core/time';
+import { liveBillOfVisit, getBill, type FullBill } from '@/modules/billing';
+import { getConfig, getConfigVersion, listPaymentMethods, type BranchConfig } from '@/modules/config';
+import { getTable, resolveQr, tableLabels, type TableRow } from '@/modules/floor';
+import { currentMenu, soldOutIds } from '@/modules/menu';
+import { guestMayCancel, ordersOfVisit, visitHasOrders, visitHasOrdersAtTable } from '@/modules/ordering';
+import { attemptsOfBill } from '@/modules/payments';
+import { findBranch, findOrg, toBranchRef, toOrgRef, type OrgRow } from '@/modules/platform';
+import { requestsOfVisit } from '@/modules/service';
+import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, visitOfDevice, type VisitRow } from '@/modules/session';
+import { backgroundContext, newRequestId, type RequestMeta } from './context';
+import { orderingBlock } from './orders';
+
+export const GUEST_COOKIE = 'guest_device';
+export const GUEST_HOURS = 12;
+export const newDevice = (): string => randomToken(24);
+/** Only this hash is ever stored. It includes the restaurant, so one phone cannot be followed across restaurants (§17 item 10). */
+export const deviceHash = (raw: string, orgId: string): string => hmac(env().GUEST_COOKIE_SECRET, `device:${orgId}:${raw}`);
+
+export interface GuestScope {
+  ctx: BranchContext;
+  org: OrgRow;
+  table: TableRow;
+  device: string;
+  visit: VisitRow | null;
+  config: BranchConfig;
+  flags: Record<FlagKey, boolean>;
+}
+
+/**
+ * Scope comes only from the QR token and the device cookie (§3.2). The guest sees:
+ * their own live visit at this table, else their visit that staff moved away from this table,
+ * else whatever visit is live here.
+ */
+export async function resolveGuest(token: string, rawDevice: string, meta: RequestMeta = { requestId: newRequestId() }): Promise<GuestScope> {
+  const found = await resolveQr(token);
+  if (!found) throw new AppError('QR_INACTIVE');
+  const [org, branch] = await Promise.all([findOrg(found.orgId), findBranch(found.orgId, found.branchId)]);
+  if (!org || !branch) throw new AppError('QR_INACTIVE');
+  const device = deviceHash(rawDevice, org.id);
+  const ctx = requireBranch({
+    orgId: org.id,
+    org: toOrgRef(org),
+    branchId: branch.id,
+    branch: toBranchRef(branch),
+    actor: { type: 'guest', deviceHash: device },
+    permissions: new Set(),
+    requestId: meta.requestId,
+    ipHash: meta.ipHash,
+    userAgent: meta.userAgent,
+    cache: new Map(),
+  });
+  const table = await getTable(ctx, found.tableId);
+  const [here, own, flags, { config }] = await Promise.all([liveVisitAtTable(ctx, table.id), visitOfDevice(ctx, device), flagsFor(ctx), getConfig(ctx)]);
+  let visit: VisitRow | null = here;
+  if (own && own.visit.id !== here?.id && own.visit.tableId !== table.id && (await visitHasOrdersAtTable(ctx, own.visit.id, table.id))) visit = own.visit;
+  return { ctx, org, table, device, visit, config, flags };
+}
+
+/** A device that looks at a live visit joins it, and its actor id becomes the guest row. */
+export async function joinIfLive(s: GuestScope, locale: string): Promise<GuestScope> {
+  if (!s.visit) return s;
+  const { db } = await import('@/core/db');
+  const existing = await guestOf(s.ctx, s.visit.id, s.device);
+  const stale = !existing || clock.now().getTime() - existing.lastSeenAt.getTime() > 60_000 || existing.locale !== locale;
+  const guest = stale ? await joinVisit(db(), s.ctx, s.visit.id, s.device, locale) : existing;
+  return { ...s, ctx: { ...s.ctx, actor: { type: 'guest', deviceHash: s.device, guestId: guest.id } } };
+}
+
+export const imageUrls = (path: string | null): { s: string; m: string; l: string } | null =>
+  path ? { s: storage().publicUrl(`${path}-320.webp`), m: storage().publicUrl(`${path}-640.webp`), l: storage().publicUrl(`${path}-1080.webp`) } : null;
+
+/** Published menu for the guest bundle: immutable per version, so browsers cache it hard. */
+export async function guestMenu(s: GuestScope) {
+  const menu = await currentMenu(s.ctx);
+  if (!menu) return null;
+  return {
+    versionId: menu.versionId,
+    menu: { ...menu.snapshot, items: menu.snapshot.items.map((i) => ({ ...i, images: s.config.guestApp.showPhotos ? imageUrls(i.image) : null })) },
+  };
+}
+export type GuestMenu = NonNullable<Awaited<ReturnType<typeof guestMenu>>>;
+
+function billView(bill: FullBill, config: BranchConfig) {
+  const calc = bill.calcInput as { taxIsIncluded?: boolean } | null;
+  return {
+    id: bill.id,
+    number: bill.billNumber,
+    status: bill.status,
+    lines: bill.lines.map((l) => ({ en: l.descriptionEn, ur: l.descriptionUr, quantity: l.quantity, totalPaisa: l.lineTotalPaisa })),
+    subtotalPaisa: bill.subtotalPaisa,
+    discountPaisa: bill.discountPaisa,
+    serviceChargePaisa: bill.serviceChargePaisa,
+    serviceLabel: { en: config.billing.serviceCharge.labelEn, ur: config.billing.serviceCharge.labelUr },
+    taxPaisa: bill.taxPaisa,
+    taxIncluded: Boolean(calc?.taxIsIncluded),
+    roundingPaisa: bill.roundingPaisa,
+    totalPaisa: bill.totalPaisa,
+    paidPaisa: bill.paidPaisa,
+    issuedAt: bill.issuedAt,
+    receiptToken: bill.receiptToken,
+    footer: { en: config.billing.receiptFooterEn, ur: config.billing.receiptFooterUr },
+  };
+}
+
+/** Everything the guest screen needs, in one compact poll (§3.8). Never other devices' carts, never past visits. */
+export async function guestState(s: GuestScope) {
+  const { ctx, table, flags } = s;
+  // After the visit closes the same device can still see its receipt.
+  const visit = s.visit ?? (await lastVisitOfDevice(ctx, table.id, s.device).then((v) => (v && v.status === 'CLOSED' && clock.now().getTime() - (v.closedAt?.getTime() ?? 0) < 3 * 3_600_000 ? v : null)));
+  const live = Boolean(s.visit);
+  const config = visit ? (await getConfigVersion(ctx, visit.configVersion)).config : s.config;
+  const [off, orders, bill, requests] = await Promise.all([
+    soldOutIds(ctx),
+    visit ? ordersOfVisit(ctx, visit.id) : Promise.resolve([]),
+    visit ? liveBillOfVisit(ctx, visit.id) : Promise.resolve(null),
+    flags['service.requests'] ? requestsOfVisit(ctx, live ? (visit?.id ?? null) : null, table.id, s.device) : Promise.resolve([]),
+  ]);
+  const block = orderingBlock(ctx, s.config, { qr: flags['ordering.qr'] }, table);
+  let ordering: string | null = block;
+  if (!ordering && !live && s.config.session.opening === 'staff_opens') ordering = 'staff_opens';
+  if (!ordering && config.ordering.scope === 'after_first_order' && !(live && visit && (await visitHasOrders(ctx, visit.id, (await import('@/core/db')).db())))) ordering = 'first_order_by_staff';
+  if (!ordering && live && visit) {
+    const a = orderingAllowed(visit.status, config.ordering.allowOrdersAfterBillRequested);
+    if (a !== 'ok') ordering = a;
+  }
+  const label = visit && visit.tableId !== table.id ? (await tableLabels(ctx, [visit.tableId])).get(visit.tableId)?.label : table.label;
+  const showBill = flags['billing.guest_view'] && bill && bill.status !== 'DRAFT';
+  const attempts = showBill ? await attemptsOfBill(ctx, bill.id) : [];
+  const claim = [...attempts].reverse().find((a) => a.methodType === 'static_qr' && ['CLAIMED', 'REJECTED', 'SUCCEEDED'].includes(a.status));
+  const methods = showBill && bill.status !== 'PAID' ? await payChoices(s, config) : [];
+  return {
+    restaurant: {
+      name: s.org.name,
+      color: s.org.brandColor,
+      logo: s.org.logoPath ? storage().publicUrl(`${s.org.logoPath}-320.webp`) : null,
+      branch: ctx.branch.name,
+      timezone: ctx.branch.timezone,
+      poweredBy: config.guestApp.showPoweredBy,
+      languages: s.config.guestApp.languages,
+      menuVisible: !block || s.config.guestApp.menuViewableWhenOrderingClosed,
+    },
+    table: label ?? table.label,
+    menuVersionId: (await findBranch(ctx.orgId, ctx.branchId))?.currentMenuVersionId ?? null,
+    live,
+    visit: visit ? { id: visit.id, status: visit.status } : null,
+    ordering: { allowed: ordering === null, reason: ordering, notes: s.config.ordering.allowItemNotes ? s.config.ordering.noteMaxLength : 0, maxQty: s.config.ordering.maxQuantityPerLine, maxItems: s.config.ordering.maxItemsPerOrder },
+    needsApproval: !live && s.config.session.opening === 'guest_with_staff_approval',
+    soldOut: [...off],
+    orders: orders.map((o) => ({
+      id: o.id,
+      number: o.orderNumber,
+      status: o.status,
+      at: o.createdAt,
+      totalPaisa: o.itemsTotalPaisa,
+      reason: o.rejectionReason ?? (o.cancelReason === 'approval_expired' ? 'approval_expired' : null),
+      canCancel: live && config.ordering.guestCanCancelBeforeAccepted && guestMayCancel(o.status),
+      items: o.items.map((i) => ({ id: i.id, en: i.nameEn, ur: i.nameUr, variantEn: i.variantNameEn, variantUr: i.variantNameUr, modifiers: i.modifiers.map((m) => ({ en: m.optionNameEn, ur: m.optionNameUr })), quantity: i.quantity, totalPaisa: i.unitPricePaisa * i.quantity, cancelled: i.status === 'cancelled', menuItemId: i.menuItemId })),
+    })),
+    service: {
+      enabled: flags['service.requests'] && ctx.org.status !== 'suspended' && ctx.org.status !== 'cancelled',
+      types: s.config.service.requestTypes,
+      requests: requests.map((r) => ({ id: r.id, type: r.type, status: r.status, at: r.createdAt })),
+      billByGuest: flags['billing.enabled'] && config.billing.billRequestBy === 'guest_and_staff',
+    },
+    bill: showBill ? billView(bill, config) : null,
+    payment: showBill
+      ? {
+          methods,
+          claim: claim ? { status: claim.status, at: claim.guestClaimedAt, amountPaisa: claim.amountPaisa } : null,
+          pending: attempts.some((a) => a.status === 'PENDING'),
+        }
+      : null,
+    ai: { enabled: flags['ai.assistant'] && s.config.ai.assistantEnabled, welcomeEn: s.config.ai.welcomeMessageEn, welcomeUr: s.config.ai.welcomeMessageUr, cart: s.config.ai.allowCartSuggestions, voice: flags['ai.voice'] },
+    feedback: { ask: flags['guest.feedback'] && Boolean(visit) && (visit?.status === 'PAID' || visit?.status === 'CLOSED') && !(await hasFeedback(ctx, visit!.id)) },
+  };
+}
+export type GuestState = Awaited<ReturnType<typeof guestState>>;
+
+async function payChoices(s: GuestScope, config: BranchConfig) {
+  const saved = (await listPaymentMethods(s.ctx)).filter((m) => m.enabled);
+  const out: { type: string; id: string | null; en: string | null; ur: string | null; accountTitle?: string; displayId?: string; qrUrl?: string }[] = [];
+  for (const m of config.payments.methods) {
+    const row = saved.find((x) => (m.configId ? x.id === m.configId : x.methodType === m.type));
+    if (m.type === 'static_qr') {
+      if (!row || !s.flags['payments.static_qr'] || !row.details.qrImagePath) continue;
+      out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr, accountTitle: row.details.accountTitle, displayId: row.details.displayId, qrUrl: await storage().signedUrl(row.details.qrImagePath, 600) });
+    } else if (m.type === 'provider') {
+      if (row && s.flags['payments.provider']) out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr });
+    } else out.push({ type: m.type, id: row?.id ?? null, en: row?.labelEn ?? null, ur: row?.labelUr ?? null });
+  }
+  return out;
+}
+
+/** Public receipt page (§10.2), resolved by its own random token. */
+export async function receiptView(orgId: string, branchId: string, billId: string) {
+  const base = await backgroundContext(orgId, branchId, 'receipt');
+  if (!base) throw new AppError('NOT_FOUND', 'Receipt not found');
+  const ctx = requireBranch(base);
+  const [bill, org] = await Promise.all([getBill(ctx, billId), findOrg(orgId)]);
+  const visit = await getVisit(ctx, bill.sessionId);
+  const { config } = await getConfigVersion(ctx, visit.configVersion);
+  const label = (await tableLabels(ctx, [visit.tableId])).get(visit.tableId)?.label ?? '';
+  return {
+    restaurant: org?.name ?? '',
+    color: org?.brandColor ?? '#0b6e6e',
+    logo: org?.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null,
+    branch: ctx.branch.name,
+    timezone: ctx.branch.timezone,
+    table: label,
+    bill: billView(bill, config),
+    businessDate: bill.businessDate,
+    paidAt: bill.paidAt,
+    externalRef: bill.externalInvoiceRef,
+  };
+}
