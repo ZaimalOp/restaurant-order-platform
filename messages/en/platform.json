@@ -24,7 +24,7 @@
     "kills": "Switched off",
     "none": "Nothing is switched off",
     "errors": "Errors",
-    "sentryOn": "Sentry is receiving errors.",
+    "sentryOn": "Errors are also sent to Sentry.",
     "sentryOff": "Sentry is not set up. Errors are in the server log."
   },
   "orgs": {

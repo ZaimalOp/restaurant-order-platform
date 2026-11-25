@@ -1,3 +1,5 @@
+import { sendToSentry } from './sentry';
+
 type Level = 'debug' | 'info' | 'warn' | 'error';
 export interface LogFields {
   request_id?: string;
@@ -29,7 +31,10 @@ function write(level: Level, msg: string, fields: LogFields = {}): void {
   if (process.env.LOG_SILENT) return;
   const safe = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, clean(v, k)]));
   const line = JSON.stringify({ t: new Date().toISOString(), level, msg, ...safe });
-  if (level === 'error') console.error(line);
+  if (level === 'error') {
+    console.error(line);
+    sendToSentry({ message: msg, error: safe.error as never, fields: safe });
+  }
   else if (level === 'warn') console.warn(line);
   else process.stdout.write(`${line}\n`);
 }

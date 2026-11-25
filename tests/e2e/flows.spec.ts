@@ -151,6 +151,7 @@ test('people see only their own screens', async ({ browser, baseURL }) => {
   const w = await staff(browser, baseURL!, 'gulberg.waiter1');
   await w.page.goto('/app/demo-cafe/gulberg/cashier');
   await expect(w.page.getByText('You do not have access to this screen')).toBeVisible();
+  for (const op of ['platform.orgs', 'platform.dashboard', 'platform.me']) expect((await w.ctx.request.get(`/api/platform/${op}`)).status(), op).toBe(404);
   for (const path of ['/app/demo-cafe/dha/waiter', '/platform', '/app/no-such-place/x/kitchen']) {
     await w.page.goto(path);
     await expect(w.page.getByText('This page does not exist')).toBeVisible();

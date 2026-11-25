@@ -8,6 +8,7 @@ import { authProvider } from '@/core/auth/provider';
 import { isForeignKeyViolation, isUniqueViolation } from '@/core/db';
 import { AppError, isAppError } from '@/core/errors';
 import { log } from '@/core/logging';
+import { flushErrors } from '@/core/logging/sentry';
 import { dispatchOutbox } from '@/core/outbox';
 import { hashIp, newRequestId, type Principal, type RequestMeta } from '@/pipeline/context';
 import { readPaneToken } from '@/pipeline/demo/pane';
@@ -26,6 +27,15 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(data ?? null, replacer), { ...init, headers });
 }
 
+/** Lets error reports leave before a serverless function freezes. */
+function flushAfterResponse(): void {
+  try {
+    after(flushErrors);
+  } catch {
+    // Outside a request (tests).
+  }
+}
+
 /** A safe error for this request only (§3.2 failure isolation). Internals never reach the browser. */
 export function errorResponse(e: unknown, meta: RequestMeta, where: Record<string, unknown> = {}): Response {
   if (e instanceof ZodError) {
@@ -39,6 +49,7 @@ export function errorResponse(e: unknown, meta: RequestMeta, where: Record<strin
   if (isForeignKeyViolation(e)) return json({ error: { code: 'NOT_FOUND', requestId: meta.requestId } }, { status: 404 });
   if (isUniqueViolation(e)) return json({ error: { code: 'DUPLICATE', requestId: meta.requestId } }, { status: 409 });
   log.error('unhandled request error', { request_id: meta.requestId, ...where, error: e });
+  flushAfterResponse();
   return json({ error: { code: 'INTERNAL', requestId: meta.requestId } }, { status: 500 });
 }
 
