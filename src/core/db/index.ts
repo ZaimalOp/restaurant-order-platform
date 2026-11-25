@@ -3,7 +3,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 import { AppError } from '../errors';
-import { sslFor } from './ssl';
+import { cleanDatabaseUrl, sslFor } from './ssl';
 
 export type Db = PostgresJsDatabase;
 /** A transaction. Repositories accept this so that a pipeline command can span modules. */
@@ -18,8 +18,9 @@ interface Holder {
 const g = globalThis as unknown as { __db?: Holder };
 
 function connect(): Holder {
-  const url = process.env.DATABASE_URL;
+  const url = cleanDatabaseUrl(process.env.DATABASE_URL ?? '');
   if (!url) throw new Error('DATABASE_URL is not set. See .env.example.');
+  if (!URL.canParse(url)) throw new Error('DATABASE_URL is not a valid address. Paste the Transaction pooler address from Supabase again (pnpm cloud:password --copy).');
   const options = {
     // Transaction-mode poolers cannot keep prepared statements (D-06).
     prepare: false,
