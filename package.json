@@ -24,12 +24,12 @@
     "db:stop": "tsx scripts/db.ts stop",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:seed": "tsx scripts/seed.ts",
-    "db:seed:demo": "tsx scripts/seed-demo.ts",
-    "db:reset:demo": "tsx scripts/reset-demo.ts",
+    "db:seed": "tsx --conditions=react-server scripts/seed.ts",
+    "db:seed:demo": "tsx --conditions=react-server scripts/seed-demo.ts",
+    "db:reset:demo": "tsx --conditions=react-server scripts/reset-demo.ts",
     "db:backup": "tsx scripts/backup.ts",
     "db:restore-test": "tsx scripts/restore-test.ts",
-    "sweep": "tsx scripts/sweep.ts"
+    "sweep": "tsx --conditions=react-server scripts/sweep.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.11.0",

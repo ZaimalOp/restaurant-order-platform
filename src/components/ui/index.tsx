@@ -297,7 +297,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
 interface OverlayProps {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  title: string;
+  title: ReactNode;
   hint?: string;
   children: ReactNode;
   footer?: ReactNode;

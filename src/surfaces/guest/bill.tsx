@@ -1,0 +1,303 @@
+'use client';
+
+import { Banknote, CircleCheck, CreditCard, Hourglass, QrCode, ReceiptText, Share2, Smartphone, Star } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { Button, Chit, cn, EmptyState, ErrorNote, Field, Input, Textarea } from '@/components/ui';
+import { toast } from '@/components/ui/toast';
+import { pick } from '@/core/i18n';
+import { formatPaisa } from '@/core/money';
+import { GuestError, guestCommand, type State } from './api';
+
+type Bill = NonNullable<State['bill']>;
+type Method = NonNullable<State['payment']>['methods'][number];
+const ICON = { cash: Banknote, card_counter: CreditCard, static_qr: QrCode, provider: Smartphone } as const;
+
+export function BillLines({ bill, title }: { bill: Bill; title: string }) {
+  const t = useTranslations('guest');
+  const locale = useLocale();
+  const money = (p: number) => formatPaisa(p, locale);
+  const row = (label: string, value: string, cls?: string) => (
+    <div className={cn('flex justify-between gap-3', cls)}>
+      <dt>{label}</dt>
+      <dd className="tnum">{value}</dd>
+    </div>
+  );
+  return (
+    <Chit>
+      <p className="text-lg font-bold">{title}</p>
+      <ul className="mt-3 space-y-1.5">
+        {bill.lines.map((l, i) => (
+          <li key={i} className="flex gap-3">
+            <span className="w-7 shrink-0 font-bold tnum">{l.quantity}×</span>
+            <span className="min-w-0 flex-1">{pick(locale, l.en, l.ur)}</span>
+            <span className="tnum">{money(l.totalPaisa)}</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="perforation mt-3 space-y-1.5 pt-3">
+        {row(t('subtotal'), money(bill.subtotalPaisa))}
+        {bill.discountPaisa > 0 ? row(t('discount'), money(-bill.discountPaisa)) : null}
+        {bill.serviceChargePaisa > 0 ? row(pick(locale, bill.serviceLabel.en, bill.serviceLabel.ur), money(bill.serviceChargePaisa)) : null}
+        {bill.taxPaisa > 0 ? row(bill.taxIncluded ? t('taxIncluded') : t('tax'), money(bill.taxPaisa), bill.taxIncluded ? 'text-muted' : undefined) : null}
+        {bill.roundingPaisa !== 0 ? row(t('rounding'), money(bill.roundingPaisa), 'text-muted') : null}
+        {row(t('total'), money(bill.totalPaisa), 'text-xl font-bold pt-1')}
+        {bill.paidPaisa > 0 && bill.paidPaisa < bill.totalPaisa ? (
+          <>
+            {row(t('paid'), money(bill.paidPaisa))}
+            {row(t('left'), money(bill.totalPaisa - bill.paidPaisa), 'font-bold')}
+          </>
+        ) : null}
+      </dl>
+      <p className="mt-3 text-sm text-muted">{t('notTaxInvoice')}</p>
+      {bill.footer.en ? <p className="mt-1 text-sm">{pick(locale, bill.footer.en, bill.footer.ur)}</p> : null}
+    </Chit>
+  );
+}
+
+export function BillView({ token, state, refresh }: { token: string; state: State; refresh: () => Promise<void> }) {
+  const t = useTranslations('guest');
+  const te = useTranslations('errors');
+  const locale = useLocale();
+  const [method, setMethod] = useState<Method | null>(null);
+  const [busy, setBusy] = useState(false);
+  const bill = state.bill;
+  const fail = (e: unknown) => {
+    const code = e instanceof GuestError ? e.code : 'INTERNAL';
+    toast(te.has(code) ? te(code) : te('INTERNAL'), 'error');
+  };
+
+  if (!bill) {
+    const requested = state.visit?.status === 'BILL_REQUESTED';
+    return (
+      <main className="px-4 pt-8">
+        <EmptyState icon={requested ? Hourglass : ReceiptText} title={requested ? t('billRequested') : t('billNone')} hint={requested ? undefined : state.service.billByGuest ? t('billNoneHint') : t('billNoneStaff')}>
+          {state.live && state.orders.length > 0 && state.service.billByGuest && !requested ? (
+            <Button
+              size="lg"
+              icon={ReceiptText}
+              busy={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await guestCommand(token, 'requestBill');
+                } catch (e) {
+                  fail(e);
+                }
+                await refresh();
+                setBusy(false);
+              }}
+            >
+              {t('requestBill')}
+            </Button>
+          ) : null}
+        </EmptyState>
+      </main>
+    );
+  }
+
+  const left = bill.totalPaisa - bill.paidPaisa;
+  const claim = state.payment?.claim;
+  const methods = state.payment?.methods ?? [];
+  return (
+    <main className="space-y-5 px-4 pt-5">
+      {bill.status === 'PAID' ? (
+        <div className="rounded-2xl bg-s-ready-soft px-5 py-5 text-center text-s-ready" role="status">
+          <CircleCheck className="mx-auto mb-1 size-10" aria-hidden />
+          <p className="text-2xl font-bold">{t('thankYou')}</p>
+          <p>{t('paidHint')}</p>
+        </div>
+      ) : null}
+      <BillLines bill={bill} title={bill.status === 'PAID' ? t('receipt') : t('bill', { n: bill.number })} />
+
+      {bill.status === 'PAID' ? (
+        <>
+          <Button variant="secondary" size="lg" icon={Share2} className="w-full" onClick={() => share(`${window.location.origin}/r/${bill.receiptToken}`, t('receipt'))}>
+            {t('shareReceipt')}
+          </Button>
+          {state.feedback.ask ? <Feedback token={token} refresh={refresh} /> : null}
+        </>
+      ) : claim?.status === 'CLAIMED' ? (
+        <div className="rounded-2xl bg-s-hold-soft px-5 py-5 text-s-hold" role="status">
+          <p className="flex items-center gap-2 text-lg font-bold">
+            <Hourglass className="size-6" aria-hidden />
+            {t('waitingConfirm')}
+          </p>
+          <p className="mt-1">{t('waitingConfirmHint')}</p>
+        </div>
+      ) : (
+        <section aria-labelledby="pay-h">
+          {claim?.status === 'REJECTED' ? (
+            <div className="mb-4">
+              <ErrorNote message={t('notReceived')} />
+              <p className="mt-2 text-muted">{t('notReceivedHint')}</p>
+            </div>
+          ) : null}
+          <h2 id="pay-h" className="mb-3 text-lg font-bold">
+            {t('howToPay')}
+          </h2>
+          <div className="grid gap-2.5">
+            {methods.map((m) => {
+              const Icon = ICON[m.type as keyof typeof ICON] ?? Banknote;
+              const active = method?.type === m.type && method.id === m.id;
+              return (
+                <div key={`${m.type}-${m.id}`} className={cn('rounded-2xl border bg-card', active ? 'border-brand' : 'border-line')}>
+                  <button type="button" aria-expanded={active} onClick={() => setMethod(active ? null : m)} className="press flex min-h-14 w-full items-center gap-3 px-4 text-start font-semibold">
+                    <Icon className="size-6 text-brand-strong" aria-hidden />
+                    <MethodName m={m} />
+                  </button>
+                  {active ? (
+                    <div className="border-t border-line px-4 py-4">
+                      {m.type === 'cash' ? <p>{t('payCash')}</p> : null}
+                      {m.type === 'card_counter' ? <p>{t('payCard')}</p> : null}
+                      {m.type === 'static_qr' ? <StaticQr token={token} m={m} amount={formatPaisa(left, locale)} billNumber={bill.number} refresh={refresh} /> : null}
+                      {m.type === 'provider' ? <ProviderPay token={token} m={m} refresh={refresh} /> : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+
+function MethodName({ m }: { m: Method }) {
+  const tc = useTranslations('common');
+  const locale = useLocale();
+  return <>{m.type === 'static_qr' || m.type === 'provider' ? pick(locale, m.en, m.ur) || tc(`method.${m.type}`) : tc(`method.${m.type}`)}</>;
+}
+
+function StaticQr({ token, m, amount, billNumber, refresh }: { token: string; m: Method; amount: string; billNumber: number; refresh: () => Promise<void> }) {
+  const t = useTranslations('guest');
+  const te = useTranslations('errors');
+  const [ref, setRef] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [key] = useState(() => `claim-${crypto.getRandomValues(new Uint32Array(3)).join('-')}`);
+  return (
+    <div className="space-y-4">
+      <p className="font-medium">{t('payQr')}</p>
+      {m.qrUrl ? <img src={m.qrUrl} alt={t('payQr')} className="mx-auto w-full max-w-72 rounded-xl border border-line bg-white" /> : null}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-sunk p-4">
+        <dt className="col-span-2 text-sm text-muted">{t('amountToPay')}</dt>
+        <dd className="col-span-2 text-3xl font-bold tnum">{amount}</dd>
+        <dt className="text-sm text-muted">{t('accountTitle')}</dt>
+        <dt className="text-sm text-muted">{t('reference')}</dt>
+        <dd className="font-semibold">{m.accountTitle}</dd>
+        <dd className="font-semibold tnum">{t('bill', { n: billNumber })}</dd>
+      </dl>
+      <p className="text-sm text-muted">{t('payQrSteps')}</p>
+      <Field label={t('lastDigits')}>{(p) => <Input {...p} inputMode="numeric" maxLength={4} value={ref} onChange={(e) => setRef(e.target.value.replace(/\D/g, ''))} dir="ltr" />}</Field>
+      <Button
+        size="lg"
+        className="w-full"
+        busy={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await guestCommand(token, 'claimPayment', { methodConfigId: m.id, reference: ref || null, idempotencyKey: key });
+          } catch (e) {
+            const code = e instanceof GuestError ? e.code : 'INTERNAL';
+            toast(te.has(code) ? te(code) : te('INTERNAL'), 'error');
+          }
+          await refresh();
+          setBusy(false);
+        }}
+      >
+        {t('iPaid')}
+      </Button>
+    </div>
+  );
+}
+
+interface ProviderStart {
+  display: { type: string; qrPayload?: string; url?: string; text?: string };
+}
+
+function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh: () => Promise<void> }) {
+  const t = useTranslations('guest');
+  const te = useTranslations('errors');
+  const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+  const [key] = useState(() => `prov-${crypto.getRandomValues(new Uint32Array(3)).join('-')}`);
+  return (
+    <div className="space-y-3">
+      <p>{t('payOnlineHint')}</p>
+      {qr ? <img src={qr} alt={t('payOnline')} className="mx-auto w-56 rounded-xl border border-line bg-white p-2" /> : null}
+      <p className="text-sm text-muted">{t('demoPayHint')}</p>
+      {qr ? null : (
+        <Button
+          size="lg"
+          className="w-full"
+          busy={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const r = await guestCommand<ProviderStart>(token, 'startProvider', { methodConfigId: m.id, idempotencyKey: key });
+              if (r.display.qrPayload) {
+                const QRCode = (await import('qrcode')).default;
+                setQr(await QRCode.toDataURL(r.display.qrPayload, { margin: 1, width: 320 }));
+              }
+            } catch (e) {
+              const code = e instanceof GuestError ? e.code : 'INTERNAL';
+              toast(te.has(code) ? te(code) : te('INTERNAL'), 'error');
+            }
+            await refresh();
+            setBusy(false);
+          }}
+        >
+          {t('payOnline')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Feedback({ token, refresh }: { token: string; refresh: () => Promise<void> }) {
+  const t = useTranslations('guest');
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [sent, setSent] = useState(false);
+  if (sent) return <p className="text-center font-semibold">{t('feedbackThanks')}</p>;
+  return (
+    <section className="rounded-2xl border border-line bg-card p-5" aria-labelledby="fb-h">
+      <h2 id="fb-h" className="text-lg font-bold">
+        {t('feedbackTitle')}
+      </h2>
+      <p className="text-sm text-muted">{t('feedbackHint')}</p>
+      <div className="my-3 flex justify-center gap-1" role="radiogroup" aria-label={t('feedbackTitle')}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t('stars', { n })} onClick={() => setRating(n)} className="press grid size-12 place-items-center">
+            <Star className={cn('size-8', n <= rating ? 'fill-saffron text-saffron' : 'text-line-strong')} aria-hidden />
+          </button>
+        ))}
+      </div>
+      {rating ? (
+        <div className="space-y-3">
+          <Field label={t('feedbackComment')}>{(p) => <Textarea {...p} rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
+          <Button
+            className="w-full"
+            onClick={async () => {
+              setSent(true);
+              await guestCommand(token, 'feedback', { rating, comment: comment || null }).catch(() => {});
+              await refresh();
+            }}
+          >
+            {t('feedbackSend')}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+async function share(url: string, title: string) {
+  if (navigator.share) await navigator.share({ title, url }).catch(() => {});
+  else {
+    await navigator.clipboard?.writeText(url);
+    toast(url, 'info');
+  }
+}

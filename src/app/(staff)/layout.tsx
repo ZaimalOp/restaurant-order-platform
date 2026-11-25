@@ -1,0 +1,22 @@
+import type { Metadata, Viewport } from 'next';
+import { getLocale } from 'next-intl/server';
+import type { ReactNode } from 'react';
+
+import type { Locale } from '@/core/i18n';
+import { Root } from '../_lib/root';
+
+export const metadata: Metadata = {
+  title: process.env.NEXT_PUBLIC_PRODUCT_NAME,
+  robots: { index: false, follow: false },
+  manifest: '/manifest.webmanifest',
+};
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0b6e6e' };
+
+export default async function StaffRoot({ children }: { children: ReactNode }) {
+  const locale = (await getLocale()) as Locale;
+  return (
+    <Root locale={locale} namespaces={['common', 'errors', 'staff', 'kitchen', 'waiter', 'cashier', 'floor', 'admin', 'platform', 'demo', 'analytics', 'guest']}>
+      {children}
+    </Root>
+  );
+}

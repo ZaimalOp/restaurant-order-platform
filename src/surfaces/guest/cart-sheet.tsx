@@ -1,0 +1,137 @@
+'use client';
+
+import { LoaderCircle, Pencil, ShoppingBag } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { Button, EmptyState, ErrorNote, Field, Sheet, Stepper, Textarea } from '@/components/ui';
+import { pick } from '@/core/i18n';
+import { formatPaisa } from '@/core/money';
+import { findItem, priceLine, type MenuSnapshot } from '@/modules/menu/client';
+import type { Cart, CartEntry } from '../menu/cart';
+import { GuestError, guestCommand, type State } from './api';
+
+type Phase = 'idle' | 'sending' | 'checking' | 'stuck';
+interface Placed {
+  orderNumber: number;
+  status: string;
+}
+
+export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit, onPlaced }: { token: string; open: boolean; onOpenChange: (o: boolean) => void; cart: Cart; menu: MenuSnapshot; state: State; onEdit: (l: CartEntry) => void; onPlaced: (n: number, pending: boolean) => void }) {
+  const t = useTranslations('guest');
+  const tc = useTranslations('common');
+  const te = useTranslations('errors');
+  const locale = useLocale();
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<Record<string, string>>({});
+
+  /** Never shows "sent" before the server says so. Retries reuse the same key, so nothing is ordered twice (§10.3). */
+  async function place() {
+    setError(null);
+    setProblems({});
+    setPhase('sending');
+    const lines = cart.lines.map((l) => ({ itemId: l.itemId, variantId: l.variantId, optionIds: l.optionIds, quantity: l.quantity, note: l.note || null, seenUnitPaisa: l.seenUnitPaisa }));
+    const body = { idempotencyKey: cart.idempotencyKey, lines, note: cart.note || null };
+    for (let attempt = 0; attempt < 7; attempt++) {
+      try {
+        const r = await guestCommand<Placed>(token, 'order', body);
+        cart.clear();
+        setPhase('idle');
+        onPlaced(r.orderNumber, r.status === 'PENDING_APPROVAL');
+        return;
+      } catch (e) {
+        const code = e instanceof GuestError ? e.code : 'INTERNAL';
+        if (code === 'NETWORK' || code === 'INTERNAL') {
+          setPhase('checking');
+          await new Promise((r) => setTimeout(r, Math.min(8000, 800 * 2 ** attempt)));
+          continue;
+        }
+        setPhase('idle');
+        const details = e instanceof GuestError ? e.details : undefined;
+        if (code === 'PRICE_CHANGED') {
+          const changed = (details?.lines as { index: number; nowPaisa: number }[]) ?? [];
+          setProblems(Object.fromEntries(changed.map((c) => [cart.lines[c.index]?.key, t('newPrice', { price: formatPaisa(c.nowPaisa, locale) })])));
+          cart.acceptPrices(menu);
+        } else if (code === 'ITEMS_UNAVAILABLE') {
+          const bad = (details?.lines as { index: number; problem: string }[]) ?? [];
+          setProblems(Object.fromEntries(bad.map((c) => [cart.lines[c.index]?.key, t.has(`problem.${c.problem}`) ? t(`problem.${c.problem}`) : t('problem.NOT_ON_MENU')])));
+        }
+        const reason = details?.reason as string | undefined;
+        setError(code === 'ORDERING_CLOSED' && reason && t.has(`closed.${reason}`) ? t(`closed.${reason}`) : te.has(code) ? te(code) : te('INTERNAL'));
+        return;
+      }
+    }
+    setPhase('stuck');
+  }
+
+  const busy = phase === 'sending' || phase === 'checking';
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !busy && onOpenChange(o)}
+      title={t('cart')}
+      footer={
+        cart.lines.length ? (
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <span className="font-semibold">{t('subtotal')}</span>
+              <span className="text-xl font-bold tnum">{formatPaisa(cart.totalPaisa, locale)}</span>
+            </div>
+            <p className="text-sm text-muted">{t('estimate')}</p>
+            {error ? <ErrorNote message={error} /> : null}
+            {phase === 'stuck' ? <ErrorNote message={t('stillChecking')} /> : null}
+            {phase === 'checking' ? (
+              <div role="status" className="rounded-xl bg-s-prep-soft px-4 py-3 text-s-prep">
+                <p className="flex items-center gap-2 font-semibold">
+                  <LoaderCircle className="spinner size-5" aria-hidden />
+                  {t('checking')}
+                </p>
+                <p className="mt-1 text-sm">{t('checkingHint')}</p>
+              </div>
+            ) : null}
+            {state.needsApproval && phase === 'idle' && !error ? <p className="text-sm text-muted">{t('needsApproval')}</p> : null}
+            <Button size="lg" className="w-full" busy={busy} disabled={!state.ordering.allowed} onClick={place}>
+              {busy ? t('sending') : t('placeOrder')}
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      {cart.lines.length === 0 ? <EmptyState icon={ShoppingBag} title={t('cartEmpty')} hint={t('cartEmptyHint')} /> : null}
+      <ul className="divide-y divide-line">
+        {cart.lines.map((l) => {
+          const item = findItem(menu, l.itemId);
+          const priced = priceLine(menu, l);
+          const name = item ? pick(locale, item.nameEn, item.nameUr) : '';
+          const detail = priced.ok ? [priced.line.variant ? pick(locale, priced.line.variant.nameEn, priced.line.variant.nameUr) : null, ...priced.line.options.map((o) => pick(locale, o.option.nameEn, o.option.nameUr))].filter(Boolean).join(locale === 'ur' ? '، ' : ', ') : '';
+          return (
+            <li key={l.key} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold">{name}</p>
+                  {detail ? <p className="text-sm text-muted">{detail}</p> : null}
+                  {l.note ? <p className="text-sm text-muted italic">{l.note}</p> : null}
+                  {problems[l.key] ? <p className="mt-1 text-sm font-semibold text-s-alert">{problems[l.key]}</p> : null}
+                </div>
+                <span className="shrink-0 font-semibold tnum">{formatPaisa(l.seenUnitPaisa * l.quantity, locale)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <button type="button" aria-label={t('editLine', { name })} disabled={busy} onClick={() => onEdit(l)} className="press flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-strong">
+                  <Pencil className="size-4" aria-hidden />
+                  {tc('edit')}
+                </button>
+                <Stepper label={name} min={0} max={state.ordering.maxQty} value={l.quantity} onChange={(n) => !busy && cart.setQuantity(l.key, n)} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {cart.lines.length && state.ordering.notes > 0 ? (
+        <Field label={t('orderNote')} className="mt-3">
+          {(p) => <Textarea {...p} rows={2} maxLength={state.ordering.notes} value={cart.note} disabled={busy} onChange={(e) => cart.setNote(e.target.value)} />}
+        </Field>
+      ) : null}
+    </Sheet>
+  );
+}
