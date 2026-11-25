@@ -1,6 +1,6 @@
 # Known limitations
 
-- **Supabase adapters (login, files, realtime) are written but have never run against a real project.** Everything verified so far used local login, local files and server-sent events.
+- **Supabase: the database, migrations, file storage and the sweeper have run against the real project (2026-11-26). Supabase login and realtime have not been tried in a browser yet.** Everything else verified so far used local login and server-sent events.
 - **Anthropic adapter not tried with a real key.** It asks for server-side model fallbacks. The offline assistant understands set patterns, not free conversation.
 - Menu import without an AI key returns a fixed sample.
 - A bill has one tax rate, taken from the payment method chosen. A bill paid partly in cash and partly by card is not split between two rates; how that should be taxed was itself disputed in July 2026. Ask the tax adviser.
@@ -14,3 +14,4 @@
 - Rate limits trust `x-forwarded-for`, which is correct behind Vercel and spoofable on a server exposed directly.
 - `pnpm db:backup` saves data; the schema is the migrations. Uploaded images are not in it.
 - On the founder's Windows laptop (Node 26, little free memory) `next build` sometimes loses a worker as it exits (a Node 26 bug). `pnpm preview` and `pnpm test:e2e` retry by themselves; Node 24 LTS does not have it.
+- Movement was judged from screenshots and automated runs, not on a cheap Android phone. The website QR was decoded in software, not with a phone camera. Scroll-linked effects need Chrome, Edge or a recent Safari; elsewhere the same content is simply still.

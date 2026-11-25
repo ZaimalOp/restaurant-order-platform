@@ -29,7 +29,6 @@ function hourIn(timeZone: string): number {
 /** The restaurant's own front door: its colour, its name, three of its dishes. */
 export function Welcome({ state, picks }: { state: State; picks: MenuItemView[] }) {
   const t = useTranslations('guest');
-  const tc = useTranslations('common');
   const h = hourIn(state.restaurant.timezone);
   const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night';
   return (
@@ -40,11 +39,8 @@ export function Welcome({ state, picks }: { state: State; picks: MenuItemView[] 
         <p className="enter text-[15px] font-semibold opacity-95" suppressHydrationWarning>
           {t(`hello.${part}`)}
         </p>
-        <p className="enter mt-1 font-display text-[1.75rem] leading-[1.05] font-extrabold tracking-tight text-balance" style={{ '--i': 1 } as CSSProperties}>
+        <p className="enter mt-1 font-display text-[2rem] leading-[1.02] font-extrabold tracking-tight text-balance" style={{ '--i': 1 } as CSSProperties}>
           {t('heroAsk')}
-        </p>
-        <p className="enter mt-3 w-fit rounded-full bg-black/25 px-3 py-1 text-sm font-semibold text-white" style={{ '--i': 2 } as CSSProperties}>
-          {tc('table', { label: state.table })}
         </p>
       </div>
       {picks.length >= 3 ? (

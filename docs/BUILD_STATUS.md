@@ -1,6 +1,6 @@
 # Build status
 
-Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
+Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
 
 ## Where it stands
 
@@ -32,7 +32,10 @@ Last updated: 2026-11-25. When the founder types `continue`: run `pnpm check`, t
    - [ ] `pnpm cloud:setup`, then `pnpm db:seed --production` and `pnpm db:seed:demo --production`.
    - [x] Private repository `ZaimalOp/restaurant-order-platform`, `main` pushed 2026-11-26 with the Git login stored on this laptop. [ ] CI result not seen yet (no GitHub login for `gh`).
    - [x] Vercel project `restaurant-order-platform` linked to the repository, `ENABLE_EXPERIMENTAL_COREPACK=1` set. First build passed (Node 26 on Linux); the address is public; `/api/health` answers 503 "database unreachable" because the settings are not there yet.
-   - [ ] Founder: the database password in both addresses of `.env.live`, then *Import .env* in Vercel (Production only). Then a push to `main` deploys with them; `/api/health` must be 200.
+   - [x] `.env.live` complete; `pnpm cloud:setup` passed on the real Supabase project (tables, row-level security, live updates, file storage, sweeper).
+   - [x] New front end (D-50 to D-52).
+   - [ ] Founder: Vercel still has the placeholder in `DATABASE_URL`: `pnpm cloud:password --copy`, paste, save. Then redeploy; `/api/health` must be 200.
+   - [ ] Founder runs `pnpm db:seed --production` (shows their password once); then `pnpm db:seed:demo --production`.
 2. On the live domain: walk through `docs/PITCH_CHECKLIST.md` with a real phone on mobile data, and take a Lighthouse performance score of a guest page. That closes M10 and M13.
 3. A fluent reader goes through the Urdu (screens in `docs/screenshots/m10/*-ur-*`).
 4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.

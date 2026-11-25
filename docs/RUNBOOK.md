@@ -39,7 +39,7 @@ A build that says it crashed on exit is a Node 26 bug on Windows; it retries by 
 ## First deployment
 
 **1. Supabase** (supabase.com): new project, region **South Asia (Mumbai)**, strong database password. Pick it from the *specific* regions: the general "Asia-Pacific" choice lets Supabase decide and may give Tokyo, and a project cannot be moved later.
-Use a password of letters and digits only. Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432), and put the password in place of `[YOUR-PASSWORD]`. Copy from *API keys*: project URL, publishable key, secret key.
+Use a password of letters and digits only. Copy from *Connect*: the **Transaction pooler** address (port 6543) and the **Session pooler** address (port 5432), and put the password in place of the square brackets and everything in them. `pnpm cloud:password` repairs both addresses (brackets left in, symbols in the password) and tries them; `--copy` puts the finished `DATABASE_URL` on the clipboard for Vercel. Copy from *API keys*: project URL, publishable key, secret key.
 
 **2. Settings file.** `pnpm cloud:setup --new` writes `.env.live` (never committed) with every secret already made. Paste the Supabase values and your email into it. **Never change `GUEST_COOKIE_SECRET` later**: it signs sessions and demo QR codes. Leave `ALLOW_LOCAL_PROVIDERS` empty.
 

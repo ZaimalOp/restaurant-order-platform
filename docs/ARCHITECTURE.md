@@ -66,3 +66,10 @@ Supabase Realtime when configured; otherwise server-sent events from `/api/staff
 | AI | `mock` | `anthropic` with a key |
 
 Each is one adapter chosen from the environment.
+
+## Front end and motion
+
+- Tokens, springs and one-shot animations: `src/app/globals.css`. Helpers that need script: `src/components/motion.tsx` (D-50).
+- `data-flip="id"` inside an element with `ref={useFlip()}` makes list items slide, arrive and leave. `<Roll>` rolls the digits of any text and keeps the text itself intact for screen readers and tests.
+- The website has its own stylesheet, `src/surfaces/marketing/marketing.css` (classes `mk-*` and `sc-*`), loaded only there. Its moving parts: `tile-wall.tsx` (canvas), `stage.tsx` (hero, header, reveals), `scenes.tsx` (the order's journey, the five screens, the assistant).
+
