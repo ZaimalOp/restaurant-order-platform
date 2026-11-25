@@ -25,3 +25,14 @@ export async function listAudit(ctx: TenantContext, f: { action?: string; text?:
     .limit(f.limit ?? 50);
   return rows.map((r) => ({ id: r.id, at: r.createdAt, actorType: r.actorType, actor: r.actorName, action: r.action, entityType: r.entityType, entityId: r.entityId, reason: r.reason, before: r.before, after: r.after, support: Boolean(r.supportSessionId), viaDemo: r.viaDemo }));
 }
+
+/** When an action last happened for a restaurant, e.g. the export that must come before deletion. */
+export async function lastAction(orgId: string, action: string): Promise<Date | null> {
+  const [row] = await db()
+    .select({ at: auditLogs.createdAt })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.orgId, orgId), eq(auditLogs.action, action)))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(1);
+  return row?.at ?? null;
+}

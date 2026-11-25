@@ -4,7 +4,7 @@ import prettier from 'eslint-config-prettier';
 
 const config = [
   {
-    ignores: [
+    ignores: ['.scratch/**',
       '.next/**',
       '.next-e2e/**',
       'node_modules/**',

@@ -21,6 +21,7 @@ export const LIMITS = {
   loginPerIp: { limit: 10, windowSeconds: 900 },
   demoCodePerIp: { limit: 10, windowSeconds: 900 },
   claimPerDevice: { limit: 5, windowSeconds: 300 },
+  totpPerUser: { limit: 8, windowSeconds: 300 },
   staffCommandPerUser: { limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, Limit>;
 

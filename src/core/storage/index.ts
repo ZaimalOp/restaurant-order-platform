@@ -25,6 +25,8 @@ export interface StoragePort {
   read(bucket: Bucket, path: string): Promise<Buffer>;
   write(bucket: Bucket, path: string, data: Buffer, contentType: string): Promise<void>;
   remove(bucket: Bucket, paths: string[]): Promise<void>;
+  /** Everything under a restaurant's folder, in both buckets. */
+  removePrefix(prefix: string): Promise<void>;
   publicUrl(path: string): string;
   signedUrl(path: string, ttlSeconds: number): Promise<string>;
 }
@@ -70,6 +72,9 @@ export const localStorage: StoragePort = {
   async remove(bucket, paths) {
     await Promise.all(paths.map((p) => rm(localPath(bucket, p), { force: true })));
   },
+  async removePrefix(prefix) {
+    for (const b of ['menu', 'private'] as const) await rm(localPath(b, prefix), { recursive: true, force: true });
+  },
   publicUrl: (p) => `/api/files/menu/${p}`,
   async signedUrl(p, ttl) {
     const exp = Math.floor(Date.now() / 1000) + ttl;
@@ -101,6 +106,15 @@ export const supabaseStorage: StoragePort = {
   },
   async remove(bucket, paths) {
     if (paths.length) await supabaseAdmin().storage.from(bucket).remove(paths);
+  },
+  async removePrefix(prefix) {
+    const clear = async (bucket: Bucket, folder: string): Promise<void> => {
+      const { data } = await supabaseAdmin().storage.from(bucket).list(folder, { limit: 1000 });
+      const files = (data ?? []).filter((f) => f.id).map((f) => `${folder}/${f.name}`);
+      if (files.length) await supabaseAdmin().storage.from(bucket).remove(files);
+      for (const f of (data ?? []).filter((x) => !x.id)) await clear(bucket, `${folder}/${f.name}`);
+    };
+    for (const b of ['menu', 'private'] as const) await clear(b, prefix.replace(/[/]$/, ''));
   },
   publicUrl: (p) => `${env().NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/menu/${p}`,
   async signedUrl(p, ttl) {
