@@ -1,13 +1,14 @@
 'use client';
 
 import { Copy, Plus, RotateCcw, X } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { Button, Card, cn, ConfirmDialog, ErrorNote, Field, IconButton, Input, PageHeader, Section, Select, SkeletonList, TextField, Toggle } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
+import { formatDateTime } from '@/core/i18n/dates';
 import { PRESETS, REQUEST_TYPES, WEEKDAYS, type BranchConfig, type PresetKey } from '@/modules/config/client';
 
 type Kind = { type: 'bool' } | { type: 'num'; min: number; max: number; unit?: 'minutes' | 'seconds' } | { type: 'pct' } | { type: 'text'; dir?: 'rtl' } | { type: 'time' } | { type: 'select'; options: readonly string[]; numeric?: boolean } | { type: 'multi'; options: readonly string[] };
@@ -197,6 +198,7 @@ function SettingField({ group, f, value, onChange }: { group: Group; f: F; value
 
 function History({ settings }: { settings: Settings }) {
   const t = useTranslations('admin.settings');
+  const locale = useLocale();
   if (settings.history.length < 2) return null;
   return (
     <details className="mt-5 rounded-2xl border border-line bg-card p-4">
@@ -204,7 +206,7 @@ function History({ settings }: { settings: Settings }) {
       <ul className="mt-2 space-y-1 text-sm text-muted">
         {settings.history.map((h) => (
           <li key={h.version} className="tnum">
-            {t('version', { n: h.version })} — {new Date(h.createdAt).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })}
+            {t('version', { n: h.version })} — {formatDateTime(h.createdAt, locale)}
           </li>
         ))}
       </ul>

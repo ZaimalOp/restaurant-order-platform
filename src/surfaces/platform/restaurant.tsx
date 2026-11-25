@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, type Json } from '@/core/client/api';
 import type { PlatformOutput } from '@/core/client/types';
 import { FLAG_KEYS, type FlagKey } from '@/core/flags/keys';
+import { formatDate, formatTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { Tile } from '../reports/charts';
 import { usePlatformCommand, usePlatformQuery } from './api';
@@ -97,6 +98,7 @@ function Switches({ d }: { d: Detail }) {
 
 function Support({ d }: { d: Detail }) {
   const t = useTranslations('platform.org');
+  const locale = useLocale();
   const errText = useErrorText();
   const start = usePlatformCommand('platform.support', CHANGED);
   const end = usePlatformCommand('platform.endSupport', CHANGED);
@@ -105,7 +107,7 @@ function Support({ d }: { d: Detail }) {
     <Section title={t('support')} hint={t('supportHint')}>
       {d.support ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted">{t('supportUntil', { time: new Date(d.support.expiresAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }) })}</p>
+          <p className="text-sm text-muted">{t('supportUntil', { time: formatTime(d.support.expiresAt, locale) })}</p>
           <a href={`/app/${d.org.slug}/admin`} className="press inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-semibold text-on-brand">
             <ExternalLink className="size-5" aria-hidden />
             {t('openSupport')}
@@ -217,7 +219,7 @@ function Subscription({ d }: { d: Detail }) {
               <span>
                 {t(`kinds.${p.kind}`)}{' '}
                 <span className="text-sm text-muted">
-                  {new Date(p.receivedAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium' })} {p.reference}
+                  <bdi>{formatDate(p.receivedAt, locale)}</bdi> <bdi>{p.reference}</bdi>
                 </span>
               </span>
               <span className="tnum">{formatPaisa(p.amountPaisa, locale)}</span>

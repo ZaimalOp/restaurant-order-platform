@@ -8,6 +8,8 @@ import { Button, EmptyState, ErrorNote, PageHeader, Segmented, SkeletonList, Tab
 import { toast } from '@/components/ui/toast';
 import { callApi, useErrorText, useStaffApi, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
+import { pick } from '@/core/i18n';
+import { formatDay } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { addDays } from '@/core/time';
 import { StaffShell } from '../staff/shell';
@@ -51,7 +53,7 @@ function Today() {
   const few = t('notEnough');
   return (
     <section className="mb-8" aria-label={t('today')}>
-      <PageHeader title={t('today')} hint={t('todayHint', { date: d.date })} />
+      <PageHeader title={t('today')} hint={t('todayHint', { date: formatDay(d.date, locale) })} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label={t('orders')} value={d.orders} def={t('def.orders')} />
         <Tile label={t('sales')} value={formatPaisa(d.grossPaisa, locale)} def={t('def.sales')} />
@@ -146,7 +148,7 @@ function Body({ r }: { r: Report }) {
   };
   const few = t('notEnough');
   const minHint = t('minSample', { n: r.minSample });
-  const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const day = (d: string) => new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
   const catTotal = r.categories.reduce((s, c) => s + c.revenuePaisa, 0) || 1;
   return (
@@ -160,7 +162,7 @@ function Body({ r }: { r: Report }) {
 
       <Panel title={t('salesByDay')}>
         <Columns label={t('salesByDay')} format={compact} data={r.days.map((d) => ({ key: d.date, value: d.grossPaisa, tick: day(d.date), tip: t('dayTip', { date: day(d.date), sales: money(d.grossPaisa), n: d.orders }) }))} />
-        <TableToggle head={[t('date'), t('orders'), t('sales')]} rows={r.days.map((d) => [d.date, d.orders, money(d.grossPaisa)])} />
+        <TableToggle head={[t('date'), t('orders'), t('sales')]} rows={r.days.map((d) => [formatDay(d.date, locale), d.orders, money(d.grossPaisa)])} />
       </Panel>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -190,15 +192,15 @@ function Body({ r }: { r: Report }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title={t('topItems')}>
-          <Bars format={money} data={r.items.slice(0, 8).map((i) => ({ key: i.id, label: i.name, value: i.revenuePaisa, note: `${i.quantity}×` }))} />
-          <TableToggle head={[t('item'), t('category'), t('quantity'), t('revenue')]} rows={r.items.map((i) => [i.name, i.category, i.quantity, money(i.revenuePaisa)])} />
+          <Bars format={money} data={r.items.slice(0, 8).map((i) => ({ key: i.id, label: pick(locale, i.name, i.nameUr), value: i.revenuePaisa, note: `${i.quantity}×` }))} />
+          <TableToggle head={[t('item'), t('category'), t('quantity'), t('revenue')]} rows={r.items.map((i) => [pick(locale, i.name, i.nameUr), pick(locale, i.category, i.categoryUr), i.quantity, money(i.revenuePaisa)])} />
         </Panel>
         <div className="min-w-0 space-y-5">
           <Panel title={t('categories')}>
-            <Bars format={money} data={r.categories.map((c) => ({ key: c.name, label: c.name, value: c.revenuePaisa, note: `${Math.round((c.revenuePaisa / catTotal) * 100)}%` }))} />
+            <Bars format={money} data={r.categories.map((c) => ({ key: c.name, label: pick(locale, c.name, c.nameUr), value: c.revenuePaisa, note: `${Math.round((c.revenuePaisa / catTotal) * 100)}%` }))} />
           </Panel>
           <Panel title={t('bottomItems')}>
-            <Bars format={money} data={r.items.slice(-5).reverse().map((i) => ({ key: i.id, label: i.name, value: i.revenuePaisa, note: `${i.quantity}×` }))} />
+            <Bars format={money} data={r.items.slice(-5).reverse().map((i) => ({ key: i.id, label: pick(locale, i.name, i.nameUr), value: i.revenuePaisa, note: `${i.quantity}×` }))} />
           </Panel>
         </div>
       </div>

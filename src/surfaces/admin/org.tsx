@@ -11,6 +11,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { FLAG_KEYS } from '@/core/flags/keys';
+import { formatDate, formatDateTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { addDays } from '@/core/time';
 import { PRESETS, type PresetKey } from '@/modules/config/client';
@@ -338,7 +339,7 @@ function Subscription() {
   if (q.isError) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
   if (!q.data) return <EmptyState icon={CreditCard} title={t('noPlan')} />;
   const d = q.data;
-  const date = (s: string | null) => (s ? new Date(s).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Karachi' }) : '—');
+  const date = (s: string | null) => (s ? formatDate(s, locale) : '—');
   return (
     <>
       <PageHeader title={t('plan')} />
@@ -378,6 +379,7 @@ function Subscription() {
 
 function Audit() {
   const t = useTranslations('admin.org');
+  const locale = useLocale();
   const tc = useTranslations('common');
   const errText = useErrorText();
   const [text, setText] = useState('');
@@ -403,7 +405,7 @@ function Audit() {
           <Table head={[t('auditWhen'), t('auditWho'), t('auditWhat'), t('auditWhy')]}>
             {q.data.map((a) => (
               <tr key={a.id}>
-                <Td className="whitespace-nowrap tnum">{new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })}</Td>
+                <Td className="whitespace-nowrap tnum">{formatDateTime(a.at, locale)}</Td>
                 <Td>
                   {a.actor ?? a.actorType}
                   {a.support ? <span className="ms-1 text-sm text-s-hold">{tc('role.support')}</span> : null}

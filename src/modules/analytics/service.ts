@@ -155,10 +155,10 @@ export async function report(ctx: BranchContext, fromDate: string, toDate: strin
     const days = await tx.execute<Record<string, unknown>>(sql`
       select business_date::text as date, orders, qr_orders, staff_orders, gross_paisa, discount_paisa, net_paisa, aov_qr_paisa, aov_staff_paisa, cancellations, hourly, methods from branch_daily_metrics
       where org_id = ${ctx.orgId} and branch_id = ${ctx.branchId} and business_date between ${fromDate}::date and ${toDate}::date order by business_date`);
-    const items = await tx.execute<{ id: string; name: string; category: string; quantity: number; revenue: string }>(sql`
-      select m.item_id as id, i.name_en as name, c.name_en as category, sum(m.quantity)::int as quantity, sum(m.revenue_paisa) as revenue
+    const items = await tx.execute<{ id: string; name: string; name_ur: string | null; category: string; category_ur: string | null; quantity: number; revenue: string }>(sql`
+      select m.item_id as id, i.name_en as name, i.name_ur, c.name_en as category, c.name_ur as category_ur, sum(m.quantity)::int as quantity, sum(m.revenue_paisa) as revenue
       from item_daily_metrics m join menu_items i on i.org_id = m.org_id and i.id = m.item_id join menu_categories c on c.org_id = i.org_id and c.id = i.category_id
-      where m.org_id = ${ctx.orgId} and m.branch_id = ${ctx.branchId} and m.business_date between ${fromDate}::date and ${toDate}::date group by 1, 2, 3 order by revenue desc`);
+      where m.org_id = ${ctx.orgId} and m.branch_id = ${ctx.branchId} and m.business_date between ${fromDate}::date and ${toDate}::date group by 1, 2, 3, 4, 5 order by revenue desc`);
     const reasons = await tx.execute<{ reason: string; n: number }>(sql`
       select coalesce(o.cancel_reason, o.rejection_reason, '') as reason, count(*)::int as n from orders o
       where o.org_id = ${ctx.orgId} and o.branch_id = ${ctx.branchId} and o.business_date between ${fromDate}::date and ${toDate}::date and o.status in ('REJECTED','CANCELLED') group by 1 order by n desc limit 12`);
@@ -189,6 +189,7 @@ export async function report(ctx: BranchContext, fromDate: string, toDate: strin
     }
     for (const [k, v] of heatMap) heat.push({ weekday: Number(k.split(':')[0]), hour: Number(k.split(':')[1]), orders: v });
     const categories: Record<string, number> = {};
+    const categoryUr = new Map(items.map((i) => [i.category, i.category_ur]));
     for (const i of items) categories[i.category] = (categories[i.category] ?? 0) + num(i.revenue);
     const enough = (s: TimingStat): TimingStat => (s.n >= MIN_SAMPLE ? s : { n: s.n, median: null, p90: null });
     return {
@@ -209,8 +210,8 @@ export async function report(ctx: BranchContext, fromDate: string, toDate: strin
       },
       days: days.map((d) => ({ date: String(d.date), orders: num(d.orders), grossPaisa: num(d.gross_paisa), qrOrders: num(d.qr_orders), staffOrders: num(d.staff_orders) })),
       heat,
-      items: items.map((i) => ({ id: i.id, name: i.name, category: i.category, quantity: num(i.quantity), revenuePaisa: num(i.revenue) })),
-      categories: Object.entries(categories).map(([name, revenuePaisa]) => ({ name, revenuePaisa })).sort((a, b) => b.revenuePaisa - a.revenuePaisa),
+      items: items.map((i) => ({ id: i.id, name: i.name, nameUr: i.name_ur, category: i.category, categoryUr: i.category_ur, quantity: num(i.quantity), revenuePaisa: num(i.revenue) })),
+      categories: Object.entries(categories).map(([name, revenuePaisa]) => ({ name, nameUr: categoryUr.get(name) ?? null, revenuePaisa })).sort((a, b) => b.revenuePaisa - a.revenuePaisa),
       methods: Object.entries(methods).map(([method, v]) => ({ method, ...v })),
       timings: Object.fromEntries(TIMINGS.map((k) => [k, enough(t[k])])) as Record<Timing, TimingStat>,
       cancellations: reasons.map((r) => ({ reason: r.reason, n: num(r.n) })),

@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, type Json } from '@/core/client/api';
 import type { PlatformOutput } from '@/core/client/types';
 import { FLAG_KEYS } from '@/core/flags/keys';
+import { formatDateTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { Tile } from '../reports/charts';
 import { usePlatformCommand, usePlatformQuery } from './api';
@@ -17,7 +18,6 @@ import { usePlatformCommand, usePlatformQuery } from './api';
 export const STATUS_TONE: Record<string, Tone> = { trial: 'new', active: 'ready', past_due: 'prep', suspended: 'alert', cancelled: 'done' };
 /** Estimate in US dollars, from token counts. */
 const usd = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
-const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 export function Dashboard() {
   const t = useTranslations('platform.dash');
@@ -60,6 +60,7 @@ export function Dashboard() {
 
 export function Restaurants() {
   const t = useTranslations('platform.orgs');
+  const locale = useLocale();
   const ts = useTranslations('platform.status');
   const tt = useTranslations('platform.trial');
   const errText = useErrorText();
@@ -104,7 +105,7 @@ export function Restaurants() {
                     <Pill tone={STATUS_TONE[o.status]}>{o.isDemo ? t('demo') : ts(o.status)}</Pill>
                   </Td>
                   <Td>{o.plan}</Td>
-                  <Td className="tnum">{o.lastOrderAt ? when(o.lastOrderAt) : t('never')}</Td>
+                  <Td className="tnum">{o.lastOrderAt ? formatDateTime(o.lastOrderAt, locale) : t('never')}</Td>
                   <Td className="tnum">{o.orders7d.toLocaleString('en')}</Td>
                   <Td>
                     <Pill tone={health[0]}>{health[1]}</Pill>

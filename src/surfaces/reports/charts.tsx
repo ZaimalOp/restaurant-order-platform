@@ -140,7 +140,11 @@ export function Bars({ data, format }: { data: { key: string; label: string; val
             <span className="min-w-0 truncate font-medium">{d.label}</span>
             <span className="shrink-0 tnum">
               {format(d.value)}
-              {d.note ? <span className="ms-2 text-muted">{d.note}</span> : null}
+              {d.note ? (
+                <span dir="ltr" className="ms-2 text-muted">
+                  {d.note}
+                </span>
+              ) : null}
             </span>
           </p>
           <div className="mt-1 h-2.5">
@@ -169,7 +173,7 @@ export function SplitBar({ parts }: { parts: { label: string; value: number; cls
         {parts.map((p) => (
           <li key={p.label} className="flex items-center gap-2">
             <span className={cn('size-3 rounded-sm', p.cls)} aria-hidden />
-            {p.label} <b className="tnum">{`${Math.round((p.value / total) * 100)}%`}</b> <span className="text-muted tnum">{p.value.toLocaleString('en')}</span>
+            {p.label} <b dir="ltr" className="tnum">{`${Math.round((p.value / total) * 100)}%`}</b> <span className="text-muted tnum">{p.value.toLocaleString('en')}</span>
           </li>
         ))}
       </ul>

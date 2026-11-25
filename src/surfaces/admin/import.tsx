@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircle2, FileScan } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -9,6 +9,7 @@ import { Button, Card, cn, EmptyState, ErrorNote, Input, MoneyField, PageHeader,
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
+import { formatDateTime } from '@/core/i18n/dates';
 import { UploadButton } from './upload';
 
 type Job = Json<StaffOutput<'import.get'>>;
@@ -18,6 +19,7 @@ const TONE: Record<string, Tone> = { uploaded: 'hold', extracting: 'prep', revie
 /** Photos of a printed menu become a draft menu. A person checks every line first (§13.9). */
 export function ImportAdmin({ onApplied }: { onApplied?: () => void }) {
   const t = useTranslations('admin.import');
+  const locale = useLocale();
   const errText = useErrorText();
   const [jobId, setJob] = useState<string | null>(null);
   const start = useStaffCommand('import.start', { invalidate: ['import.list'] });
@@ -52,7 +54,7 @@ export function ImportAdmin({ onApplied }: { onApplied?: () => void }) {
                 {list.data.map((j) => (
                   <li key={j.id}>
                     <button type="button" onClick={() => setJob(j.id)} className="press flex min-h-12 w-full items-center justify-between gap-3 text-start">
-                      <span className="tnum">{new Date(j.createdAt).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })}</span>
+                      <span className="tnum">{formatDateTime(j.createdAt, locale)}</span>
                       <Pill tone={TONE[j.status] ?? 'done'}>{t(`status.${j.status}`)}</Pill>
                     </button>
                   </li>
