@@ -26,7 +26,7 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 
 ## Exact next step
 
-1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://restaurant-order-platform-psi.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.
+1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.
    - [x] `.env.live` written with every secret made here (`pnpm cloud:setup --new`); database connections forced to be encrypted.
    - [x] Supabase project `restaurant-order-platform`, in Tokyo (founder's choice, D-49); `.env.live` filled in and saved; `vercel.json` set to `hnd1`.
    - [ ] `pnpm cloud:setup`, then `pnpm db:seed --production` and `pnpm db:seed:demo --production`.
