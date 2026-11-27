@@ -46,6 +46,10 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.
 5. Only then M15, in the masterplan's order.
 
+## Before switching on real AI
+
+- The Anthropic adapter defaults to Claude Opus 5.5: about Rs 17 per guest question. Set the chat model to Claude Haiku 5.5 (about Rs 0.45) and check the adapter with a real key first: Haiku 5.5 has no server-side fallback list, which the adapter now sends.
+
 ## Blockers: what only the founder can do
 
 1. **Supabase** project (Mumbai): URL, publishable key, secret key, the two connection addresses, all into `.env.live`.
@@ -53,7 +57,7 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 3. **Vercel**: import the repository, environment variables, domain.
 4. **Domain** and **WhatsApp number** (until then the landing button leads to `/demo`).
 5. Optional: AI key, VAPID keys for phone alerts, Sentry DSN.
-6. Plan prices (`/platform/plans`, all 0), legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
+6. Plan prices (`/platform/plans`, all 0). Proposed on 2026-11-28 in the sales playbook (claude.ai artifact 2bdA4V1sx3WTm5JE85GJKa): Small Rs 2,499 (new plan), Standard Rs 3,999 (= Starter), Growth Rs 6,999 + Rs 2,999 per extra branch, Chain Rs 4,499 per branch from 4 (new plan); waiting for the founder to confirm, legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
 
 ## Run it here
 
