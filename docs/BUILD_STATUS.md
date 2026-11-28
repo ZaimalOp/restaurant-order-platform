@@ -46,9 +46,9 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 4. First real restaurant: `docs/GO_LIVE_CHECKLIST.md`. That closes M14.
 5. Only then M15, in the masterplan's order.
 
-## Before switching on real AI
+## Switching on real AI
 
-- Default model is now Claude Haiku 5.5 (D-54). Needs: an Anthropic API key in Vercel as `AI_API_KEY` (founder), then `AI_PROVIDER=anthropic` and a redeploy. Not yet tried against the real API.
+- Two adapters: `gemini` (free tier, default `gemini-3.5-flash-lite`, D-55) and `anthropic` (default Claude Haiku 5.5, D-54). Needs the founder's key in Vercel as `AI_API_KEY`, then `AI_PROVIDER` set and a redeploy. Neither has been tried against the real service yet.
 
 ## Blockers: what only the founder can do
 

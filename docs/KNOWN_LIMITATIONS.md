@@ -1,7 +1,7 @@
 # Known limitations
 
 - **Supabase: the database, migrations, file storage and the sweeper have run against the real project (2026-11-26). Supabase login and realtime have not been tried in a browser yet.** Everything else verified so far used local login and server-sent events.
-- **Anthropic adapter not tried with a real key.** It asks for server-side model fallbacks. The offline assistant understands set patterns, not free conversation.
+- **AI adapters (Gemini and Claude) not yet tried against the real services.** On Gemini's free tier the whole platform shares one small daily allowance; past it, guests get the offline answers until the next day (Pacific midnight, 1 pm in Lahore).
 - Menu import without an AI key returns a fixed sample.
 - A bill has one tax rate, taken from the payment method chosen. A bill paid partly in cash and partly by card is not split between two rates; how that should be taxed was itself disputed in July 2026. Ask the tax adviser.
 - Online payment is a mock provider only. A live provider needs a merchant account.

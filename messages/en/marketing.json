@@ -180,7 +180,7 @@
         },
         "2": {
           "h": "Menu assistant",
-          "p": "Questions you type are stored for up to 30 days so the restaurant can improve its answers, then deleted. Do not type personal details."
+          "p": "Questions you type are answered by an AI service from Google (Gemini). On its free plan Google may use questions and answers to improve its products, and people at Google may read them, without knowing who you are. They are stored here for up to 30 days so the restaurant can improve its answers, then deleted. Do not type personal details."
         },
         "3": {
           "h": "Payments",
