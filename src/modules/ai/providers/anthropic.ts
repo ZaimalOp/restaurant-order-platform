@@ -6,9 +6,13 @@ import type { ChatMessage, ChatRequest, ChatResult, LLMProvider, ToolCall, Usage
 
 /**
  * Claude through the official SDK. Sampling settings are not sent (current models reject them); effort keeps
- * menu answers quick. Server-side fallbacks are on, so a declined request is retried on another model.
+ * menu answers quick. The default is Claude Haiku 5.5, the cheapest current model (D-54). Server-side fallbacks
+ * are asked for only on models that have them: Haiku 5.5 rejects the option.
  */
-const BETAS = ['server-side-fallback-2026-07-01'];
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
+export function fallbackOptions(model: string): { betas?: string[]; fallbacks?: 'default' } {
+  return model.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
+}
 type Block = Anthropic.Beta.BetaContentBlockParam;
 
 function toMessages(list: ChatMessage[]): Anthropic.Beta.BetaMessageParam[] {
@@ -42,8 +46,8 @@ const PRICE: Record<string, [number, number]> = {
 };
 
 export function anthropicProvider(o: { apiKey: string; chatModel?: string; visionModel?: string }): LLMProvider {
-  const chatModel = o.chatModel ?? 'claude-opus-5-5';
-  const visionModel = o.visionModel ?? 'claude-opus-5-5';
+  const chatModel = o.chatModel || DEFAULT_MODEL;
+  const visionModel = o.visionModel || DEFAULT_MODEL;
   // 12 s and one retry, then the caller falls back to chips (§13.6).
   const client = new Anthropic({ apiKey: o.apiKey, timeout: 12_000, maxRetries: 1 });
 
@@ -53,9 +57,9 @@ export function anthropicProvider(o: { apiKey: string; chatModel?: string; visio
       try {
         const res = await client.beta.messages.create({
           model: chatModel,
+          // Room for adaptive thinking as well as the answer.
           max_tokens: Math.max(req.maxTokens, 2000),
-          betas: BETAS,
-          fallbacks: 'default',
+          ...fallbackOptions(chatModel),
           output_config: { effort: 'low' },
           system: [
             { type: 'text', text: req.system },
@@ -83,8 +87,7 @@ export function anthropicProvider(o: { apiKey: string; chatModel?: string; visio
           {
             model: visionModel,
             max_tokens: 16_000,
-            betas: BETAS,
-            fallbacks: 'default',
+            ...fallbackOptions(visionModel),
             output_config: { effort: 'medium', format: { type: 'json_schema', schema: req.jsonSchema } },
             messages: [
               {
@@ -115,6 +118,7 @@ export function anthropicProvider(o: { apiKey: string; chatModel?: string; visio
     },
 
     cost(u: Usage) {
+      // An unknown model is costed as the dearest one, so a limit is never reached late.
       const [input, output] = PRICE[chatModel] ?? PRICE['claude-opus-5-5'];
       return Math.round((u.inputTokens * input + u.outputTokens * output) / 1_000_000);
     },

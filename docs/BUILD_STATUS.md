@@ -48,7 +48,7 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 
 ## Before switching on real AI
 
-- The Anthropic adapter defaults to Claude Opus 5.5: about Rs 17 per guest question. Set the chat model to Claude Haiku 5.5 (about Rs 0.45) and check the adapter with a real key first: Haiku 5.5 has no server-side fallback list, which the adapter now sends.
+- Default model is now Claude Haiku 5.5 (D-54). Needs: an Anthropic API key in Vercel as `AI_API_KEY` (founder), then `AI_PROVIDER=anthropic` and a redeploy. Not yet tried against the real API.
 
 ## Blockers: what only the founder can do
 
@@ -57,7 +57,7 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 3. **Vercel**: import the repository, environment variables, domain.
 4. **Domain** and **WhatsApp number** (until then the landing button leads to `/demo`).
 5. Optional: AI key, VAPID keys for phone alerts, Sentry DSN.
-6. Plan prices (`/platform/plans`, all 0). Proposed on 2026-11-28 in the sales playbook (claude.ai artifact 2bdA4V1sx3WTm5JE85GJKa): Small Rs 2,499 (new plan), Standard Rs 3,999 (= Starter), Growth Rs 6,999 + Rs 2,999 per extra branch, Chain Rs 4,499 per branch from 4 (new plan); waiting for the founder to confirm, legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
+6. Plan prices (`/platform/plans`, all 0). Proposed on 2026-11-28 in the sales playbook (claude.ai artifact 2bdA4V1sx3WTm5JE85GJKa): raised on 2026-11-29 at the founder's request: Small Rs 3,999 (new plan), Standard Rs 5,999 (= Starter), Growth Rs 9,999 + Rs 3,999 per extra branch, Chain Rs 6,999 per branch from 4 (new plan); setup Rs 5,000 (Rs 10,000 per branch on Growth and Chain), waived for yearly payment; waiting for the founder to confirm, legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
 
 ## Run it here
 
