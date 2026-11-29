@@ -1,11 +1,17 @@
 import 'server-only';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import sharp from 'sharp';
 
 import { IMAGE_SIZES } from '@/core/storage/images';
 import { storage } from '@/core/storage';
 import type { Art } from './data';
 
-/** Drawn food for the fictional demo menu: no stock photos, nothing borrowed. Crockery is Multani blue pottery. */
+/**
+ * Pictures for the fictional demo menu. Each dish has an openly licensed photo (credits in photos/credits.json and on
+ * /credits, D-56); the drawings below remain for any dish without one. Crockery in the drawings is Multani blue pottery.
+ */
 function shade(hex: string, t: number): string {
   const n = parseInt(hex.slice(1), 16);
   const f = (c: number) => Math.round(t < 0 ? c * (1 + t) : c + (255 - c) * t);
@@ -165,12 +171,19 @@ export function artSvg(art: Art, color: string, background: string, key = art as
   </defs><rect width="600" height="600" fill="url(#bg)"/><rect width="600" height="600" fill="url(#stars)"/><circle cx="300" cy="310" r="280" fill="#fff" opacity=".13"/>${shapes[art](color, r, key)}</svg>`;
 }
 
+/** The demo photo for a dish, if there is one. Kept beside this file so the reset in /demo finds it on the server too. */
+export function demoPhoto(key: string): Buffer | null {
+  const file = path.join(process.cwd(), 'src/pipeline/demo/photos', `${key}.webp`);
+  return existsSync(file) ? readFileSync(file) : null;
+}
+
 /** Writes the three public sizes and returns the base path the menu stores. Stable path, so a reset reuses it. */
 export async function writeArt(orgId: string, key: string, art: Art, color: string, background: string): Promise<string> {
   const base = `org/${orgId}/menu/demo-${key}`;
+  const photo = demoPhoto(key);
   const svg = Buffer.from(artSvg(art, color, background, key));
   for (const width of IMAGE_SIZES) {
-    const out = await sharp(svg, { density: 144 }).resize(width, width).webp({ quality: 80 }).toBuffer();
+    const out = await (photo ? sharp(photo) : sharp(svg, { density: 144 })).resize(width, width).webp({ quality: 80 }).toBuffer();
     await storage().write('menu', `${base}-${width}.webp`, out, 'image/webp');
   }
   return base;

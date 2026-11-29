@@ -166,7 +166,8 @@
     "privacy": "Privacy",
     "terms": "Terms",
     "staff": "Staff login",
-    "city": "Lahore, Pakistan"
+    "city": "Lahore, Pakistan",
+    "credits": "Photo credits"
   },
   "legal": {
     "review": "Draft for legal review. This page is a template and must be checked by a lawyer before launch.",
@@ -277,5 +278,13 @@
     "card": "Card",
     "ownQr": "Your own QR",
     "notTax": "Order summary — not a tax invoice"
+  },
+  "credits": {
+    "title": "Photo credits",
+    "text": "The food photos in the demo café are openly licensed pictures from Wikimedia Commons, Flickr and Rawpixel. Thank you to the photographers; each one is named here with the licence of the photo. We cropped and resized the photos, and our versions are shared under the same licence as each original.",
+    "dish": "Dish",
+    "photo": "Photo",
+    "by": "Photographer",
+    "licence": "Licence"
   }
 }

@@ -236,11 +236,74 @@ function Footer({ t, locale }: { t: T; locale: Locale }) {
         <a className="hover:underline" href={`${base(locale)}/terms`}>
           {t('footer.terms')}
         </a>
+        <a className="hover:underline" href={`${base(locale)}/credits`}>
+          {t('footer.credits')}
+        </a>
         <Link className="hover:underline" href="/app/login" prefetch={false}>
           {t('footer.staff')}
         </Link>
       </nav>
     </footer>
+  );
+}
+
+/** Who took the demo café's food photos, and under which licence (D-56). */
+export interface PhotoCredit {
+  title: string;
+  creator: string;
+  license: string;
+  licenseUrl: string;
+  source: string;
+}
+export async function CreditsPage({ locale, credits }: { locale: Locale; credits: Record<string, PhotoCredit> }) {
+  const t = await marketingText(locale);
+  const rows = Object.entries(credits);
+  return (
+    <div dir={dirOf(locale)} className="min-h-dvh bg-paper text-ink">
+      <header className="mx-auto flex max-w-4xl items-center justify-between px-5 py-5">
+        <a href={base(locale) || '/'} className="font-display text-xl font-bold">
+          {product()}
+        </a>
+        <a href={locale === 'ur' ? '/credits' : '/ur/credits'} lang={locale === 'ur' ? 'en' : 'ur'} className="rounded-full border border-line-strong px-4 py-2 font-semibold">
+          {locale === 'ur' ? 'English' : 'اردو'}
+        </a>
+      </header>
+      <main className="mx-auto max-w-4xl px-5 py-10">
+        <h1 className={locale === 'ur' ? 'mk-h2 mk-h2-ur' : 'mk-h2'}>{t('credits.title')}</h1>
+        <p className="mt-4 max-w-[60ch] text-lg text-muted">{t('credits.text')}</p>
+        <div className="mt-8 overflow-x-auto rounded-2xl border border-line bg-card">
+          <table className="w-full min-w-[36rem] text-start text-sm">
+            <thead>
+              <tr className="border-b border-line text-muted">
+                <th scope="col" className="px-4 py-2 text-start">{t('credits.dish')}</th>
+                <th scope="col" className="px-4 py-2 text-start">{t('credits.photo')}</th>
+                <th scope="col" className="px-4 py-2 text-start">{t('credits.by')}</th>
+                <th scope="col" className="px-4 py-2 text-start">{t('credits.licence')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map(([key, c]) => (
+                <tr key={key}>
+                  <td className="px-4 py-2 font-semibold whitespace-nowrap">{key}</td>
+                  <td className="px-4 py-2" dir="ltr">
+                    <a className="underline" href={c.source} rel="noopener noreferrer">
+                      {c.title}
+                    </a>
+                  </td>
+                  <td className="px-4 py-2" dir="ltr">{c.creator}</td>
+                  <td className="px-4 py-2 whitespace-nowrap" dir="ltr">
+                    <a className="underline" href={c.licenseUrl} rel="noopener noreferrer">
+                      {c.license}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+      <Footer t={t} locale={locale} />
+    </div>
   );
 }
 

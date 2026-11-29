@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Content-Security-Policy (§17 item 6, D-19). App, guest and staff pages are rendered per request and get a
  * nonce. Marketing pages are static, where a nonce cannot exist, so they get a static policy.
  */
-const STATIC_PAGES = /^\/(?:ur)?(?:\/(?:privacy|terms))?\/?$|^\/(?:privacy|terms)\/?$/;
+const STATIC_PAGES = /^\/(?:ur)?(?:\/(?:privacy|terms|credits))?\/?$|^\/(?:privacy|terms|credits)\/?$/;
 
 export function proxy(req: NextRequest): NextResponse {
   const path = req.nextUrl.pathname;

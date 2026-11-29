@@ -48,8 +48,9 @@ export function Hero({ qr, rtl, words, labels, children }: { qr: string[]; rtl: 
           </h1>
           {children}
         </div>
-        <p className="mk-wall-hint">
-          <span>{labels.hint}</span>
+        {/* The words only make sense while the wall is the QR code; the pause button stays. */}
+        <p className="mk-wall-hint" data-qr={act === 0 || undefined}>
+          <span aria-hidden={act !== 0 || undefined}>{labels.hint}</span>
           <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? labels.play : labels.pause} title={paused ? labels.play : labels.pause}>
             {paused ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>

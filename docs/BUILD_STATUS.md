@@ -1,6 +1,6 @@
 # Build status
 
-Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
+Last updated: 2026-11-29. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
 
 ## Where it stands
 
@@ -34,6 +34,7 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
    - [x] Vercel project `restaurant-order-platform` linked to the repository, `ENABLE_EXPERIMENTAL_COREPACK=1` set. First build passed (Node 26 on Linux); the address is public; `/api/health` answers 503 "database unreachable" because the settings are not there yet.
    - [x] `.env.live` complete; `pnpm cloud:setup` passed on the real Supabase project (tables, row-level security, live updates, file storage, sweeper).
    - [x] New front end (D-50 to D-52).
+   - [x] Demo Café shows real food photos, openly licensed and credited on `/credits` (D-56, 2026-11-29). The hero wall and the marketing dishes use them too.
    - [x] Vercel `DATABASE_URL` fixed by the founder; the app now forgives pasting slips (`cleanDatabaseUrl`). `/api/health` 200, database reachable, 115 ms (2026-11-26).
    - [x] Demo Café seeded on the live database with 30 days of history (646 s from Lahore). Its staff logins are in `.env.demo-logins.txt` on the founder's laptop (git-ignored).
    - [x] Checked live as a guest: demo table menu, pictures from Supabase storage, an order placed and waiting for staff. Staff logins were not tried by Claude on the live site (they need passwords).
@@ -48,7 +49,8 @@ Last updated: 2026-11-26. When the founder types `continue`: run `pnpm check`, t
 
 ## Switching on real AI
 
-- Two adapters: `gemini` (free tier, default `gemini-3.5-flash-lite`, D-55) and `anthropic` (default Claude Haiku 5.5, D-54). Needs the founder's key in Vercel as `AI_API_KEY`, then `AI_PROVIDER` set and a redeploy. Neither has been tried against the real service yet.
+- Two adapters: `gemini` (free tier, default `gemini-3.5-flash-lite`, D-55) and `anthropic` (default Claude Haiku 5.5, D-54). Needs the founder's key in Vercel as `AI_API_KEY`, then `AI_PROVIDER` set and a redeploy.
+- **Live with Gemini since 2026-11-29**: the founder put the key in Vercel. Checked on the live demo table: "kuch spicy dikhao 900 tak, chicken" got a Roman Urdu answer from the model (not the offline fallback) naming three real menu items under Rs 900, in about 15 s. On Google's free plan Google may read the questions; the privacy page says so. The Anthropic adapter is still untried with a real key.
 
 ## Blockers: what only the founder can do
 

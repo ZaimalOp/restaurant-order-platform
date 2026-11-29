@@ -462,11 +462,10 @@ html[lang='ur'] .mk {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
   width: fit-content;
   max-width: calc(100% - 2rem);
   margin-inline: auto;
-  padding: 0.3rem 0.3rem 0.3rem 1rem;
+  padding: 0.3rem;
   border-radius: 99px;
   font-size: 1rem;
   font-weight: 600;
@@ -474,8 +473,20 @@ html[lang='ur'] .mk {
   box-shadow: var(--lift-2);
   animation: enter 900ms var(--spring-soft) 2200ms both;
 }
-[dir='rtl'] .mk-wall-hint {
-  padding: 0.3rem 1rem 0.3rem 0.3rem;
+.mk-wall-hint > span {
+  max-width: 28rem;
+  overflow: hidden;
+  white-space: nowrap;
+  padding-inline: 0.7rem 0.5rem;
+  transition:
+    max-width 520ms var(--spring-soft),
+    padding 520ms var(--spring-soft),
+    opacity 240ms ease;
+}
+.mk-wall-hint:not([data-qr]) > span {
+  max-width: 0;
+  padding-inline: 0;
+  opacity: 0;
 }
 .mk-wall-hint button {
   display: grid;
@@ -572,10 +583,6 @@ html[lang='ur'] .mk {
   .mk-wall-hint {
     inset-inline: auto 0.9rem;
     bottom: 4.4rem;
-    padding: 0.3rem;
-  }
-  [dir='rtl'] .mk-wall-hint {
-    padding: 0.3rem;
   }
   .mk-wall-hint > span {
     display: none;
