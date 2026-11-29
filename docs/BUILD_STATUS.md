@@ -51,8 +51,8 @@ Last updated: 2026-11-29. When the founder types `continue`: run `pnpm check`, t
 
 The founder chose seven of the twelve suggested improvements. Built one at a time, each behind its own flag, with demo data, en/ur text and tests; commit after each. Design notes go in DECISIONS (D-57 onward).
 
-- [ ] 4. Feedback → Google review link for every guest who rates (no review gating: Google forbids asking only happy guests), and a manager alert for low ratings while the guest is still there; comments list for the owner.
-- [ ] 5. Upselling: "goes well with" pairings, meal deals (bundle price when ordered together), timed deals (happy hour). Server prices everything.
+- [x] 4. Feedback → Google review link for every guest who rates (no review gating: Google forbids asking only happy guests), and a manager alert for low ratings while the guest is still there; comments list for the owner.
+- [x] 5. Upselling: "goes well with" pairings, meal deals (bundle price when ordered together), timed deals (happy hour). Server prices everything.
 - [ ] 7. Loyalty by phone number: stamps per paid visit, reward redeemed by the cashier; phone stored only as a keyed hash + last 4 digits.
 - [ ] 9. Takeaway and order-ahead: a takeaway QR/link per branch, name + pickup time, approval, "ready for pickup".
 - [ ] 1. Payments that confirm themselves: real JazzCash / Easypaisa adapters with each restaurant's own merchant credentials; confirmed only by signed notification or server status check. Cannot be tried without merchant accounts.

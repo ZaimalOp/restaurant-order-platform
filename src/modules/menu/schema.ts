@@ -38,6 +38,8 @@ export const menuItems = pgTable(
     descriptionEn: text('description_en'),
     descriptionUr: text('description_ur'),
     basePricePaisa: paisa('base_price_paisa').notNull(),
+    /** "Normal price" of a meal deal, shown struck through with the saving (D-58). Null when not a deal. */
+    compareAtPaisa: paisa('compare_at_paisa'),
     imagePath: text('image_path'),
     spiceLevel: smallint('spice_level'),
     isVegetarian: boolean('is_vegetarian'),
@@ -57,6 +59,7 @@ export const menuItems = pgTable(
     index('menu_items_org_category_idx').on(t.orgId, t.categoryId, t.sortOrder),
     check('menu_items_price_check', sql`${t.basePricePaisa} >= 0`),
     check('menu_items_spice_check', sql`${t.spiceLevel} is null or ${t.spiceLevel} between 0 and 3`),
+    check('menu_items_compare_at_check', sql`${t.compareAtPaisa} is null or ${t.compareAtPaisa} > 0`),
   ],
 );
 
@@ -207,4 +210,65 @@ export const menuVersions = pgTable(
     publishedBy: uuid('published_by'),
   },
   (t) => [tenantKey('menu_versions', t), branchKey('menu_versions', t), unique('menu_versions_version_key').on(t.branchId, t.version)],
+);
+
+/** "Goes well with" (D-58): up to three other items suggested on the item and in the cart. */
+export const menuItemPairings = pgTable(
+  'menu_item_pairings',
+  {
+    orgId: orgId(),
+    itemId: uuid('item_id').notNull(),
+    pairedItemId: uuid('paired_item_id').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.itemId, t.pairedItemId] }), check('menu_item_pairings_self_check', sql`${t.itemId} <> ${t.pairedItemId}`)],
+);
+
+/**
+ * Timed deals such as a happy hour (D-58): a percentage off some items or categories on chosen days and hours,
+ * in branch time. Published with the menu, applied by the server when the order is placed.
+ */
+export const menuDeals = pgTable(
+  'menu_deals',
+  {
+    id: pk(),
+    orgId: orgId(),
+    branchId: branchIdNull(),
+    nameEn: text('name_en').notNull(),
+    nameUr: text('name_ur'),
+    rateBps: integer('rate_bps').notNull(),
+    /** mon … sun; empty means every day. */
+    days: text('days').array().notNull().default(sql`'{}'::text[]`),
+    /** Local HH:MM; both null means all day. A window may run past midnight. */
+    fromTime: text('from_time'),
+    toTime: text('to_time'),
+    active: boolean('active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    archivedAt: ts('archived_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    tenantKey('menu_deals', t),
+    index('menu_deals_org_idx').on(t.orgId, t.sortOrder),
+    check('menu_deals_rate_check', sql`${t.rateBps} between 100 and 9000`),
+    check('menu_deals_window_check', sql`(${t.fromTime} is null) = (${t.toTime} is null)`),
+  ],
+);
+
+/** What a deal applies to: each row is one item or one whole category. */
+export const menuDealTargets = pgTable(
+  'menu_deal_targets',
+  {
+    id: pk(),
+    orgId: orgId(),
+    dealId: uuid('deal_id').notNull(),
+    itemId: uuid('item_id'),
+    categoryId: uuid('category_id'),
+  },
+  (t) => [
+    tenantKey('menu_deal_targets', t),
+    index('menu_deal_targets_deal_idx').on(t.orgId, t.dealId),
+    check('menu_deal_targets_one_check', sql`(${t.itemId} is null) <> (${t.categoryId} is null)`),
+  ],
 );

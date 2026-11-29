@@ -11,7 +11,7 @@ import { requireBranch, type BranchContext, type TenantContext } from '@/core/te
 import { saveFaqTx } from '@/modules/ai';
 import { createTableTx, saveAreaTx } from '@/modules/floor';
 import { memberWithRole, provisionStaff, seedRoles } from '@/modules/identity';
-import { saveCategoryTx, saveGroupTx, saveItemTx, saveOverrideTx, saveStationTx, setRouteTx } from '@/modules/menu';
+import { saveCategoryTx, saveDealTx, saveGroupTx, saveItemTx, saveOverrideTx, saveStationTx, setPairingsTx, setRouteTx } from '@/modules/menu';
 import { savePaymentMethod, saveTaxProfile } from '@/modules/config';
 import { setPresence } from '@/modules/service';
 import { findOrg, findOrgBySlug, insertBranch, insertOrg, toBranchRef, updateBranding } from '@/modules/platform';
@@ -19,7 +19,7 @@ import { createDefaultConfig, DEFAULT_BRANCH_CONFIG, applyPatch } from '@/module
 import { platformContext } from '../context';
 import { patchBranchConfig, publishMenu } from '../setup';
 import { writeArt, writeDemoPaymentQr, writeLogo } from './art';
-import { FAQ, GROUPS, MENU } from './data';
+import { DEALS, FAQ, GROUPS, MENU, PAIRS } from './data';
 import { seedHistory } from './history';
 
 export const DEMO_SLUG = 'demo-cafe';
@@ -82,7 +82,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
   await wipeDemo();
   await ensureLogins();
   const art = new Map<string, string>();
-  for (const c of MENU) for (const it of c.items) art.set(it.key, await writeArt(ORG_ID, it.key, ...it.art));
+  for (const c of MENU) for (const it of c.items) art.set(it.key, (it.photo ? art.get(it.photo) : undefined) ?? (await writeArt(ORG_ID, it.key, ...it.art)));
   const logo = await writeLogo(ORG_ID);
   const payQr = await writeDemoPaymentQr(ORG_ID, await QRCode.toDataURL('DEMO - DO NOT PAY', { width: 640, margin: 1 }));
 
@@ -113,6 +113,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
             descriptionEn: it.desc,
             descriptionUr: it.descUr,
             basePricePaisa: it.price * 100,
+            compareAtPaisa: it.compareAt ? it.compareAt * 100 : null,
             imagePath: art.get(it.key),
             spiceLevel: it.spice ?? null,
             isVegetarian: it.veg ?? null,
@@ -129,6 +130,10 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         );
         items.set(it.key, row.id);
       }
+    }
+    for (const [key, pairs] of Object.entries(PAIRS)) await setPairingsTx(tx, ctx, items.get(key)!, pairs.map((p) => items.get(p)!));
+    for (const x of DEALS) {
+      await saveDealTx(tx, ctx, { nameEn: x.en, nameUr: x.ur, rateBps: x.rateBps, days: x.days, fromTime: x.from, toTime: x.to, active: true, itemIds: x.items.map((k) => items.get(k)!), categoryIds: x.categories.map((k) => categories.get(k)!) });
     }
 
     for (const b of DEMO_BRANCHES) {

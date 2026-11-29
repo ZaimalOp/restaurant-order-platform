@@ -18,6 +18,10 @@ export interface DemoItem {
   aliases?: string[];
   prep?: number;
   art: [Art, string, string];
+  /** Meal deal: what the dishes cost on their own, in rupees (D-58). */
+  compareAt?: number;
+  /** Use another dish's photo. */
+  photo?: string;
 }
 export interface DemoCategory {
   key: string;
@@ -94,6 +98,7 @@ export const MENU: DemoCategory[] = [
       i({ key: 'veg-burger', en: 'Aloo Tikki Burger', ur: 'آلو ٹکی برگر', desc: 'Potato patty, mint chutney, onion.', descUr: 'آلو کی ٹکی، پودینے کی چٹنی، پیاز۔', price: 590, groups: ['extras'], spice: 1, veg: true, contains: 'Wheat', containsUr: 'گندم', aliases: ['veggie burger', 'vegetable burger'], prep: 12, art: ['burger', '#86a447', '#f1f6df'] }),
       i({ key: 'club', en: 'Club Sandwich', ur: 'کلب سینڈوچ', desc: 'Grilled chicken, egg, cheese, three layers.', descUr: 'گرلڈ چکن، انڈہ، پنیر، تین تہیں۔', price: 840, groups: ['side'], contains: 'Wheat, egg, milk', containsUr: 'گندم، انڈہ، دودھ', tags: ['bestseller'], aliases: ['sandwich'], prep: 12, art: ['toast', '#d6a55c', '#fdf1da'] }),
       i({ key: 'chicken-wrap', en: 'Chicken Tikka Wrap', ur: 'چکن تکہ ریپ', desc: 'Tikka chicken, paratha, raita.', descUr: 'تکہ چکن، پراٹھا، رائتہ۔', price: 720, groups: ['spice'], spice: 2, contains: 'Wheat, milk', containsUr: 'گندم، دودھ', aliases: ['roll', 'paratha roll', 'tikka roll'], prep: 11, art: ['wrap', '#cf7a3a', '#fce6d2'] }),
+      i({ key: 'zinger-meal', en: 'Zinger Meal Deal', ur: 'زنگر میل ڈیل', desc: 'Zinger Burger, regular Masala Fries and a Mint Lemonade.', descUr: 'زنگر برگر، ریگولر مسالہ فرائز اور پودینہ لیمونیڈ۔', price: 1390, compareAt: 1700, spice: 2, contains: 'Wheat, egg, milk', containsUr: 'گندم، انڈہ، دودھ', tags: ['new'], aliases: ['meal', 'deal', 'combo', 'zinger deal'], prep: 15, art: ['burger', '#d98b34', '#fff0da'], photo: 'zinger' }),
       i({ key: 'fries', en: 'Masala Fries', ur: 'مسالہ فرائز', desc: 'Hand cut, chaat masala.', descUr: 'ہاتھ سے کٹے، چاٹ مسالے کے ساتھ۔', price: 390, sizes: [['Regular', 'ریگولر', 390], ['Loaded', 'لوڈڈ', 640]], spice: 1, veg: true, aliases: ['chips', 'french fries', 'aloo'], prep: 9, art: ['bowl', '#eab040', '#fff3d4'] }),
     ],
   },
@@ -148,4 +153,28 @@ export const FAQ: { q: string; a: string; qUr: string; aUr: string; tags: string
   { q: 'Do you have family seating?', a: 'Yes. The rooftop at Gulberg is a family area.', qUr: 'فیملی کے لیے جگہ ہے؟', aUr: 'جی ہاں۔ گلبرگ کی چھت فیملی کے لیے ہے۔', tags: ['family', 'seating', 'ladies', 'rooftop', 'baithne'] },
   { q: 'What is the Wi-Fi password?', a: 'Please ask our staff for the Wi-Fi password.', qUr: 'وائی فائی کا پاس ورڈ؟', aUr: 'وائی فائی کا پاس ورڈ ہمارے عملے سے پوچھ لیں۔', tags: ['wifi', 'internet', 'password'] },
   { q: 'Can I pay by card?', a: 'Yes. You can pay by cash, card at the counter, or our payment QR.', qUr: 'کارڈ سے ادائیگی ہو سکتی ہے؟', aUr: 'جی ہاں۔ نقد، کاؤنٹر پر کارڈ، یا ہمارے QR سے ادا کر سکتے ہیں۔', tags: ['card', 'payment', 'pay', 'raast', 'easypaisa', 'jazzcash', 'cash'] },
+];
+
+/** "Goes well with" for the demo café (D-58). */
+export const PAIRS: Record<string, string[]> = {
+  zinger: ['fries', 'mint-lemonade', 'oreo'],
+  smash: ['fries', 'strawberry'],
+  club: ['fries', 'mint-lemonade'],
+  'chicken-wrap': ['fries', 'lassi'],
+  karahi: ['naan', 'lassi', 'gulab-jamun'],
+  'mutton-karahi': ['naan', 'lassi'],
+  biryani: ['mint-lemonade', 'kheer'],
+  tikka: ['naan', 'mint-lemonade'],
+  nihari: ['naan', 'karak'],
+  'halwa-puri': ['karak', 'lassi'],
+  alfredo: ['mint-lemonade', 'molten'],
+  'tikka-pasta': ['mint-lemonade', 'cheesecake'],
+  karak: ['gulab-jamun', 'french-toast'],
+  cappuccino: ['molten', 'cheesecake'],
+};
+
+/** Timed deals for the demo café: a happy hour, and a late-night one that runs past midnight (D-58). */
+export const DEALS: { en: string; ur: string; rateBps: number; days: string[]; from: string | null; to: string | null; categories: string[]; items: string[] }[] = [
+  { en: 'Happy hour', ur: 'ہیپی آور', rateBps: 2000, days: [], from: '15:00', to: '18:00', categories: ['shakes'], items: [] },
+  { en: 'Late-night chai', ur: 'رات کی چائے', rateBps: 1500, days: [], from: '23:00', to: '02:00', categories: [], items: ['karak', 'doodh-patti', 'kashmiri'] },
 ];

@@ -13,6 +13,7 @@ import { activeTokens, archiveArea, createTables, listAreas, listTables, revokeT
 import { countStaff, createStaff, listStaff, resetStaffPassword, setStaffActive, updateStaff } from '@/modules/identity';
 import {
   archiveCategory,
+  archiveDeal,
   archiveGroup,
   archiveItem,
   archiveStation,
@@ -22,6 +23,7 @@ import {
   loadCatalogue,
   publishPreview,
   saveCategory,
+  saveDeal,
   saveGroup,
   saveItem,
   saveOverride,
@@ -61,7 +63,7 @@ export const managementOps = {
     input: none,
     run: async (ctx) => {
       const [c, off, versions] = await Promise.all([loadCatalogue(ctx), soldOutIds(ctx), listVersions(ctx, 5)]);
-      return { ...c, items: c.items.map((i) => ({ ...i, images: imageUrls(i.imagePath) })), stations: c.stations.map((s) => ({ ...s, name: s.name ?? '' })), soldOut: [...off], versions };
+      return { ...c, items: c.items.map((i) => ({ ...i, images: imageUrls(i.imagePath) })), stations: c.stations.map((s) => ({ ...s, name: s.name ?? '' })), pairings: c.pairings ?? [], deals: c.deals ?? [], dealTargets: c.dealTargets ?? [], soldOut: [...off], versions };
     },
   }),
   'menu.saveCategory': branchOp({
@@ -94,11 +96,34 @@ export const managementOps = {
       sortOrder: z.number().int().optional(),
       variants: z.array(z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), pricePaisa: paisa, isDefault: z.boolean().optional() })).max(12).default([]),
       modifierGroupIds: z.array(id).max(12).default([]),
+      compareAtPaisa: paisa.positive().nullish(),
+      pairedItemIds: z.array(id).max(3).optional(),
     }),
     refs: { id: 'item', categoryId: 'category' },
     run: async (ctx, { branchOnly, ...i }) => ({ id: (await saveItem(ctx, { ...i, branchId: branchOnly ? ctx.branchId : null, urduIsDraft: false })).id }),
   }),
   'menu.archiveItem': branchOp({ kind: 'command', permission: 'menu.edit', input: z.object({ id }), refs: { id: 'item' }, run: async (ctx, i) => void (await archiveItem(ctx, i.id)) }),
+  'menu.saveDeal': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    module: 'deals',
+    input: z.object({
+      id: id.optional(),
+      branchOnly: z.boolean().default(false),
+      nameEn: name,
+      nameUr: optText(120),
+      rateBps: z.number().int().min(100).max(9000),
+      days: z.array(z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])).max(7).default([]),
+      fromTime: hhmm.nullable(),
+      toTime: hhmm.nullable(),
+      active: z.boolean(),
+      itemIds: z.array(id).max(200).default([]),
+      categoryIds: z.array(id).max(50).default([]),
+    }),
+    refs: { id: 'deal' },
+    run: async (ctx, { branchOnly, ...i }) => ({ id: (await saveDeal(ctx, { ...i, branchId: branchOnly ? ctx.branchId : null })).id }),
+  }),
+  'menu.archiveDeal': branchOp({ kind: 'command', permission: 'menu.edit', module: 'deals', input: z.object({ id }), refs: { id: 'deal' }, run: async (ctx, i) => void (await archiveDeal(ctx, i.id)) }),
   'menu.itemImage': branchOp({
     kind: 'command',
     permission: 'menu.edit',

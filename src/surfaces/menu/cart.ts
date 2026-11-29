@@ -66,12 +66,14 @@ export function useCart(storageKey: string) {
   const setQuantity = useCallback((key: string, quantity: number) => setState((s) => ({ ...s, lines: quantity <= 0 ? s.lines.filter((l) => l.key !== key) : s.lines.map((l) => (l.key === key ? { ...l, quantity } : l)) })), []);
   const setNote = useCallback((note: string) => setState((s) => ({ ...s, note })), []);
   const clear = useCallback(() => setState(empty()), []);
-  /** After PRICE_CHANGED the guest sees and accepts today's prices. */
-  const acceptPrices = useCallback((menu: MenuSnapshot) => {
+  /** After PRICE_CHANGED the guest sees and accepts today's prices: the server's where it said them, else priced now. */
+  const acceptPrices = useCallback((menu: MenuSnapshot, fromServer: { index: number; nowPaisa: number }[] = []) => {
+    const said = new Map(fromServer.map((c) => [c.index, c.nowPaisa]));
     setState((s) => ({
       ...s,
-      lines: s.lines.map((l) => {
-        const r = priceLine(menu, l);
+      lines: s.lines.map((l, i) => {
+        if (said.has(i)) return { ...l, seenUnitPaisa: said.get(i)! };
+        const r = priceLine(menu, l, new Date());
         return r.ok ? { ...l, seenUnitPaisa: r.line.unitPaisa } : l;
       }),
     }));

@@ -2,6 +2,7 @@ import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import { db, one, type Conn, type Tx } from '@/core/db';
+import { notFound } from '@/core/errors';
 import { requireBranch, staffId, type TenantContext } from '@/core/tenant';
 import type { Catalogue, MenuSnapshot } from './domain/snapshot';
 import {
@@ -10,6 +11,9 @@ import {
   itemModifierGroups,
   kitchenStations,
   menuCategories,
+  menuDeals,
+  menuDealTargets,
+  menuItemPairings,
   menuItems,
   menuItemVariants,
   menuVersions,
@@ -23,7 +27,7 @@ const here = (ctx: TenantContext, col: typeof menuItems.branchId | typeof menuCa
 /** The whole draft catalogue of an org, limited to one branch when the context has one. */
 export async function loadCatalogue(ctx: TenantContext, conn: Conn = db()): Promise<Catalogue> {
   const o = ctx.orgId;
-  const [categories, items, variants, groups, options, itemGroups, overrides, stations, routes] = await Promise.all([
+  const [categories, items, variants, groups, options, itemGroups, overrides, stations, routes, pairings, deals, dealTargets] = await Promise.all([
     conn.select().from(menuCategories).where(and(eq(menuCategories.orgId, o), isNull(menuCategories.archivedAt), here(ctx, menuCategories.branchId))).orderBy(asc(menuCategories.sortOrder), asc(menuCategories.createdAt)),
     conn.select().from(menuItems).where(and(eq(menuItems.orgId, o), isNull(menuItems.archivedAt), here(ctx, menuItems.branchId))).orderBy(asc(menuItems.sortOrder), asc(menuItems.createdAt)),
     conn.select().from(menuItemVariants).where(and(eq(menuItemVariants.orgId, o), isNull(menuItemVariants.archivedAt))),
@@ -33,6 +37,13 @@ export async function loadCatalogue(ctx: TenantContext, conn: Conn = db()): Prom
     ctx.branchId ? conn.select().from(branchItemOverrides).where(and(eq(branchItemOverrides.orgId, o), eq(branchItemOverrides.branchId, ctx.branchId))) : Promise.resolve([]),
     ctx.branchId ? listStations(ctx, conn) : Promise.resolve([]),
     ctx.branchId ? conn.select().from(stationRoutes).where(and(eq(stationRoutes.orgId, o), eq(stationRoutes.branchId, ctx.branchId))) : Promise.resolve([]),
+    conn.select().from(menuItemPairings).where(eq(menuItemPairings.orgId, o)),
+    conn
+      .select()
+      .from(menuDeals)
+      .where(and(eq(menuDeals.orgId, o), isNull(menuDeals.archivedAt), ctx.branchId ? or(isNull(menuDeals.branchId), eq(menuDeals.branchId, ctx.branchId)) : undefined))
+      .orderBy(asc(menuDeals.sortOrder), asc(menuDeals.createdAt)),
+    conn.select().from(menuDealTargets).where(eq(menuDealTargets.orgId, o)),
   ]);
   return {
     categories: categories.map((c) => ({ ...c, schedule: c.schedule ?? null })),
@@ -44,6 +55,9 @@ export async function loadCatalogue(ctx: TenantContext, conn: Conn = db()): Prom
     overrides: overrides.map((x) => ({ ...x, variantPrices: x.variantPrices ?? null })),
     stations,
     routes,
+    pairings,
+    deals,
+    dealTargets,
   };
 }
 
@@ -98,6 +112,9 @@ export interface ItemInput {
   urduIsDraft?: boolean;
   variants?: VariantInput[];
   modifierGroupIds?: string[];
+  compareAtPaisa?: number | null;
+  /** "Goes well with", best first; at most three (D-58). */
+  pairedItemIds?: string[];
 }
 
 export async function getItem(ctx: TenantContext, id: string, conn: Conn = db()) {
@@ -108,7 +125,7 @@ export async function getItem(ctx: TenantContext, id: string, conn: Conn = db())
 export async function saveItem(tx: Tx, ctx: TenantContext, i: ItemInput, at: Date) {
   // Composite FKs would refuse a foreign category too; this gives a clean NOT_FOUND.
   one(await tx.select({ id: menuCategories.id }).from(menuCategories).where(and(eq(menuCategories.orgId, ctx.orgId), eq(menuCategories.id, i.categoryId))), 'Category not found');
-  const { id, variants, modifierGroupIds, ...rest } = i;
+  const { id, variants, modifierGroupIds, pairedItemIds, ...rest } = i;
   const values = {
     ...rest,
     branchId: i.branchId ?? null,
@@ -136,11 +153,23 @@ export async function saveItem(tx: Tx, ctx: TenantContext, i: ItemInput, at: Dat
       else await tx.insert(menuItemVariants).values({ orgId: ctx.orgId, itemId: item.id, ...vals });
     }
   }
+  if (pairedItemIds) await setPairings(tx, ctx, item.id, pairedItemIds);
   if (modifierGroupIds) {
     await tx.delete(itemModifierGroups).where(and(eq(itemModifierGroups.orgId, ctx.orgId), eq(itemModifierGroups.itemId, item.id)));
     if (modifierGroupIds.length) await tx.insert(itemModifierGroups).values([...new Set(modifierGroupIds)].map((groupId, sortOrder) => ({ orgId: ctx.orgId, itemId: item.id, groupId, sortOrder })));
   }
   return item;
+}
+
+/** "Goes well with" for one item: replaces the list, best first, at most three (D-58). */
+export async function setPairings(tx: Tx, ctx: TenantContext, itemId: string, ids: string[]) {
+  const wanted = [...new Set(ids)].filter((x) => x !== itemId).slice(0, 3);
+  if (wanted.length) {
+    const found = await tx.select({ id: menuItems.id }).from(menuItems).where(and(eq(menuItems.orgId, ctx.orgId), inArray(menuItems.id, wanted), isNull(menuItems.archivedAt)));
+    if (found.length !== wanted.length) throw notFound('Paired item not found');
+  }
+  await tx.delete(menuItemPairings).where(and(eq(menuItemPairings.orgId, ctx.orgId), eq(menuItemPairings.itemId, itemId)));
+  if (wanted.length) await tx.insert(menuItemPairings).values(wanted.map((pairedItemId, sortOrder) => ({ orgId: ctx.orgId, itemId, pairedItemId, sortOrder })));
 }
 
 export async function archiveItem(tx: Tx, ctx: TenantContext, id: string, at: Date) {
@@ -153,6 +182,44 @@ export async function setItemImage(tx: Tx, ctx: TenantContext, id: string, image
 
 export async function bulkPrices(tx: Tx, ctx: TenantContext, changes: { itemId: string; basePricePaisa: number }[]) {
   for (const c of changes) one(await tx.update(menuItems).set({ basePricePaisa: c.basePricePaisa }).where(and(eq(menuItems.orgId, ctx.orgId), eq(menuItems.id, c.itemId))).returning({ id: menuItems.id }), 'Item not found');
+}
+
+// ── Timed deals (D-58) ──────────────────────────────────────────────────────
+export interface DealInput {
+  id?: string;
+  branchId?: string | null;
+  nameEn: string;
+  nameUr?: string | null;
+  rateBps: number;
+  days: string[];
+  fromTime: string | null;
+  toTime: string | null;
+  active: boolean;
+  itemIds: string[];
+  categoryIds: string[];
+}
+export async function saveDeal(tx: Tx, ctx: TenantContext, i: DealInput) {
+  const items = [...new Set(i.itemIds)];
+  const cats = [...new Set(i.categoryIds)];
+  if (items.length) {
+    const found = await tx.select({ id: menuItems.id }).from(menuItems).where(and(eq(menuItems.orgId, ctx.orgId), inArray(menuItems.id, items)));
+    if (found.length !== items.length) throw notFound('Item not found');
+  }
+  if (cats.length) {
+    const found = await tx.select({ id: menuCategories.id }).from(menuCategories).where(and(eq(menuCategories.orgId, ctx.orgId), inArray(menuCategories.id, cats)));
+    if (found.length !== cats.length) throw notFound('Category not found');
+  }
+  const values = { branchId: i.branchId ?? null, nameEn: i.nameEn, nameUr: i.nameUr || null, rateBps: i.rateBps, days: i.days, fromTime: i.fromTime, toTime: i.toTime, active: i.active };
+  const deal = i.id
+    ? one(await tx.update(menuDeals).set(values).where(and(eq(menuDeals.orgId, ctx.orgId), eq(menuDeals.id, i.id), isNull(menuDeals.archivedAt))).returning(), 'Deal not found')
+    : (await tx.insert(menuDeals).values({ orgId: ctx.orgId, ...values }).returning())[0];
+  await tx.delete(menuDealTargets).where(and(eq(menuDealTargets.orgId, ctx.orgId), eq(menuDealTargets.dealId, deal.id)));
+  const targets = [...items.map((itemId) => ({ itemId, categoryId: null })), ...cats.map((categoryId) => ({ itemId: null, categoryId }))];
+  if (targets.length) await tx.insert(menuDealTargets).values(targets.map((t) => ({ orgId: ctx.orgId, dealId: deal.id, ...t })));
+  return deal;
+}
+export async function archiveDeal(tx: Tx, ctx: TenantContext, id: string, at: Date) {
+  return one(await tx.update(menuDeals).set({ archivedAt: at, active: false }).where(and(eq(menuDeals.orgId, ctx.orgId), eq(menuDeals.id, id))).returning(), 'Deal not found');
 }
 
 // ── Modifier groups ─────────────────────────────────────────────────────────

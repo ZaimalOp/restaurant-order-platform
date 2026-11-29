@@ -185,8 +185,9 @@ export async function draftBill(tx: Tx, ctx: TenantContext, i: { visitId: string
         billId: draftId,
         orderId: order.id,
         orderItemId: item.id,
-        descriptionEn: [item.nameEn, item.variantNameEn, item.modifiers.map((m) => m.optionNameEn).join(', ')].filter(Boolean).join(' · '),
-        descriptionUr: item.nameUr ? [item.nameUr, item.variantNameUr ?? item.variantNameEn, item.modifiers.map((m) => m.optionNameUr ?? m.optionNameEn).join('، ')].filter(Boolean).join(' · ') : null,
+        // A timed deal shows on the line itself, so the lower price explains itself on the receipt (D-58).
+        descriptionEn: [item.nameEn, item.variantNameEn, item.modifiers.map((m) => m.optionNameEn).join(', '), item.dealNameEn].filter(Boolean).join(' · '),
+        descriptionUr: item.nameUr ? [item.nameUr, item.variantNameUr ?? item.variantNameEn, item.modifiers.map((m) => m.optionNameUr ?? m.optionNameEn).join('، '), item.dealNameUr ?? item.dealNameEn].filter(Boolean).join(' · ') : null,
         quantity: item.quantity,
         unitPricePaisa: item.unitPricePaisa,
         lineTotalPaisa: item.unitPricePaisa * item.quantity,

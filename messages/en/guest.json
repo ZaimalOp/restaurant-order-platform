@@ -165,5 +165,11 @@
   "picks": "House picks",
   "feedbackSorry": "We're sorry it wasn't right. We've told the team, and someone will come to your table.",
   "reviewAsk": "Would you also share your visit on Google? It helps us a lot.",
-  "reviewButton": "Write a Google review"
+  "reviewButton": "Write a Google review",
+  "save": "Save {amount}",
+  "wasPrice": "Was",
+  "dealBanner": "{name}: {percent}% off",
+  "dealUntil": "until {time}",
+  "pairsItem": "Goes well with",
+  "pairsCart": "Goes well with your order"
 }

@@ -185,6 +185,13 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           canOrder={canOrder}
           noteMax={state.ordering.notes}
           maxQty={state.ordering.maxQty}
+          soldOutIds={soldOut}
+          onOpen={(id) => {
+            const found = findItem(menu.menu as unknown as MenuSnapshot, id) as MenuItemView | undefined;
+            if (!found) return;
+            setEditing(null);
+            setItem(found);
+          }}
           onClose={() => {
             setItem(null);
             setEditing(null);
@@ -217,6 +224,13 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
             if (!found) return;
             setCartOpen(false);
             setEditing(line);
+            setItem(found);
+          }}
+          onSuggest={(id) => {
+            const found = findItem(menu.menu as unknown as MenuSnapshot, id) as MenuItemView | undefined;
+            if (!found) return;
+            setCartOpen(false);
+            setEditing(null);
             setItem(found);
           }}
           onPlaced={(n, pending) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type CSSProperties } from 'react';
 
@@ -8,7 +8,7 @@ import { Roll } from '@/components/motion';
 import { Button, cn, Field, Sheet, Stepper, Textarea } from '@/components/ui';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
-import { priceLine, type MenuSnapshot } from '@/modules/menu/client';
+import { dealPrice, findItem, priceLine, type MenuSnapshot } from '@/modules/menu/client';
 import { ItemBadges, Photo, type MenuItemView } from './browser';
 import type { CartEntry } from './cart';
 
@@ -23,6 +23,8 @@ export function ItemSheet({
   maxQty,
   onClose,
   onSubmit,
+  onOpen,
+  soldOutIds,
 }: {
   menu: MenuSnapshot;
   item: MenuItemView | null;
@@ -33,10 +35,13 @@ export function ItemSheet({
   maxQty: number;
   onClose: () => void;
   onSubmit: (line: Omit<CartEntry, 'key'>) => void;
+  /** Opens another item: shown as "Goes well with" when given (D-58). */
+  onOpen?: (itemId: string) => void;
+  soldOutIds?: ReadonlySet<string>;
 }) {
   return (
     <Sheet open={item !== null} onOpenChange={(o) => !o && onClose()} title={item ? <ItemTitle item={item} /> : null}>
-      {item ? <Form key={initial?.key ?? item.id} menu={menu} item={item} initial={initial} soldOut={soldOut} canOrder={canOrder} noteMax={noteMax} maxQty={maxQty} onSubmit={onSubmit} /> : null}
+      {item ? <Form key={initial?.key ?? item.id} menu={menu} item={item} initial={initial} soldOut={soldOut} canOrder={canOrder} noteMax={noteMax} maxQty={maxQty} onSubmit={onSubmit} onOpen={initial ? undefined : onOpen} soldOutIds={soldOutIds} /> : null}
     </Sheet>
   );
 }
@@ -46,7 +51,7 @@ function ItemTitle({ item }: { item: MenuItemView }) {
   return <>{pick(locale, item.nameEn, item.nameUr)}</>;
 }
 
-function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmit }: { menu: MenuSnapshot; item: MenuItemView; initial?: CartEntry | null; soldOut: boolean; canOrder: boolean; noteMax: number; maxQty: number; onSubmit: (line: Omit<CartEntry, 'key'>) => void }) {
+function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmit, onOpen, soldOutIds }: { menu: MenuSnapshot; item: MenuItemView; initial?: CartEntry | null; soldOut: boolean; canOrder: boolean; noteMax: number; maxQty: number; onSubmit: (line: Omit<CartEntry, 'key'>) => void; onOpen?: (itemId: string) => void; soldOutIds?: ReadonlySet<string> }) {
   const locale = useLocale();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
@@ -56,9 +61,18 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
   const [note, setNote] = useState(initial?.note ?? '');
   const [tried, setTried] = useState(false);
 
-  const priced = priceLine(menu, { itemId: item.id, variantId, optionIds: options });
-  const base = item.variants.find((v) => v.id === variantId)?.pricePaisa ?? item.pricePaisa;
+  const [now] = useState(() => new Date());
+  const priced = priceLine(menu, { itemId: item.id, variantId, optionIds: options }, now);
+  const deal = priced.ok ? priced.line.deal : null;
+  const list = item.variants.find((v) => v.id === variantId)?.pricePaisa ?? item.pricePaisa;
+  const base = deal ? dealPrice(list, deal.rateBps) : list;
   const unit = priced.ok ? priced.line.unitPaisa : base + item.groups.flatMap((g) => g.options).filter((o) => options.includes(o.id)).reduce((s, o) => s + o.deltaPaisa, 0);
+  const was = deal ? list : !item.variants.length && item.compareAtPaisa && item.compareAtPaisa > list ? item.compareAtPaisa : null;
+  const pairs = onOpen
+    ? (item.pairs ?? [])
+        .map((id) => findItem(menu, id) as MenuItemView | undefined)
+        .filter((x): x is MenuItemView => x !== undefined && !soldOutIds?.has(x.id))
+    : [];
   const missing = !priced.ok && priced.problem === 'TOO_FEW_OPTIONS' ? priced.groupId : null;
 
   function toggle(groupId: string, optionId: string, max: number, min: number) {
@@ -94,6 +108,17 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
             <span className="font-display text-2xl font-extrabold tnum">
               <Roll>{formatPaisa(base, locale)}</Roll>
             </span>
+            {was ? (
+              <s className="text-muted tnum">
+                <span className="sr-only">{t('wasPrice')} </span>
+                {formatPaisa(was, locale)}
+              </s>
+            ) : null}
+            {deal ? (
+              <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{pick(locale, deal.nameEn, deal.nameUr)}</span>
+            ) : was ? (
+              <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{t('save', { amount: formatPaisa(was - base, locale) })}</span>
+            ) : null}
             <ItemBadges item={item} />
             {item.prepMinutes ? <span className="text-sm text-muted">{t('estimateTime', { n: item.prepMinutes })}</span> : null}
           </div>
@@ -153,6 +178,24 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
             </fieldset>
           );
         })}
+
+        {pairs.length ? (
+          <section aria-labelledby={`pairs-${item.id}`}>
+            <h3 id={`pairs-${item.id}`} className="mb-2 font-bold">
+              {t('pairsItem')}
+            </h3>
+            <div className="grid gap-2">
+              {pairs.map((p, n) => (
+                <button key={p.id} type="button" onClick={() => onOpen?.(p.id)} style={{ '--i': n + 3 } as CSSProperties} className="enter press flex min-h-13 items-center gap-3 rounded-2xl border border-line px-3 text-start">
+                  {p.images ? <Photo images={p.images} alt="" sizes="48px" className="size-11 shrink-0 rounded-xl" /> : null}
+                  <span className="flex-1 font-medium">{pick(locale, p.nameEn, p.nameUr)}</span>
+                  <span className="text-muted tnum">{formatPaisa(p.pricePaisa, locale)}</span>
+                  <Plus className="size-5 text-brand-strong" aria-hidden />
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {canOrder && noteMax > 0 ? (
           <Field label={t('noteLabel')} hint={`${note.length}/${noteMax}`}>

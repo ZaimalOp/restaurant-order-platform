@@ -1,4 +1,5 @@
-import { hhmmToMinutes, localParts } from '@/core/time';
+import { bps } from '@/core/money';
+import { hhmmToMinutes, localParts, type Weekday } from '@/core/time';
 
 /** Published menu snapshot: fully resolved for one branch. Safe in the browser. */
 export interface SnapVariant {
@@ -42,6 +43,22 @@ export interface SnapItem {
   stationId: string;
   variants: SnapVariant[];
   groups: SnapGroup[];
+  /** Meal-deal "normal price" (D-58). Absent in menus published before it existed. */
+  compareAtPaisa?: number | null;
+  /** "Goes well with": other item ids, best first. */
+  pairs?: string[];
+}
+/** A timed deal such as a happy hour (D-58). Days and times are in the branch's time zone. */
+export interface SnapDeal {
+  id: string;
+  nameEn: string;
+  nameUr: string | null;
+  rateBps: number;
+  itemIds: string[];
+  categoryIds: string[];
+  days: Weekday[];
+  from: string | null;
+  to: string | null;
 }
 export interface SnapCategory {
   id: string;
@@ -53,6 +70,9 @@ export interface MenuSnapshot {
   v: 1;
   categories: SnapCategory[];
   items: SnapItem[];
+  deals?: SnapDeal[];
+  /** The branch's time zone when published, for deal hours. */
+  tz?: string;
 }
 
 // ── Resolution from draft catalogue ─────────────────────────────────────────
@@ -77,6 +97,7 @@ export interface Catalogue {
     prepMinutesEstimate: number | null;
     sortOrder: number;
     urduIsDraft?: boolean;
+    compareAtPaisa?: number | null;
   }[];
   variants: { id: string; itemId: string; nameEn: string; nameUr: string | null; pricePaisa: number; isDefault: boolean; sortOrder: number }[];
   groups: { id: string; nameEn: string; nameUr: string | null; minSelect: number; maxSelect: number; required: boolean }[];
@@ -85,6 +106,9 @@ export interface Catalogue {
   overrides: { itemId: string; pricePaisa: number | null; variantPrices: Record<string, number> | null; hidden: boolean }[];
   stations: { id: string; name?: string; isDefault: boolean; sortOrder: number }[];
   routes: { categoryId: string | null; itemId: string | null; stationId: string }[];
+  pairings?: { itemId: string; pairedItemId: string; sortOrder: number }[];
+  deals?: { id: string; branchId: string | null; nameEn: string; nameUr: string | null; rateBps: number; days: string[]; fromTime: string | null; toTime: string | null; active: boolean; sortOrder: number }[];
+  dealTargets?: { dealId: string; itemId: string | null; categoryId: string | null }[];
 }
 
 /** Item route → category route → branch default station (§7.2). */
@@ -98,7 +122,7 @@ export function resolveStation(c: Pick<Catalogue, 'routes' | 'stations'>, itemId
   return fallback?.id ?? null;
 }
 
-export function resolveSnapshot(c: Catalogue, branchId: string): MenuSnapshot {
+export function resolveSnapshot(c: Catalogue, branchId: string, tz?: string): MenuSnapshot {
   const here = (x: { branchId: string | null }) => x.branchId === null || x.branchId === branchId;
   const bySort = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder;
   const overrides = new Map(c.overrides.map((o) => [o.itemId, o]));
@@ -133,6 +157,11 @@ export function resolveSnapshot(c: Catalogue, branchId: string): MenuSnapshot {
       prepMinutes: i.prepMinutesEstimate,
       stationId,
       variants,
+      compareAtPaisa: i.compareAtPaisa ?? null,
+      pairs: (c.pairings ?? [])
+        .filter((p) => p.itemId === i.id)
+        .sort(bySort)
+        .map((p) => p.pairedItemId),
       groups: c.itemGroups
         .filter((g) => g.itemId === i.id && groups.has(g.groupId))
         .sort(bySort)
@@ -153,8 +182,54 @@ export function resolveSnapshot(c: Catalogue, branchId: string): MenuSnapshot {
     .sort(bySort)
     .map((x) => ({ id: x.id, nameEn: x.nameEn, nameUr: x.nameUr, schedule: x.schedule }));
   const shown = new Set(categories.map((x) => x.id));
-  return { v: 1, categories, items: items.filter((i) => shown.has(i.categoryId)) };
+  const live = items.filter((i) => shown.has(i.categoryId));
+  const liveIds = new Set(live.map((i) => i.id));
+  for (const i of live) i.pairs = (i.pairs ?? []).filter((id) => liveIds.has(id)).slice(0, 3);
+  const deals: SnapDeal[] = [];
+  for (const d of (c.deals ?? []).filter((x) => x.active && here(x)).sort(bySort)) {
+    const targets = (c.dealTargets ?? []).filter((t) => t.dealId === d.id);
+    const itemIds = targets.map((t) => t.itemId).filter((x): x is string => Boolean(x && liveIds.has(x)));
+    const categoryIds = targets.map((t) => t.categoryId).filter((x): x is string => Boolean(x && shown.has(x)));
+    if (!itemIds.length && !categoryIds.length) continue; // nothing left on the menu for it
+    deals.push({ id: d.id, nameEn: d.nameEn, nameUr: d.nameUr, rateBps: d.rateBps, itemIds, categoryIds, days: d.days as Weekday[], from: d.fromTime, to: d.toTime });
+  }
+  return { v: 1, categories, items: live, ...(deals.length ? { deals } : {}), ...(tz ? { tz } : {}) };
 }
+
+// ── Timed deals (D-58): the same code in the browser and on the server ─────
+const PREVIOUS: Record<Weekday, Weekday> = { mon: 'sun', tue: 'mon', wed: 'tue', thu: 'wed', fri: 'thu', sat: 'fri', sun: 'sat' };
+
+/** Is the deal on at this moment? A window past midnight belongs to the day it started. */
+export function isDealOn(d: Pick<SnapDeal, 'days' | 'from' | 'to'>, at: Date, timeZone: string): boolean {
+  const p = localParts(at, timeZone);
+  if (!d.from || !d.to) return d.days.length === 0 || d.days.includes(p.weekday);
+  const from = hhmmToMinutes(d.from);
+  const to = hhmmToMinutes(d.to);
+  if (from === to) return false;
+  const day = (w: Weekday) => d.days.length === 0 || d.days.includes(w);
+  if (to > from) return p.minutes >= from && p.minutes < to && day(p.weekday);
+  if (p.minutes >= from) return day(p.weekday);
+  return p.minutes < to && day(PREVIOUS[p.weekday]);
+}
+
+/** The best deal on this item right now, if any. */
+export function dealFor(menu: MenuSnapshot, item: Pick<SnapItem, 'id' | 'categoryId'>, at: Date): SnapDeal | null {
+  const tz = menu.tz ?? 'Asia/Karachi';
+  let best: SnapDeal | null = null;
+  for (const d of menu.deals ?? []) {
+    if (!d.itemIds.includes(item.id) && !d.categoryIds.includes(item.categoryId)) continue;
+    if (isDealOn(d, at, tz) && (!best || d.rateBps > best.rateBps)) best = d;
+  }
+  return best;
+}
+
+/** Deals that are on now, for the banner on the menu. */
+export function dealsOn(menu: MenuSnapshot, at: Date): SnapDeal[] {
+  const tz = menu.tz ?? 'Asia/Karachi';
+  return (menu.deals ?? []).filter((d) => isDealOn(d, at, tz));
+}
+
+export const dealPrice = (unitPaisa: number, rateBps: number): number => unitPaisa - bps(unitPaisa, rateBps);
 
 // ── Publish diff ────────────────────────────────────────────────────────────
 export interface MenuDiff {
@@ -198,13 +273,17 @@ export interface PricedLine {
   variant: SnapVariant | null;
   options: { group: SnapGroup; option: SnapOption }[];
   unitPaisa: number;
+  /** Price before a timed deal; null when no deal applied. */
+  listUnitPaisa: number | null;
+  deal: SnapDeal | null;
 }
 
 export function findItem(menu: MenuSnapshot, id: string): SnapItem | undefined {
   return menu.items.find((i) => i.id === id);
 }
 
-export function priceLine(menu: MenuSnapshot, line: Pick<LineChoice, 'itemId' | 'variantId' | 'optionIds'>): { ok: true; line: PricedLine } | { ok: false; problem: LineProblem; groupId?: string } {
+/** Prices one line. With a moment, a timed deal that is on then lowers the whole unit price (D-58). */
+export function priceLine(menu: MenuSnapshot, line: Pick<LineChoice, 'itemId' | 'variantId' | 'optionIds'>, at?: Date): { ok: true; line: PricedLine } | { ok: false; problem: LineProblem; groupId?: string } {
   const item = findItem(menu, line.itemId);
   if (!item) return { ok: false, problem: 'NOT_ON_MENU' };
   let variant: SnapVariant | null = null;
@@ -224,8 +303,10 @@ export function priceLine(menu: MenuSnapshot, line: Pick<LineChoice, 'itemId' | 
     options.push(...chosen.map((option) => ({ group, option })));
   }
   if (wanted.size) return { ok: false, problem: 'OPTION_UNKNOWN' };
-  const unitPaisa = Math.max(0, (variant?.pricePaisa ?? item.pricePaisa) + options.reduce((s, o) => s + o.option.deltaPaisa, 0));
-  return { ok: true, line: { item, variant, options, unitPaisa } };
+  const list = Math.max(0, (variant?.pricePaisa ?? item.pricePaisa) + options.reduce((s, o) => s + o.option.deltaPaisa, 0));
+  const deal = at ? dealFor(menu, item, at) : null;
+  const unitPaisa = deal ? dealPrice(list, deal.rateBps) : list;
+  return { ok: true, line: { item, variant, options, unitPaisa, listUnitPaisa: deal && unitPaisa !== list ? list : null, deal: deal && unitPaisa !== list ? deal : null } };
 }
 
 export function isCategoryOpen(c: Pick<SnapCategory, 'schedule'>, at: Date, timeZone: string): boolean {
@@ -242,6 +323,25 @@ export function fromPrice(i: SnapItem): { paisa: number; isFrom: boolean } {
   const prices = i.variants.map((v) => v.pricePaisa);
   const min = Math.min(...prices);
   return { paisa: min, isFrom: prices.some((p) => p !== min) };
+}
+
+/** The price a guest sees on a card now: a deal price with the old one struck through, or a meal deal's saving. */
+export interface ShownPrice {
+  paisa: number;
+  isFrom: boolean;
+  /** Struck-through price, when there is one. */
+  wasPaisa: number | null;
+  deal: SnapDeal | null;
+}
+export function shownPrice(menu: Pick<MenuSnapshot, 'deals' | 'tz'>, item: SnapItem, at: Date): ShownPrice {
+  const base = fromPrice(item);
+  const deal = dealFor(menu as MenuSnapshot, item, at);
+  if (deal) {
+    const paisa = dealPrice(base.paisa, deal.rateBps);
+    if (paisa !== base.paisa) return { paisa, isFrom: base.isFrom, wasPaisa: base.paisa, deal };
+  }
+  const was = !item.variants.length && item.compareAtPaisa && item.compareAtPaisa > base.paisa ? item.compareAtPaisa : null;
+  return { ...base, wasPaisa: was, deal: null };
 }
 
 // ── Search across English, Urdu and Roman-Urdu aliases ──────────────────────

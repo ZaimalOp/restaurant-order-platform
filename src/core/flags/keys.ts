@@ -16,6 +16,7 @@ export const FLAG_KEYS = [
   'ai.voice',
   'analytics.reports',
   'guest.feedback',
+  'menu.deals',
   'branches.multi',
   'notifications.external',
 ] as const;

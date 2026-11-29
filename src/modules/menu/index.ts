@@ -1,6 +1,7 @@
 export * from './client';
 export {
   archiveCategory,
+  archiveDeal,
   archiveGroup,
   archiveItem,
   archiveStation,
@@ -11,6 +12,7 @@ export {
   getMenuVersion,
   publishPreview,
   saveCategory,
+  saveDeal,
   saveGroup,
   saveItem,
   saveOverride,
@@ -29,6 +31,8 @@ export {
   listVersions,
   loadCatalogue,
   saveCategory as saveCategoryTx,
+  saveDeal as saveDealTx,
+  setPairings as setPairingsTx,
   saveGroup as saveGroupTx,
   saveItem as saveItemTx,
   saveOverride as saveOverrideTx,
@@ -36,6 +40,7 @@ export {
   setAvailability as setAvailabilityRaw,
   setRoute as setRouteTx,
   type CategoryInput,
+  type DealInput,
   type GroupInput,
   type ItemInput,
 } from './repo';

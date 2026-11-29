@@ -1,6 +1,6 @@
 'use client';
 
-import { Flame, Leaf, Plus, Search, X } from 'lucide-react';
+import { Flame, Leaf, Plus, Search, Tag, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -9,7 +9,7 @@ import { cn, EmptyState } from '@/components/ui';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
 import { clock } from '@/core/time';
-import { fromPrice, isCategoryOpen, searchItems, type MenuSnapshot, type SnapItem } from '@/modules/menu/client';
+import { dealsOn, fromPrice, isCategoryOpen, searchItems, shownPrice, type MenuSnapshot, type ShownPrice, type SnapItem } from '@/modules/menu/client';
 
 /** Menu list shared by the guest app and staff order entry. */
 export type MenuItemView = SnapItem & { images?: { s: string; m: string; l: string } | null };
@@ -49,11 +49,11 @@ export function ItemBadges({ item }: { item: SnapItem }) {
   );
 }
 
-export function ItemCard({ item, soldOut, closed, onPick, dense }: { item: MenuItemView; soldOut: boolean; closed?: string | null; onPick: (i: MenuItemView) => void; dense?: boolean }) {
+export function ItemCard({ item, soldOut, closed, onPick, dense, shown }: { item: MenuItemView; soldOut: boolean; closed?: string | null; onPick: (i: MenuItemView) => void; dense?: boolean; shown?: ShownPrice }) {
   const locale = useLocale();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
-  const { paisa, isFrom } = fromPrice(item);
+  const { paisa, isFrom, wasPaisa, deal } = shown ?? { ...fromPrice(item), wasPaisa: null, deal: null };
   const name = pick(locale, item.nameEn, item.nameUr);
   const description = pick(locale, item.descriptionEn, item.descriptionUr);
   const price = formatPaisa(paisa, locale);
@@ -69,6 +69,17 @@ export function ItemCard({ item, soldOut, closed, onPick, dense }: { item: MenuI
         {description && !dense ? <span className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted">{description}</span> : null}
         <span className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2">
           <span className={cn('font-bold tnum', dense || 'text-lg text-brand-strong')}>{isFrom ? t('from', { price }) : price}</span>
+          {wasPaisa ? (
+            <s className="text-sm text-muted tnum">
+              <span className="sr-only">{t('wasPrice')} </span>
+              {formatPaisa(wasPaisa, locale)}
+            </s>
+          ) : null}
+          {deal ? (
+            <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{pick(locale, deal.nameEn, deal.nameUr)}</span>
+          ) : wasPaisa ? (
+            <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{t('save', { amount: formatPaisa(wasPaisa - paisa, locale) })}</span>
+          ) : null}
           <ItemBadges item={item} />
         </span>
         {soldOut ? <span className="mt-1 text-sm font-semibold text-s-alert">{tc('soldOut')}</span> : closed ? <span className="mt-1 text-sm font-medium text-muted">{closed}</span> : null}
@@ -110,6 +121,8 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
   }, []);
 
   const found = useMemo(() => (q.trim() ? (searchItems(menu as MenuSnapshot, q) as MenuItemView[]) : null), [menu, q]);
+  const deals = dealsOn(menu as MenuSnapshot, now);
+  const shown = (i: MenuItemView) => shownPrice(menu, i, now);
   const byCategory = useMemo(() => new Map(menu.categories.map((c) => [c.id, menu.items.filter((i) => i.categoryId === c.id)])), [menu]);
 
   useEffect(() => {
@@ -146,6 +159,19 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
   return (
     <div className={footerSpace}>
       {found ? null : intro}
+      {found || !deals.length ? null : (
+        <div className="px-4 pt-3" role="note">
+          {deals.map((d) => (
+            <p key={d.id} className="enter flex items-center gap-2.5 rounded-2xl bg-s-ready-soft px-4 py-3 font-semibold text-s-ready shadow-lift-1">
+              <Tag className="size-5 shrink-0" aria-hidden />
+              <span>
+                {t('dealBanner', { name: pick(locale, d.nameEn, d.nameUr), percent: d.rateBps / 100 })}
+                {d.to ? <span className="font-normal"> · {t('dealUntil', { time: d.to })}</span> : null}
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
       <div className="sticky z-20 bg-paper" style={{ top: stickyTop }}>
         <div className="px-4 pt-3 pb-2">
           <div className="relative">
@@ -188,7 +214,7 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
         <div className="space-y-2.5 px-4 pt-3">
           {found.length === 0 ? <EmptyState icon={Search} title={t('noResults', { q })} hint={t('noResultsHint')} /> : null}
           {found.map((i) => (
-            <ItemCard key={i.id} item={i} soldOut={soldOut.has(i.id)} onPick={onPick} dense={dense} />
+            <ItemCard key={i.id} item={i} soldOut={soldOut.has(i.id)} onPick={onPick} dense={dense} shown={shown(i)} />
           ))}
         </div>
       ) : (
@@ -205,7 +231,7 @@ export function MenuBrowser({ menu, soldOut, timeZone, onPick, stickyTop = 0, de
               </div>
               <div className={cn('grid', dense ? 'gap-2.5' : 'gap-3', dense ? 'sm:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2')}>
                 {(byCategory.get(c.id) ?? []).map((i) => (
-                  <ItemCard key={i.id} item={i} soldOut={soldOut.has(i.id)} closed={closed} onPick={onPick} dense={dense} />
+                  <ItemCard key={i.id} item={i} soldOut={soldOut.has(i.id)} closed={closed} onPick={onPick} dense={dense} shown={shown(i)} />
                 ))}
               </div>
             </section>

@@ -199,7 +199,8 @@ export function validateCart(
     if (l.note && !config.ordering.allowItemNotes) throw new AppError('VALIDATION', 'Notes are switched off', { rule: 'allowItemNotes' });
     if (l.note && l.note.length > config.ordering.noteMaxLength) throw new AppError('VALIDATION', 'Note is too long', { limit: config.ordering.noteMaxLength, rule: 'noteMaxLength' });
     if (soldOut.has(l.itemId)) return void errors.push({ index, itemId: l.itemId, problem: 'SOLD_OUT' });
-    const r = priceLine(menu, l);
+    // Priced at this moment: a happy hour that is on now lowers the price (D-58).
+    const r = priceLine(menu, l, opts.at);
     if (!r.ok) return void errors.push({ index, itemId: l.itemId, problem: r.problem, groupId: r.groupId });
     const category = categories.get(r.line.item.categoryId);
     if (!opts.staff && category && !isCategoryOpen(category, opts.at, opts.timeZone)) return void errors.push({ index, itemId: l.itemId, problem: 'CATEGORY_CLOSED' });
@@ -273,6 +274,10 @@ export async function insertOrder(
         variantNameEn: priced.variant?.nameEn ?? null,
         variantNameUr: priced.variant?.nameUr ?? null,
         unitPricePaisa: priced.unitPaisa,
+        listUnitPaisa: priced.listUnitPaisa,
+        dealId: priced.deal?.id ?? null,
+        dealNameEn: priced.deal?.nameEn ?? null,
+        dealNameUr: priced.deal?.nameUr ?? null,
         quantity: cart.quantity,
         note: cart.note || null,
         stationId: priced.item.stationId,

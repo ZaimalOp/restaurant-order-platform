@@ -67,6 +67,11 @@ export const orderItems = pgTable(
     variantNameEn: text('variant_name_en'),
     variantNameUr: text('variant_name_ur'),
     unitPricePaisa: paisa('unit_price_paisa').notNull(),
+    /** Set when a timed deal lowered the price (D-58): the price before the deal, and the deal's name at the time. */
+    listUnitPaisa: paisa('list_unit_paisa'),
+    dealId: uuid('deal_id'),
+    dealNameEn: text('deal_name_en'),
+    dealNameUr: text('deal_name_ur'),
     quantity: integer('quantity').notNull(),
     note: text('note'),
     stationId: uuid('station_id').notNull(),

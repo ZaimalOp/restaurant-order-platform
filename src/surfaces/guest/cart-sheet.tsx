@@ -1,8 +1,8 @@
 'use client';
 
-import { LoaderCircle, Pencil, ShoppingBag } from 'lucide-react';
+import { LoaderCircle, Pencil, Plus, ShoppingBag } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import { Roll, useFlip } from '@/components/motion';
 import { Button, cn, EmptyState, ErrorNote, Field, Sheet, Stepper, Textarea } from '@/components/ui';
@@ -18,7 +18,7 @@ interface Placed {
   status: string;
 }
 
-export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit, onPlaced }: { token: string; open: boolean; onOpenChange: (o: boolean) => void; cart: Cart; menu: MenuSnapshot; state: State; onEdit: (l: CartEntry) => void; onPlaced: (n: number, pending: boolean) => void }) {
+export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit, onPlaced, onSuggest }: { token: string; open: boolean; onOpenChange: (o: boolean) => void; cart: Cart; menu: MenuSnapshot; state: State; onEdit: (l: CartEntry) => void; onPlaced: (n: number, pending: boolean) => void; onSuggest?: (itemId: string) => void }) {
   const t = useTranslations('guest');
   const tc = useTranslations('common');
   const te = useTranslations('errors');
@@ -54,7 +54,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
         if (code === 'PRICE_CHANGED') {
           const changed = (details?.lines as { index: number; nowPaisa: number }[]) ?? [];
           setProblems(Object.fromEntries(changed.map((c) => [cart.lines[c.index]?.key, t('newPrice', { price: formatPaisa(c.nowPaisa, locale) })])));
-          cart.acceptPrices(menu);
+          cart.acceptPrices(menu, changed);
         } else if (code === 'ITEMS_UNAVAILABLE') {
           const bad = (details?.lines as { index: number; problem: string }[]) ?? [];
           setProblems(Object.fromEntries(bad.map((c) => [cart.lines[c.index]?.key, t.has(`problem.${c.problem}`) ? t(`problem.${c.problem}`) : t('problem.NOT_ON_MENU')])));
@@ -106,7 +106,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
       <ul ref={list} className="relative divide-y divide-line">
         {cart.lines.map((l) => {
           const item = findItem(menu, l.itemId);
-          const priced = priceLine(menu, l);
+          const priced = priceLine(menu, l, new Date());
           const name = item ? pick(locale, item.nameEn, item.nameUr) : '';
           const detail = priced.ok ? [priced.line.variant ? pick(locale, priced.line.variant.nameEn, priced.line.variant.nameUr) : null, ...priced.line.options.map((o) => pick(locale, o.option.nameEn, o.option.nameUr))].filter(Boolean).join(locale === 'ur' ? '، ' : ', ') : '';
           return (
@@ -133,11 +133,43 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
           );
         })}
       </ul>
+      {onSuggest ? <Suggestions menu={menu} cart={cart} soldOut={state.soldOut} onPick={onSuggest} /> : null}
       {cart.lines.length && state.ordering.notes > 0 ? (
         <Field label={t('orderNote')} className="mt-3">
           {(p) => <Textarea {...p} rows={2} maxLength={state.ordering.notes} value={cart.note} disabled={busy} onChange={(e) => cart.setNote(e.target.value)} />}
         </Field>
       ) : null}
     </Sheet>
+  );
+}
+
+/** "Goes well with your order" (D-58): what the restaurant paired with dishes in the cart, not already in it. */
+function Suggestions({ menu, cart, soldOut, onPick }: { menu: MenuSnapshot; cart: Cart; soldOut: string[]; onPick: (itemId: string) => void }) {
+  const t = useTranslations('guest');
+  const locale = useLocale();
+  const inCart = new Set(cart.lines.map((l) => l.itemId));
+  const off = new Set(soldOut);
+  const ids: string[] = [];
+  for (const l of cart.lines) for (const p of findItem(menu, l.itemId)?.pairs ?? []) if (!inCart.has(p) && !off.has(p) && !ids.includes(p)) ids.push(p);
+  const items = ids
+    .slice(0, 4)
+    .map((id) => findItem(menu, id))
+    .filter((x) => x !== undefined);
+  if (!items.length) return null;
+  return (
+    <section className="mt-4" aria-labelledby="pairs-h">
+      <h3 id="pairs-h" className="mb-2 font-bold">
+        {t('pairsCart')}
+      </h3>
+      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {items.map((i, n) => (
+          <button key={i.id} type="button" onClick={() => onPick(i.id)} style={{ '--i': n } as CSSProperties} className="enter press flex min-h-12 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-card px-3 text-sm font-semibold shadow-lift-1">
+            <Plus className="size-4 text-brand-strong" aria-hidden />
+            {pick(locale, i.nameEn, i.nameUr)}
+            <span className="font-normal text-muted tnum">{formatPaisa(i.pricePaisa, locale)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

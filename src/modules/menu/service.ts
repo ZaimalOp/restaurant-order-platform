@@ -5,6 +5,7 @@ import { AppError, invalid, notFound } from '@/core/errors';
 import { signal } from '@/core/realtime';
 import { requireBranch, type TenantContext } from '@/core/tenant';
 import { clock } from '@/core/time';
+import { getConfig } from '@/modules/config';
 import { findBranch } from '@/modules/platform';
 import { diffSnapshots, resolveSnapshot, type MenuDiff, type MenuSnapshot } from './domain/snapshot';
 import * as repo from './repo';
@@ -42,7 +43,8 @@ export async function soldOutIds(ctx: TenantContext, conn: Conn = db()): Promise
 }
 
 export async function draftSnapshot(ctx: TenantContext, conn: Conn = db()): Promise<MenuSnapshot> {
-  return resolveSnapshot(await repo.loadCatalogue(ctx, conn), requireBranch(ctx).branchId);
+  const [catalogue, { config }] = await Promise.all([repo.loadCatalogue(ctx, conn), getConfig(ctx, conn)]);
+  return resolveSnapshot(catalogue, requireBranch(ctx).branchId, config.businessDay.timezone);
 }
 
 export async function publishPreview(ctx: TenantContext): Promise<{ diff: MenuDiff; draft: MenuSnapshot; hasPublished: boolean; changed: boolean }> {
@@ -61,7 +63,7 @@ export async function createVersion(tx: Tx, ctx: TenantContext): Promise<{ id: s
 }
 
 // ── Catalogue commands ──────────────────────────────────────────────────────
-type Kind = 'category' | 'item' | 'modifier_group' | 'station' | 'override' | 'route';
+type Kind = 'category' | 'item' | 'modifier_group' | 'station' | 'override' | 'route' | 'deal';
 async function audited<T extends { id?: string } | void>(ctx: TenantContext, action: string, kind: Kind, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return withTx(async (tx) => {
     const out = await fn(tx);
@@ -94,6 +96,16 @@ export const bulkPrices = (ctx: TenantContext, changes: { itemId: string; basePr
     await repo.bulkPrices(tx, ctx, changes);
     await writeAudit(tx, ctx, { action: 'menu.bulk_price', entityType: 'item', after: changes });
   });
+
+/** Timed deals go live with the next publish, like every other menu change (D-58). */
+function checkDeal(i: repo.DealInput): repo.DealInput {
+  if (!i.itemIds.length && !i.categoryIds.length) throw invalid('Choose at least one item or category');
+  if ((i.fromTime === null) !== (i.toTime === null)) throw invalid('Give both a start and an end time, or neither');
+  if (i.fromTime && i.fromTime === i.toTime) throw invalid('Start and end time are the same');
+  return i;
+}
+export const saveDeal = (ctx: TenantContext, i: repo.DealInput) => audited(ctx, i.id ? 'menu.deal.update' : 'menu.deal.create', 'deal', (tx) => repo.saveDeal(tx, ctx, { ...checkDeal(i), branchId: scopeBranch(ctx, i.branchId) }));
+export const archiveDeal = (ctx: TenantContext, id: string) => audited(ctx, 'menu.deal.archive', 'deal', (tx) => repo.archiveDeal(tx, ctx, id, clock.now()));
 
 function checkGroup(i: repo.GroupInput): repo.GroupInput {
   if (i.options.length === 0) throw invalid('Add at least one option');

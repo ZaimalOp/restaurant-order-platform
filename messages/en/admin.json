@@ -11,7 +11,8 @@
     "taxes": "Tax and service charge",
     "payments": "Payment methods",
     "ai": "Menu assistant",
-    "team": "Team"
+    "team": "Team",
+    "deals": "Deals"
   },
   "sections": "Sections",
   "noAccess": "Your role cannot change this. Ask the owner.",
@@ -80,7 +81,12 @@
       "herePriceHint": "Leave empty to use the normal price.",
       "hide": "Hide in this branch",
       "archive": "Remove item",
-      "archiveBody": "It disappears from the menu after you publish. Past orders keep their copy."
+      "archiveBody": "It disappears from the menu after you publish. Past orders keep their copy.",
+      "compareAt": "Normal price (meal deals)",
+      "compareAtHint": "For a deal such as burger + fries + drink: what the dishes cost on their own. Guests see it struck through with the saving.",
+      "pairs": "Goes well with",
+      "pairsHint": "Up to three dishes or drinks suggested with this one, on the dish and in the cart.",
+      "pairsAdd": "Add a suggestion"
     },
     "group": {
       "title": "Options and extras",
@@ -548,6 +554,50 @@
       "guest_feedback": "Guest feedback",
       "branches_multi": "More than one branch",
       "notifications_external": "Messages outside the app"
+    }
+  },
+  "deals": {
+    "title": "Deals",
+    "hint": "Happy hours and other timed discounts. The server applies them when an order is placed; guests see the lower price on the menu while a deal is on.",
+    "new": "New deal",
+    "edit": "Edit deal",
+    "empty": "No deals yet",
+    "emptyHint": "Try a happy hour: 20% off shakes on weekdays, 3 pm to 6 pm. For meal deals, add the deal as a dish and give it a \"normal price\".",
+    "publishNote": "Deals go live when you publish the menu.",
+    "publishLink": "Open the menu to publish",
+    "nameEn": "Name (English)",
+    "nameUr": "Name (Urdu)",
+    "nameHint": "Guests see it, e.g. \"Happy hour\".",
+    "percent": "Discount (%)",
+    "percentHint": "From 1% to 90%. It applies to the whole price of the dish, extras included.",
+    "active": "On",
+    "activeHint": "Switch off to pause the deal without deleting it.",
+    "when": "When",
+    "daysHint": "Choose no days for every day. Times are the branch's local time; a window may run past midnight.",
+    "allDay": "All day",
+    "from": "From",
+    "to": "Until",
+    "categories": "Whole categories",
+    "items": "Single dishes",
+    "itemsHint": "Use these for a deal on a few dishes only.",
+    "addItem": "Add a dish",
+    "branchOnly": "This branch only",
+    "branchOnlyHint": "Otherwise every branch gets the deal when it publishes its menu.",
+    "archive": "Delete deal",
+    "archiveBody": "The deal disappears from the menu at the next publish. Orders already placed keep their price.",
+    "everyDay": "Every day",
+    "allDayShort": "All day",
+    "onNow": "On now",
+    "scheduled": "Scheduled",
+    "paused": "Paused",
+    "days": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
     }
   }
 }

@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { clock } from '@/core/time';
 import { ticketsOfOrder } from '@/modules/kitchen';
+import { currentMenu, saveDeal, saveItem } from '@/modules/menu';
+import { publishMenu } from '@/pipeline/setup';
 import { completeRequestTask, liveTasks } from '@/modules/service';
 import { lastVisitOfDevice } from '@/modules/session';
 import { issueBill, recordPayment } from '@/pipeline/billing';
@@ -75,5 +78,49 @@ describe('feedback (D-57)', () => {
     expect((await guestState(s)).feedback).toMatchObject({ ask: true, reviewUrl: null });
     await setConfig(b, { feedback: { reviewUrl: 'https://g.page/r/example/review' } });
     expect((await guestState(await guest())).feedback.reviewUrl).toBe('https://g.page/r/example/review');
+  });
+});
+
+describe('deals and pairings (D-58)', () => {
+  afterEach(() => clock.set(undefined));
+  const happyHour = async () => {
+    const ctx = await b.ctx();
+    await saveDeal(ctx, { nameEn: 'Happy hour', nameUr: 'ہیپی آور', rateBps: 2000, days: [], fromTime: '15:00', toTime: '18:00', active: true, itemIds: [b.item.shake], categoryIds: [] });
+    await publishMenu(ctx);
+  };
+
+  it('a happy hour lowers the price when the order is placed, and the bill line says why', async () => {
+    await happyHour();
+    clock.set(new Date('2026-11-27T16:00:00+05:00'));
+    // The guest saw the old price: the server says so instead of charging something else.
+    await expect(place([line(b, b.item.shake)])).rejects.toMatchObject({ code: 'PRICE_CHANGED' });
+    const { visit, order } = await place([line(b, b.item.shake, 2, { seen: 44_000 }), line(b, b.item.fries)]);
+    expect(order.items.find((i) => i.menuItemId === b.item.shake)).toMatchObject({ unitPricePaisa: 44_000, listUnitPaisa: 55_000, dealNameEn: 'Happy hour' });
+    expect(order.items.find((i) => i.menuItemId === b.item.fries)).toMatchObject({ unitPricePaisa: 35_000, listUnitPaisa: null, dealId: null });
+    expect(order.itemsTotalPaisa).toBe(2 * 44_000 + 35_000);
+    await serve(order.id);
+    const bill = await issueBill(await cashier(), visit.id, 'cash');
+    expect(bill.subtotalPaisa).toBe(123_000);
+    expect(bill.lines.find((l) => l.unitPricePaisa === 44_000)?.descriptionEn).toContain('Happy hour');
+  });
+
+  it('outside the hours, and for deals not yet published, the normal price stands', async () => {
+    const ctx = await b.ctx();
+    await saveDeal(ctx, { nameEn: 'Draft deal', rateBps: 5000, days: [], fromTime: null, toTime: null, active: true, itemIds: [b.item.fries], categoryIds: [] });
+    clock.set(new Date('2026-11-27T16:00:00+05:00'));
+    expect((await place([line(b, b.item.fries)])).order.items[0].unitPricePaisa).toBe(35_000); // not published yet
+    await happyHour();
+    clock.set(new Date('2026-11-27T19:00:00+05:00'));
+    expect((await place([line(b, b.item.shake)], 1)).order.items[0]).toMatchObject({ unitPricePaisa: 55_000, dealId: null });
+  });
+
+  it('pairings and the normal price of a meal deal reach the published menu', async () => {
+    const ctx = await b.ctx();
+    const meal = await saveItem(ctx, { categoryId: b.menu.items.find((i) => i.id === b.item.burger)!.categoryId, nameEn: 'Burger meal', basePricePaisa: 110_000, compareAtPaisa: 124_000, variants: [], modifierGroupIds: [], pairedItemIds: [b.item.shake] });
+    await saveItem(ctx, { id: b.item.burger, categoryId: b.menu.items.find((i) => i.id === b.item.burger)!.categoryId, nameEn: 'Zinger Burger', basePricePaisa: 89_000, pairedItemIds: [b.item.fries, b.item.shake, b.item.chai, meal.id] });
+    await publishMenu(ctx);
+    const menu = (await currentMenu(ctx))!.snapshot;
+    expect(menu.items.find((i) => i.id === b.item.burger)?.pairs).toEqual([b.item.fries, b.item.shake, b.item.chai]); // three at most
+    expect(menu.items.find((i) => i.id === meal.id)).toMatchObject({ compareAtPaisa: 124_000, pairs: [b.item.shake] });
   });
 });

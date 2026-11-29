@@ -223,7 +223,7 @@ function CartProposal({ lines, menu, done, canOrder, onAdd }: { lines: Proposal[
     <div className="enter rounded-2xl border-2 border-brand bg-card p-4 shadow-lift-2">
       <ul className="space-y-1.5">
         {lines.map((l, i) => {
-          const r = priceLine(snapshot, l);
+          const r = priceLine(snapshot, l, new Date());
           const extra = r.ok ? [r.line.variant ? pick(locale, r.line.variant.nameEn, r.line.variant.nameUr) : '', ...r.line.options.map((o) => pick(locale, o.option.nameEn, o.option.nameUr))].filter(Boolean).join(', ') : '';
           const item = menu.items.find((x) => x.id === l.itemId);
           return (

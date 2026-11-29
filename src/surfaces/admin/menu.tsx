@@ -233,7 +233,14 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
     branchOnly: Boolean(item.branchId),
     hidden: o?.hidden ?? false,
     herePrice: (o?.pricePaisa ?? null) as number | null,
+    compareAt: (item.compareAtPaisa ?? null) as number | null,
   });
+  const [pairs, setPairs] = useState<string[]>(
+    (c.pairings ?? [])
+      .filter((p) => p.itemId === item.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((p) => p.pairedItemId),
+  );
   const [sizes, setSizes] = useState<Size[]>(c.variants.filter((v) => v.itemId === item.id).sort((a, b) => a.sortOrder - b.sortOrder).map((v) => ({ id: v.id, nameEn: v.nameEn, nameUr: v.nameUr ?? '', pricePaisa: v.pricePaisa, isDefault: v.isDefault })));
   const [groupIds, setGroupIds] = useState<string[]>(c.itemGroups.filter((g) => g.itemId === item.id).sort((a, b) => a.sortOrder - b.sortOrder).map((g) => g.groupId));
   const [raw, setRaw] = useState<string | null | undefined>(undefined);
@@ -268,6 +275,8 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
         sortOrder: item.sortOrder,
         variants: sizes.map((s) => ({ id: s.id, nameEn: s.nameEn.trim(), nameUr: s.nameUr.trim() || null, pricePaisa: s.pricePaisa!, isDefault: s.isDefault })),
         modifierGroupIds: groupIds,
+        compareAtPaisa: sizes.length || !f.compareAt || f.compareAt <= (f.price ?? 0) ? null : f.compareAt,
+        pairedItemIds: pairs,
       });
       if (raw !== undefined) await image.mutateAsync({ itemId: id, rawPath: raw });
       if (f.hidden !== (o?.hidden ?? false) || f.herePrice !== (o?.pricePaisa ?? null)) await override.mutateAsync({ itemId: id, pricePaisa: f.herePrice, variantPrices: o?.variantPrices ?? null, hidden: f.hidden });
@@ -313,6 +322,7 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
           )}
         </Field>
         <MoneyField label={t('price')} hint={sizes.length ? t('priceFromSizes') : undefined} value={f.price} onValue={(price) => setF({ ...f, price })} />
+        {sizes.length ? null : <MoneyField label={t('compareAt')} hint={t('compareAtHint')} value={f.compareAt} onValue={(compareAt) => setF({ ...f, compareAt })} />}
         <Field label={t('descriptionEn')}>{(p) => <Textarea {...p} value={f.descriptionEn} maxLength={500} onChange={(e) => setF({ ...f, descriptionEn: e.target.value })} />}</Field>
         <Field label={t('descriptionUr')}>{(p) => <Textarea {...p} dir="rtl" lang="ur" value={f.descriptionUr} maxLength={500} onChange={(e) => setF({ ...f, descriptionUr: e.target.value })} />}</Field>
 
@@ -363,6 +373,34 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
                 </button>
               );
             })}
+          </div>
+        </fieldset>
+
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1 font-semibold">{t('pairs')}</legend>
+          <p className="mb-2 text-sm text-muted">{t('pairsHint')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {pairs.map((id) => {
+              const x = c.items.find((i) => i.id === id);
+              return (
+                <span key={id} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-brand bg-brand-soft ps-4 pe-1 font-medium">
+                  {x ? pick(locale, x.nameEn, x.nameUr) : '…'}
+                  <IconButton label={`${tc('remove')}: ${x?.nameEn ?? ''}`} icon={X} className="size-9" onClick={() => setPairs(pairs.filter((p) => p !== id))} />
+                </span>
+              );
+            })}
+            {pairs.length < 3 ? (
+              <Select aria-label={t('pairsAdd')} className="max-w-64" value="" onChange={(e) => e.target.value && setPairs([...pairs, e.target.value])}>
+                <option value="">{t('pairsAdd')}</option>
+                {c.items
+                  .filter((i) => i.id !== item.id && !pairs.includes(i.id))
+                  .map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {pick(locale, i.nameEn, i.nameUr)}
+                    </option>
+                  ))}
+              </Select>
+            ) : null}
           </div>
         </fieldset>
 
