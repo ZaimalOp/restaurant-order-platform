@@ -264,10 +264,11 @@ export async function completeTaskTx(tx: Tx, ctx: TenantContext, type: TaskType,
 export async function completeRequestTask(ctx: TenantContext, id: string): Promise<void> {
   await withTx(async (tx) => {
     const t = await getTask(ctx, id, tx);
-    if (t.type !== 'service_request') throw new AppError('VALIDATION', 'Use the matching screen for this task');
+    // A low rating (check_table) has no request behind it: done means someone went to the table (D-57).
+    if (t.type !== 'service_request' && t.type !== 'check_table') throw new AppError('VALIDATION', 'Use the matching screen for this task');
     if (DONE.includes(t.status)) throw new AppError('CONFLICT', 'Already done');
     await moveTask(tx, ctx, t, 'COMPLETED', { assignTo: staffId(ctx) ?? t.assignedTo });
-    await setRequest(tx, ctx, t.refId, 'completed');
+    if (t.type === 'service_request') await setRequest(tx, ctx, t.refId, 'completed');
   });
 }
 

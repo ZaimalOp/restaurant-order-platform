@@ -29,6 +29,14 @@ function rng(seed: number) {
 /** Share of visits by hour after opening (08:00): breakfast, lunch, a tea bump, then the evening. */
 const HOURS = [3, 5, 5, 4, 5, 8, 8, 5, 4, 6, 7, 8, 11, 13, 12, 8, 4];
 
+/** What demo guests wrote. Demo restaurant only (rule 14). */
+const COMMENTS: Record<number, string[]> = {
+  5: ['Karak chai was perfect, as always.', 'Zinger was crispy and hot. Will come again.', 'Bohat acha khana, staff bhi bohat achay thay.', 'Ordering from the table was so easy.', 'Best nihari in Gulberg!', 'Quick service even on a busy night.'],
+  4: ['Good food, the fries could be crispier.', 'Nice place, a bit noisy on Friday night.', 'Biryani was tasty, slightly too spicy for my kids.', 'Khana acha tha, thora intezar karna para.'],
+  3: ['Food was fine but it took 30 minutes.', 'Burger was good, shake was too sweet.', 'AC was not working on the rooftop.'],
+  2: ['Waited a long time for the bill.', 'Pasta was cold when it arrived.'],
+};
+
 export async function seedHistory(ctx: BranchContext, days: number): Promise<{ orders: number }> {
   assertDemo(ctx);
   const [menu, tables, { version, config }] = await Promise.all([currentMenu(ctx), listTables(ctx), getConfig(ctx)]);
@@ -153,7 +161,11 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
       B.push({ ...base, id: billId, session_id: visitId, bill_number: ++billNo, business_date: date, status: 'PAID', mode: 'internal', subtotal_paisa: r.subtotalPaisa, discount_paisa: r.discountPaisa, service_charge_paisa: r.serviceChargePaisa, tax_paisa: r.taxPaisa, rounding_paisa: r.roundingPaisa, total_paisa: r.totalPaisa, paid_paisa: r.totalPaisa, tax_basis_method: method, calc_input: JSON.stringify({ ...input, taxIsIncluded: true }), receipt_token: randomToken(24), issued_at: issued, issued_by: cashier?.userId ?? null, paid_at: paid, created_at: issued, updated_at: paid });
       lines.forEach((l, k) => L.push({ org_id: ctx.orgId, bill_id: billId, order_id: l.order, order_item_id: l.item, description_en: l.name, description_ur: l.nameUr, quantity: l.quantity, unit_price_paisa: l.unitPaisa, line_total_paisa: l.unitPaisa * l.quantity, sort_order: k }));
       if (r.totalPaisa > 0) P.push({ ...base, bill_id: billId, method_type: method, amount_paisa: r.totalPaisa, status: 'SUCCEEDED', verified_by: cashier?.userId ?? null, verified_at: paid, verification_source: 'staff', idempotency_key: billId, created_at: issued, updated_at: paid });
-      if (rand() < 0.3) F.push({ ...base, session_id: visitId, rating: rand() < 0.65 ? 5 : rand() < 0.7 ? 4 : 3, created_at: closed });
+      if (rand() < 0.3) {
+        const rating = rand() < 0.62 ? 5 : rand() < 0.65 ? 4 : rand() < 0.75 ? 3 : 2;
+        const said = rand() < 0.45 ? COMMENTS[rating][Math.floor(rand() * COMMENTS[rating].length)] : null;
+        F.push({ ...base, session_id: visitId, rating, comment: said, created_at: closed });
+      }
     }
     C.push({ ...base, business_date: date, last_order_number: orderNo, last_bill_number: billNo });
   }

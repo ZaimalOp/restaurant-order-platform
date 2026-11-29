@@ -239,9 +239,25 @@ export async function pendingVisitsOlderThan(before: Date): Promise<{ id: string
     .limit(200);
 }
 
-export async function addFeedback(tx: Tx, ctx: TenantContext, i: { visitId: string; rating: number; comment?: string | null }): Promise<void> {
+/** Once per visit. Returns the new row, or null when this visit was rated already. */
+export async function addFeedback(tx: Tx, ctx: TenantContext, i: { visitId: string; rating: number; comment?: string | null }): Promise<{ id: string } | null> {
   const b = requireBranch(ctx);
-  await tx.insert(guestFeedback).values({ orgId: b.orgId, branchId: b.branchId, sessionId: i.visitId, rating: i.rating, comment: i.comment || null, createdAt: clock.now() }).onConflictDoNothing();
+  const [row] = await tx
+    .insert(guestFeedback)
+    .values({ orgId: b.orgId, branchId: b.branchId, sessionId: i.visitId, rating: i.rating, comment: i.comment || null, createdAt: clock.now() })
+    .onConflictDoNothing()
+    .returning({ id: guestFeedback.id });
+  return row ?? null;
+}
+
+export async function feedbackByIds(ctx: TenantContext, ids: string[], conn: Conn = db()): Promise<Map<string, { rating: number; comment: string | null }>> {
+  if (!ids.length) return new Map();
+  const b = requireBranch(ctx);
+  const rows = await conn
+    .select({ id: guestFeedback.id, rating: guestFeedback.rating, comment: guestFeedback.comment })
+    .from(guestFeedback)
+    .where(and(eq(guestFeedback.orgId, b.orgId), eq(guestFeedback.branchId, b.branchId), inArray(guestFeedback.id, ids)));
+  return new Map(rows.map((r) => [r.id, { rating: r.rating, comment: r.comment }]));
 }
 
 export async function hasFeedback(ctx: TenantContext, visitId: string): Promise<boolean> {

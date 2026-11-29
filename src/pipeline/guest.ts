@@ -179,7 +179,11 @@ export async function guestState(s: GuestScope) {
         }
       : null,
     ai: { enabled: flags['ai.assistant'] && s.config.ai.assistantEnabled, welcomeEn: s.config.ai.welcomeMessageEn, welcomeUr: s.config.ai.welcomeMessageUr, cart: s.config.ai.allowCartSuggestions, voice: flags['ai.voice'] },
-    feedback: { ask: flags['guest.feedback'] && Boolean(visit) && (visit?.status === 'PAID' || visit?.status === 'CLOSED') && !(await hasFeedback(ctx, visit!.id)) },
+    feedback: {
+      ask: flags['guest.feedback'] && Boolean(visit) && (visit?.status === 'PAID' || visit?.status === 'CLOSED') && !(await hasFeedback(ctx, visit!.id)),
+      // Offered to every guest who rates, whatever the stars (D-57).
+      reviewUrl: flags['guest.feedback'] && s.config.feedback.reviewUrl ? s.config.feedback.reviewUrl : null,
+    },
   };
 }
 export type GuestState = Awaited<ReturnType<typeof guestState>>;

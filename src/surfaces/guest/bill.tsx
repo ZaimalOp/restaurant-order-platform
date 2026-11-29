@@ -1,10 +1,10 @@
 'use client';
 
-import { Banknote, CircleCheck, CreditCard, Hourglass, QrCode, ReceiptText, Share2, Smartphone, Star } from 'lucide-react';
+import { Banknote, CircleCheck, CreditCard, ExternalLink, Hourglass, QrCode, ReceiptText, Share2, Smartphone, Star } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-import { Button, Chit, cn, EmptyState, ErrorNote, Field, Input, Textarea } from '@/components/ui';
+import { Button, buttonClass, Chit, cn, EmptyState, ErrorNote, Field, Input, Textarea } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
@@ -62,6 +62,8 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
   const locale = useLocale();
   const [method, setMethod] = useState<Method | null>(null);
   const [busy, setBusy] = useState(false);
+  // Keeps the thank-you (and the review link) on screen after the state stops asking for feedback.
+  const [rated, setRated] = useState(false);
   const bill = state.bill;
   const fail = (e: unknown) => {
     const code = e instanceof GuestError ? e.code : 'INTERNAL';
@@ -116,7 +118,7 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
           <Button variant="secondary" size="lg" icon={Share2} className="w-full" onClick={() => share(`${window.location.origin}/r/${bill.receiptToken}`, t('receipt'))}>
             {t('shareReceipt')}
           </Button>
-          {state.feedback.ask ? <Feedback token={token} refresh={refresh} /> : null}
+          {state.feedback.ask || rated ? <Feedback token={token} refresh={refresh} reviewUrl={state.feedback.reviewUrl} onSent={() => setRated(true)} /> : null}
         </>
       ) : claim?.status === 'CLAIMED' ? (
         <div className="enter rounded-3xl bg-s-hold-soft px-5 py-5 text-s-hold shadow-lift-1" role="status">
@@ -256,12 +258,29 @@ function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh:
   );
 }
 
-function Feedback({ token, refresh }: { token: string; refresh: () => Promise<void> }) {
+function Feedback({ token, refresh, reviewUrl, onSent }: { token: string; refresh: () => Promise<void>; reviewUrl: string | null; onSent: () => void }) {
   const t = useTranslations('guest');
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
-  const [sent, setSent] = useState(false);
-  if (sent) return <p className="text-center font-semibold">{t('feedbackThanks')}</p>;
+  const [sent, setSent] = useState<{ alerted: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (sent) {
+    return (
+      <section className="enter space-y-3 rounded-2xl border border-line bg-card p-5 text-center" aria-live="polite">
+        <p className="font-semibold">{t('feedbackThanks')}</p>
+        {sent.alerted ? <p className="text-sm text-muted">{t('feedbackSorry')}</p> : null}
+        {reviewUrl ? (
+          <>
+            <p className="text-sm text-muted">{t('reviewAsk')}</p>
+            <a href={reviewUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('secondary', 'lg', 'w-full')}>
+              <ExternalLink className="size-5 shrink-0" aria-hidden />
+              {t('reviewButton')}
+            </a>
+          </>
+        ) : null}
+      </section>
+    );
+  }
   return (
     <section className="rounded-2xl border border-line bg-card p-5" aria-labelledby="fb-h">
       <h2 id="fb-h" className="text-lg font-bold">
@@ -280,9 +299,13 @@ function Feedback({ token, refresh }: { token: string; refresh: () => Promise<vo
           <Field label={t('feedbackComment')}>{(p) => <Textarea {...p} rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
           <Button
             className="w-full"
+            busy={busy}
             onClick={async () => {
-              setSent(true);
-              await guestCommand(token, 'feedback', { rating, comment: comment || null }).catch(() => {});
+              setBusy(true);
+              const out = await guestCommand<{ alerted: boolean } | undefined>(token, 'feedback', { rating, comment: comment || null }).catch(() => undefined);
+              onSent();
+              setSent({ alerted: Boolean(out?.alerted) });
+              setBusy(false);
               await refresh();
             }}
           >

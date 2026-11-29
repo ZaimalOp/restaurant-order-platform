@@ -1,7 +1,7 @@
 import { defineMachine } from '@/core/state';
 
 export type TaskStatus = 'OPEN' | 'ASSIGNED' | 'ACCEPTED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-export type TaskType = 'serve_order' | 'service_request' | 'verify_payment' | 'approve_visit';
+export type TaskType = 'serve_order' | 'service_request' | 'verify_payment' | 'approve_visit' | 'check_table';
 export type TaskActor = 'staff' | 'system';
 export type AssignmentMode = 'broadcast' | 'section' | 'round_robin' | 'manual';
 
@@ -19,7 +19,7 @@ export const taskMachine = defineMachine<TaskStatus, TaskActor>(
   ],
 );
 
-export const PRIORITY: Record<string, number> = { verify_payment: 3, approve_visit: 3, serve_order: 2, bill: 3, help: 3, call_waiter: 2, cancel_item: 2, water: 1, cutlery: 1, napkins: 1 };
+export const PRIORITY: Record<string, number> = { verify_payment: 3, approve_visit: 3, check_table: 3, serve_order: 2, bill: 3, help: 3, call_waiter: 2, cancel_item: 2, water: 1, cutlery: 1, napkins: 1 };
 
 export interface Candidate {
   userId: string;

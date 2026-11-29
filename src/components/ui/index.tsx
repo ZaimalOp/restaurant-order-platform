@@ -32,13 +32,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
 }
 
+/** The look of a Button, for links that must be real <a> elements. */
+export const buttonClass = (variant: keyof typeof variants = 'primary', size: keyof typeof sizes = 'md', className?: string) =>
+  cn('press inline-flex items-center justify-center font-semibold select-none disabled:opacity-50 disabled:cursor-not-allowed', variants[variant], sizes[size], className);
+
 export function Button({ variant = 'primary', size = 'md', busy, icon: Icon, className, children, disabled, type = 'button', ...rest }: ButtonProps) {
   return (
     <button
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={cn('press inline-flex items-center justify-center font-semibold select-none disabled:opacity-50 disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
+      className={buttonClass(variant, size, className)}
       {...rest}
     >
       {busy ? <LoaderCircle className="spinner size-5 shrink-0" aria-hidden /> : Icon ? <Icon className="size-5 shrink-0" aria-hidden /> : null}

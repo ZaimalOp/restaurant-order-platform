@@ -136,6 +136,8 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         hours: Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, [{ open: '08:00', close: '01:00' }]])) as never,
         billing: { serviceCharge: { enabled: true, rateBps: 500, labelEn: 'Service charge', labelUr: 'سروس چارج' } },
         service: { assignmentMode: 'broadcast' },
+        // A real restaurant pastes its own Google review link; the demo points at Google's help pages instead (D-57).
+        feedback: { reviewUrl: 'https://support.google.com/business/', alertAtOrBelow: 2 },
       });
       const branch = await insertBranch(tx, { id: demoId(`branch:${b}`), orgId: org.id, slug: b, name: b === 'gulberg' ? 'Gulberg' : 'DHA', address: b === 'gulberg' ? 'Main Boulevard, Gulberg III, Lahore' : 'Phase 6, DHA, Lahore' });
       const bctx: BranchContext = requireBranch({ ...ctx, branchId: branch.id, branch: toBranchRef(branch), cache: new Map() });

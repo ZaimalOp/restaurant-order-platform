@@ -168,6 +168,12 @@ export async function report(ctx: BranchContext, fromDate: string, toDate: strin
       where t.org_id = ${ctx.orgId} and t.branch_id = ${ctx.branchId} and t.status = 'COMPLETED' and t.created_at >= ${iso(from)} and t.created_at < ${iso(to)} group by 1, 2 order by n desc limit 30`);
     const [feedback] = await tx.execute<{ n: number; avg: number | null }>(sql`
       select count(*)::int as n, avg(rating) as avg from guest_feedback where org_id = ${ctx.orgId} and branch_id = ${ctx.branchId} and created_at >= ${iso(from)} and created_at < ${iso(to)}`);
+    // What guests wrote, newest first (D-57): the owner reads the reasons, not only the average.
+    const comments = await tx.execute<{ rating: number; comment: string; table_label: string | null; created_at: string }>(sql`
+      select f.rating, f.comment, t.label as table_label, f.created_at from guest_feedback f
+      join table_sessions v on v.branch_id = f.branch_id and v.id = f.session_id left join tables t on t.branch_id = v.branch_id and t.id = v.table_id
+      where f.org_id = ${ctx.orgId} and f.branch_id = ${ctx.branchId} and f.created_at >= ${iso(from)} and f.created_at < ${iso(to)} and coalesce(f.comment, '') <> ''
+      order by f.created_at desc limit 20`);
     const t = await timings(tx, ctx.orgId, [ctx.branchId], from, to);
 
     const sum = (k: string) => days.reduce((s, d) => s + num(d[k]), 0);
@@ -216,7 +222,11 @@ export async function report(ctx: BranchContext, fromDate: string, toDate: strin
       timings: Object.fromEntries(TIMINGS.map((k) => [k, enough(t[k])])) as Record<Timing, TimingStat>,
       cancellations: reasons.map((r) => ({ reason: r.reason, n: num(r.n) })),
       staff: staff.map((s) => ({ name: s.name, tasks: num(s.n), medianSeconds: num(s.n) >= MIN_SAMPLE && s.median !== null ? Math.round(Number(s.median)) : null })),
-      feedback: { n: num(feedback?.n), average: num(feedback?.n) >= MIN_SAMPLE ? Math.round(Number(feedback.avg) * 10) / 10 : null },
+      feedback: {
+        n: num(feedback?.n),
+        average: num(feedback?.n) >= MIN_SAMPLE ? Math.round(Number(feedback.avg) * 10) / 10 : null,
+        comments: comments.map((c) => ({ rating: num(c.rating), comment: c.comment, table: c.table_label, at: new Date(c.created_at).toISOString() })),
+      },
     };
   });
 }

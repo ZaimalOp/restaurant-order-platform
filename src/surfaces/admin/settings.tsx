@@ -29,6 +29,7 @@ const FORMS = {
   kitchen: [b('acceptStep'), b('itemLevelStatus'), n('overdueAfterMinutes', 1, 240, 'minutes'), b('sound'), b('print.enabled'), b('print.autoPrintOnSubmit'), s('print.paperWidthMm', ['58', '80'], true)],
   service: [b('requestsEnabled'), { path: 'requestTypes', kind: { type: 'multi', options: REQUEST_TYPES } } as F, b('tasksEnabled'), s('assignmentMode', ['broadcast', 'section', 'round_robin', 'manual']), b('pickupStep'), n('escalation.firstAfterSeconds', 15, 3600, 'seconds'), n('escalation.managerAfterSeconds', 30, 7200, 'seconds'), n('duplicateRequestCooldownSeconds', 0, 1800, 'seconds')],
   billing: [b('enabled'), s('mode', ['internal', 'companion']), s('billRequestBy', ['guest_and_staff', 'staff_only']), b('showBillToGuest'), s('rounding', ['none', 'nearest_1', 'nearest_5', 'nearest_10']), { path: 'discountCaps.cashierMaxBps', kind: { type: 'pct' } } as F, { path: 'receiptFooterEn', kind: { type: 'text' } } as F, { path: 'receiptFooterUr', kind: { type: 'text', dir: 'rtl' } } as F],
+  feedback: [{ path: 'reviewUrl', kind: { type: 'text' } } as F, s('alertAtOrBelow', ['0', '1', '2', '3', '4'], true)],
   security: [n('autoLockMinutes', 0, 240, 'minutes')],
   businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'text' } } as F],
 } as const satisfies Partial<Record<keyof BranchConfig, readonly F[]>>;

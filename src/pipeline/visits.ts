@@ -2,6 +2,7 @@ import 'server-only';
 import { writeAudit } from '@/core/audit';
 import { withTx } from '@/core/db';
 import { AppError } from '@/core/errors';
+import { isEnabled } from '@/core/flags';
 import { emit } from '@/core/outbox';
 import { signal } from '@/core/realtime';
 import type { BranchContext } from '@/core/tenant';
@@ -11,7 +12,7 @@ import { getTable, lockTable } from '@/modules/floor';
 import { handOffTickets } from '@/modules/kitchen';
 import { activeOrderCount, lockOrder, moveOrder, ordersOfVisit } from '@/modules/ordering';
 import { cancelRequestsOfVisit, completeRequestTx, completeTaskTx, insertRequest, moveTasksToTable, type RequestRow } from '@/modules/service';
-import { liveVisitAtTable, lockVisit, moveVisitStatus, openVisitTx, setGuestCount, setVisitTable, type VisitRow } from '@/modules/session';
+import { addFeedback, liveVisitAtTable, lockVisit, moveVisitStatus, openVisitTx, setGuestCount, setVisitTable, type VisitRow } from '@/modules/session';
 
 export async function openVisit(ctx: BranchContext, i: { tableId: string; guestCount?: number | null; notes?: string | null }): Promise<VisitRow> {
   const cfg = await getConfig(ctx);
@@ -47,6 +48,22 @@ export async function createServiceRequest(
     await emit(tx, ctx, 'service_request.created', { requestId: row.id, tableId: i.tableId, kind: i.type });
     await signal(tx, ctx, 'service', 'request', row.id);
     return row;
+  });
+}
+
+/**
+ * The guest rates the visit (D-57). A low rating while the guest is still seated (PAID, not yet closed)
+ * becomes a "check on this table" task through the outbox, so staff can put it right before the guest leaves.
+ */
+export async function leaveFeedback(ctx: BranchContext, i: { visit: VisitRow; rating: number; comment?: string | null }): Promise<{ alerted: boolean }> {
+  const { config } = await getConfig(ctx);
+  const low = config.feedback.alertAtOrBelow > 0 && i.rating <= config.feedback.alertAtOrBelow;
+  const alert = low && i.visit.status === 'PAID' && (await isEnabled(ctx, 'service.tasks'));
+  return withTx(async (tx) => {
+    const row = await addFeedback(tx, ctx, { visitId: i.visit.id, rating: i.rating, comment: i.comment });
+    if (!row || !alert) return { alerted: false };
+    await emit(tx, ctx, 'feedback.low', { feedbackId: row.id, tableId: i.visit.tableId });
+    return { alerted: true };
   });
 }
 

@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/toast';
 import { callApi, useErrorText, useStaffApi, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatDay } from '@/core/i18n/dates';
+import { formatDateTime, formatDay } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { addDays } from '@/core/time';
 import { StaffShell } from '../staff/shell';
@@ -237,6 +237,20 @@ function Body({ r }: { r: Report }) {
           ) : null}
           <Panel title={t('feedback')}>
             <p>{r.feedback.average === null ? few : t('feedbackLine', { average: r.feedback.average, n: r.feedback.n })}</p>
+            {r.feedback.comments.length ? (
+              <ul className="mt-3 divide-y divide-line">
+                {r.feedback.comments.map((c) => (
+                  <li key={c.at} className="py-2">
+                    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                      <span className={c.rating <= 2 ? 'font-bold text-s-alert' : 'font-bold text-ink'}>{t('stars', { n: c.rating })}</span>
+                      {c.table ? <span>{tc('table', { label: c.table })}</span> : null}
+                      <span className="tnum">{formatDateTime(c.at, locale)}</span>
+                    </p>
+                    <p>{c.comment}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </Panel>
         </div>
       </div>

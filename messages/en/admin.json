@@ -206,7 +206,8 @@
       "service": "Waiters and requests",
       "billing": "Bills",
       "security": "Screen lock",
-      "businessDay": "Business day"
+      "businessDay": "Business day",
+      "feedback": "After the meal"
     },
     "f": {
       "guestApp_enabled": "Phone menu is on",
@@ -253,7 +254,9 @@
       "billing_discountCaps_cashierMaxBps": "Largest discount a cashier may give",
       "security_autoLockMinutes": "Lock till and manager screens after",
       "businessDay_startsAt": "A new day starts at",
-      "businessDay_timezone": "Time zone"
+      "businessDay_timezone": "Time zone",
+      "feedback_reviewUrl": "Review link",
+      "feedback_alertAtOrBelow": "Tell staff when a guest rates"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
@@ -265,7 +268,9 @@
       "service_assignmentMode": "Section: choose each waiter's area on the Floor screen.",
       "billing_mode": "Companion: staff enter the bill in your own till and type its invoice number here.",
       "security_autoLockMinutes": "0 switches it off. People need a PIN to unlock.",
-      "businessDay_startsAt": "Sales after midnight count for the day before until this time."
+      "businessDay_startsAt": "Sales after midnight count for the day before until this time.",
+      "feedback_reviewUrl": "Your Google review link (from Google Business Profile, \"Ask for reviews\"). Every guest who rates the visit sees it, whatever the stars: Google does not allow asking only happy guests. Leave empty to hide it.",
+      "feedback_alertAtOrBelow": "A low rating while the guest is still at the table becomes a task in the waiter app, so someone can put it right before they leave."
     },
     "o": {
       "guestApp_defaultLocale": {
@@ -317,6 +322,13 @@
         "nearest_1": "Nearest Rs 1",
         "nearest_5": "Nearest Rs 5",
         "nearest_10": "Nearest Rs 10"
+      },
+      "feedback_alertAtOrBelow": {
+        "0": "Never",
+        "1": "1 star",
+        "2": "2 stars or fewer",
+        "3": "3 stars or fewer",
+        "4": "4 stars or fewer"
       }
     }
   },

@@ -206,7 +206,8 @@
       "service": "ویٹر اور درخواستیں",
       "billing": "بل",
       "security": "سکرین لاک",
-      "businessDay": "کاروباری دن"
+      "businessDay": "کاروباری دن",
+      "feedback": "کھانے کے بعد"
     },
     "f": {
       "guestApp_enabled": "فون مینو آن ہے",
@@ -253,7 +254,9 @@
       "billing_discountCaps_cashierMaxBps": "کیشیئر زیادہ سے زیادہ کتنی رعایت دے",
       "security_autoLockMinutes": "سکرین کب لاک ہو",
       "businessDay_startsAt": "نیا دن کب شروع",
-      "businessDay_timezone": "ٹائم زون"
+      "businessDay_timezone": "ٹائم زون",
+      "feedback_reviewUrl": "ریویو کا لنک",
+      "feedback_alertAtOrBelow": "عملے کو بتائیں جب مہمان ریٹنگ دے"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "بند ہو تو مہمان کو مختصر پیغام نظر آئے گا۔",
@@ -265,19 +268,68 @@
       "service_assignmentMode": "حصہ: فلور سکرین پر ہر ویٹر کا حصہ چنیں۔",
       "billing_mode": "کمپینین: عملہ آپ کی ٹِل میں بل بناتا ہے اور یہاں انوائس نمبر لکھتا ہے۔",
       "security_autoLockMinutes": "0 سے بند ہو جاتا ہے۔ کھولنے کے لیے پن چاہیے۔",
-      "businessDay_startsAt": "اس وقت تک کی فروخت پچھلے دن میں گنی جاتی ہے۔"
+      "businessDay_startsAt": "اس وقت تک کی فروخت پچھلے دن میں گنی جاتی ہے۔",
+      "feedback_reviewUrl": "آپ کا گوگل ریویو لنک (گوگل بزنس پروفائل میں \"ریویو مانگیں\")۔ ریٹنگ دینے والے ہر مہمان کو یہ دکھتا ہے، چاہے ستارے کتنے بھی ہوں: گوگل صرف خوش مہمانوں سے ریویو مانگنے کی اجازت نہیں دیتا۔ خالی چھوڑیں تو نہیں دکھے گا۔",
+      "feedback_alertAtOrBelow": "اگر مہمان میز پر ہوتے ہوئے کم ریٹنگ دے تو ویٹر ایپ میں کام بن جاتا ہے، تاکہ کوئی جانے سے پہلے معاملہ ٹھیک کر دے۔"
     },
     "o": {
-      "guestApp_defaultLocale": { "en": "انگریزی", "ur": "اردو" },
-      "guestApp_languages": { "en": "انگریزی", "ur": "اردو" },
-      "session_opening": { "guest_with_staff_approval": "مہمان سکین کرے، عملہ پہلا آرڈر منظور کرے", "staff_opens": "پہلے عملہ میز کھولے", "guest_auto": "مہمان سکین کرے اور فوراً آرڈر کرے" },
-      "ordering_scope": { "all_orders": "تمام آرڈر", "after_first_order": "صرف دوبارہ آرڈر" },
-      "kitchen_print_paperWidthMm": { "58": "58 ملی میٹر", "80": "80 ملی میٹر" },
-      "service_requestTypes": { "call_waiter": "ویٹر بلائیں", "water": "پانی", "cutlery": "چمچ کانٹا", "napkins": "ٹشو", "bill": "بل", "help": "مدد", "cancel_item": "چیز منسوخ" },
-      "service_assignmentMode": { "broadcast": "تمام ویٹر، جو پہلے قبول کرے", "section": "اس حصے کا ویٹر", "round_robin": "باری باری", "manual": "مینیجر طے کرے" },
-      "billing_mode": { "internal": "یہیں", "companion": "ہماری اپنی ٹِل میں (کمپینین)" },
-      "billing_billRequestBy": { "guest_and_staff": "مہمان اور عملہ", "staff_only": "صرف عملہ" },
-      "billing_rounding": { "none": "گول نہ کریں", "nearest_1": "قریب ترین 1 روپیہ", "nearest_5": "قریب ترین 5 روپے", "nearest_10": "قریب ترین 10 روپے" }
+      "guestApp_defaultLocale": {
+        "en": "انگریزی",
+        "ur": "اردو"
+      },
+      "guestApp_languages": {
+        "en": "انگریزی",
+        "ur": "اردو"
+      },
+      "session_opening": {
+        "guest_with_staff_approval": "مہمان سکین کرے، عملہ پہلا آرڈر منظور کرے",
+        "staff_opens": "پہلے عملہ میز کھولے",
+        "guest_auto": "مہمان سکین کرے اور فوراً آرڈر کرے"
+      },
+      "ordering_scope": {
+        "all_orders": "تمام آرڈر",
+        "after_first_order": "صرف دوبارہ آرڈر"
+      },
+      "kitchen_print_paperWidthMm": {
+        "58": "58 ملی میٹر",
+        "80": "80 ملی میٹر"
+      },
+      "service_requestTypes": {
+        "call_waiter": "ویٹر بلائیں",
+        "water": "پانی",
+        "cutlery": "چمچ کانٹا",
+        "napkins": "ٹشو",
+        "bill": "بل",
+        "help": "مدد",
+        "cancel_item": "چیز منسوخ"
+      },
+      "service_assignmentMode": {
+        "broadcast": "تمام ویٹر، جو پہلے قبول کرے",
+        "section": "اس حصے کا ویٹر",
+        "round_robin": "باری باری",
+        "manual": "مینیجر طے کرے"
+      },
+      "billing_mode": {
+        "internal": "یہیں",
+        "companion": "ہماری اپنی ٹِل میں (کمپینین)"
+      },
+      "billing_billRequestBy": {
+        "guest_and_staff": "مہمان اور عملہ",
+        "staff_only": "صرف عملہ"
+      },
+      "billing_rounding": {
+        "none": "گول نہ کریں",
+        "nearest_1": "قریب ترین 1 روپیہ",
+        "nearest_5": "قریب ترین 5 روپے",
+        "nearest_10": "قریب ترین 10 روپے"
+      },
+      "feedback_alertAtOrBelow": {
+        "0": "کبھی نہیں",
+        "1": "1 ستارہ",
+        "2": "2 ستارے یا کم",
+        "3": "3 ستارے یا کم",
+        "4": "4 ستارے یا کم"
+      }
     }
   },
   "hours": {
@@ -288,7 +340,15 @@
     "open": "کھلتا ہے",
     "close": "بند ہوتا ہے",
     "copyAll": "تمام دنوں پر لگائیں",
-    "days": { "mon": "پیر", "tue": "منگل", "wed": "بدھ", "thu": "جمعرات", "fri": "جمعہ", "sat": "ہفتہ", "sun": "اتوار" }
+    "days": {
+      "mon": "پیر",
+      "tue": "منگل",
+      "wed": "بدھ",
+      "thu": "جمعرات",
+      "fri": "جمعہ",
+      "sat": "ہفتہ",
+      "sun": "اتوار"
+    }
   },
   "taxes": {
     "title": "ٹیکس اور سروس چارج",
@@ -372,7 +432,13 @@
     "toMenu": "مینو کھولیں",
     "missingPrice": "ہر شامل ہونے والی لائن کی قیمت لکھیں۔",
     "off": "مینو درآمد آپ کے پلان میں نہیں۔",
-    "status": { "uploaded": "منتظر", "extracting": "پڑھا جا رہا ہے", "review": "دیکھنے کو تیار", "applied": "شامل ہو گیا", "failed": "ناکام" }
+    "status": {
+      "uploaded": "منتظر",
+      "extracting": "پڑھا جا رہا ہے",
+      "review": "دیکھنے کو تیار",
+      "applied": "شامل ہو گیا",
+      "failed": "ناکام"
+    }
   },
   "team": {
     "title": "عملہ",
@@ -402,7 +468,14 @@
   },
   "org": {
     "title": "ریسٹورنٹ",
-    "nav": { "overview": "خلاصہ", "branches": "برانچیں", "branding": "نام اور لوگو", "modules": "سہولیات", "subscription": "پلان", "audit": "سرگرمی" },
+    "nav": {
+      "overview": "خلاصہ",
+      "branches": "برانچیں",
+      "branding": "نام اور لوگو",
+      "modules": "سہولیات",
+      "subscription": "پلان",
+      "audit": "سرگرمی"
+    },
     "period": "پچھلے 30 دن",
     "compare": "برانچیں ساتھ ساتھ",
     "compareHint": "فون کے آرڈر اور عملے کے آرڈر ملا کر۔",
@@ -413,7 +486,11 @@
     "branchCodeHint": "ویب ایڈریس میں استعمال ہوتا ہے۔ حروف، ہندسے اور ڈیش۔",
     "address": "پتہ",
     "phone": "فون",
-    "status": { "active": "کھلی", "paused": "رکی ہوئی", "closed": "بند" },
+    "status": {
+      "active": "کھلی",
+      "paused": "رکی ہوئی",
+      "closed": "بند"
+    },
     "startWith": "شروعات",
     "branchLimit": "آپ کے پلان میں {n, plural, other {# برانچیں}} ہیں۔",
     "noMenu": "مینو شائع نہیں",
@@ -426,13 +503,23 @@
     "modulesHint": "پورے ریسٹورنٹ کے لیے حصے آن یا آف کریں۔ ہر حصہ الگ چلتا ہے۔",
     "notInPlan": "آپ کے پلان میں نہیں",
     "plan": "پلان",
-    "planStatus": { "trial": "آزمائش", "active": "فعال", "past_due": "ادائیگی باقی", "suspended": "رکا ہوا", "cancelled": "منسوخ" },
+    "planStatus": {
+      "trial": "آزمائش",
+      "active": "فعال",
+      "past_due": "ادائیگی باقی",
+      "suspended": "رکا ہوا",
+      "cancelled": "منسوخ"
+    },
     "fee": "ماہانہ فیس",
     "setup": "سیٹ اپ فیس",
     "periodEnd": "کب تک ادا",
     "payments": "وصول شدہ ادائیگیاں",
     "noPlan": "ابھی پلان نہیں۔ ہم سے رابطہ کریں۔",
-    "paymentKind": { "setup": "سیٹ اپ", "monthly": "ماہانہ", "other": "دیگر" },
+    "paymentKind": {
+      "setup": "سیٹ اپ",
+      "monthly": "ماہانہ",
+      "other": "دیگر"
+    },
     "audit": "سرگرمی",
     "auditHint": "ہر اہم تبدیلی، کس نے کی اور کب۔ یہ فہرست کوئی نہیں بدل سکتا۔",
     "auditSearch": "عمل، شخص یا چیز سے تلاش کریں",

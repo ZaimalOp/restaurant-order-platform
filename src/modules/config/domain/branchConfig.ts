@@ -82,6 +82,18 @@ export const branchConfigSchema = z.strictObject({
     perVisitMessageLimit: z.number().int().min(0).max(500),
     voiceEnabled: z.boolean(),
   }),
+  /**
+   * After the guest rates the visit (D-57). The review link is offered to everyone who rates, whatever the stars:
+   * Google does not allow asking only happy guests. A low rating while the guest is still at the table becomes a task.
+   */
+  feedback: z.strictObject({
+    reviewUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .refine((v) => v === '' || /^https:\/\/[^\s<>"]+$/.test(v), 'https:// link'),
+    alertAtOrBelow: z.number().int().min(0).max(4),
+  }),
   security: z.strictObject({ autoLockMinutes: z.number().int().min(0).max(240) }),
   businessDay: z.strictObject({ startsAt: hhmm, timezone: z.string().min(1).max(60).refine(isTimeZone, 'Unknown time zone') }),
   hours: z.partialRecord(z.enum(WEEKDAYS), z.array(z.strictObject({ open: hhmm, close: hhmm })).max(4)),
@@ -147,6 +159,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     perVisitMessageLimit: 30,
     voiceEnabled: false,
   },
+  feedback: { reviewUrl: '', alertAtOrBelow: 2 },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },
   hours: {},

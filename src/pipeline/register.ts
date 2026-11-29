@@ -60,6 +60,14 @@ export function registerPipeline(): void {
     },
   });
   registerHandler({
+    name: 'service.check-table-task',
+    types: ['feedback.low'],
+    flag: 'service.tasks',
+    async handle(ctx, e, tx) {
+      await createTask(tx, ctx, { type: 'check_table', refType: 'feedback', refId: str(e.payload.feedbackId), tableId: str(e.payload.tableId) });
+    },
+  });
+  registerHandler({
     name: 'service.approve-task',
     types: ['visit.pending'],
     flag: 'service.tasks',

@@ -5,7 +5,7 @@ import { branchId, createdAt, oneOf, orgId, pk, tenantKey, ts, updatedAt, versio
 
 export const REQUEST_TYPES = ['call_waiter', 'water', 'cutlery', 'napkins', 'bill', 'help', 'cancel_item'] as const;
 export const TASK_STATUSES = ['OPEN', 'ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
-export const TASK_TYPES = ['serve_order', 'service_request', 'verify_payment', 'approve_visit'] as const;
+export const TASK_TYPES = ['serve_order', 'service_request', 'verify_payment', 'approve_visit', 'check_table'] as const;
 
 export const staffPresence = pgTable(
   'staff_presence',

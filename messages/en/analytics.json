@@ -62,7 +62,15 @@
   "minutes": "{m} min",
   "seconds": "{s} s",
   "minSec": "{m} min {s} s",
-  "weekday": { "0": "Sun", "1": "Mon", "2": "Tue", "3": "Wed", "4": "Thu", "5": "Fri", "6": "Sat" },
+  "weekday": {
+    "0": "Sun",
+    "1": "Mon",
+    "2": "Tue",
+    "3": "Wed",
+    "4": "Thu",
+    "5": "Fri",
+    "6": "Sat"
+  },
   "cell": "{day} {hour}: {n, plural, one {# order} other {# orders}}",
   "dayTip": "{date}: {sales}, {n, plural, one {# order} other {# orders}}",
   "timing": {
@@ -87,5 +95,6 @@
     "staffAov": "Average order taken by staff.",
     "timings": "Usual is the middle value (median). Slowest 10% is the 90th percentile.",
     "net": "Sales minus discounts given on bills."
-  }
+  },
+  "stars": "{n} of 5"
 }

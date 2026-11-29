@@ -28,7 +28,11 @@
   "approved": "Table {label} approved",
   "rejectTitle": "Reject this table?",
   "rejectBody": "The guest sees the reason and the order is not made.",
-  "rejectReasons": { "nobody": "Nobody at this table", "duplicate": "Duplicate order", "closed": "Kitchen is closed" },
+  "rejectReasons": {
+    "nobody": "Nobody at this table",
+    "duplicate": "Duplicate order",
+    "closed": "Kitchen is closed"
+  },
   "waiting": "waiting {time}",
   "mySection": "My section",
   "allTables": "All tables",
@@ -46,5 +50,7 @@
   "cartEmpty": "Nothing added yet",
   "push": "Alerts when the app is closed",
   "pushOn": "Background alerts are on",
-  "pushFail": "This phone did not allow alerts."
+  "pushFail": "This phone did not allow alerts.",
+  "checkTable": "Check on this table",
+  "rated": "Guest rated the visit {n} of 5"
 }

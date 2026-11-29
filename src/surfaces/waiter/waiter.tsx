@@ -1,6 +1,6 @@
 'use client';
 
-import { BellPlus, ClipboardCheck, ConciergeBell, HandPlatter, Table2, TriangleAlert, Users } from 'lucide-react';
+import { BellPlus, ClipboardCheck, ConciergeBell, HandPlatter, MessageSquareWarning, Table2, TriangleAlert, Users } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState, type CSSProperties } from 'react';
 
@@ -157,7 +157,7 @@ function Tasks({ d, now }: { d: Home; now: number }) {
   return (
     <>
       {d.tasks.map((x) => {
-        const Icon = REQUEST_ICON[x.kind] ?? ConciergeBell;
+        const Icon = x.type === 'check_table' ? MessageSquareWarning : (REQUEST_ICON[x.kind] ?? ConciergeBell);
         const taken = x.status === 'ACCEPTED' || x.status === 'IN_PROGRESS';
         return (
           <Card key={x.id} data-flip={x.id} style={x.escalation > 0 ? ({ '--halo': 'var(--s-alert)' } as CSSProperties) : undefined} className={cn('relative p-4 shadow-lift-2', x.escalation > 0 && 'halo border-2 border-s-alert')}>
@@ -167,7 +167,8 @@ function Tasks({ d, now }: { d: Home; now: number }) {
               </span>
               <div className="min-w-0 flex-1">
                 <Where {...x} />
-                <p className="font-semibold">{x.type === 'verify_payment' ? t('verify') : tc(`request.${x.kind}`)}</p>
+                <p className="font-semibold">{x.type === 'verify_payment' ? t('verify') : x.type === 'check_table' ? t('checkTable') : tc(`request.${x.kind}`)}</p>
+                {x.rating ? <p className="text-sm font-semibold text-s-alert">{t('rated', { n: x.rating })}</p> : null}
                 {x.note ? <p className="text-sm text-muted">{x.note}</p> : null}
                 <p className="mt-1 text-sm text-muted tnum">{t('waiting', { time: clockText((now - Date.parse(x.createdAt)) / 1000) })}</p>
               </div>
@@ -178,7 +179,7 @@ function Tasks({ d, now }: { d: Home; now: number }) {
               ) : null}
             </div>
             {taken && !x.mine ? <p className="mt-3 text-sm font-semibold text-muted">{t('acceptedBy', { name: x.assignee ?? '' })}</p> : null}
-            {x.type === 'service_request' ? (
+            {x.type === 'service_request' || x.type === 'check_table' ? (
               <div className="mt-3 flex gap-2">
                 {taken ? null : (
                   <Button size="lg" className="flex-1" busy={accept.isPending} onClick={() => accept.mutate({ taskId: x.id }, fail)}>

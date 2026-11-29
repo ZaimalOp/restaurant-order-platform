@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { assertModule, assertOrgWritable } from '@/core/auth/authorize';
-import { withTx } from '@/core/db';
 import { AppError } from '@/core/errors';
 import { isEnabled, type FlagKey } from '@/core/flags';
 import { rateLimit } from '@/core/ratelimit';
@@ -9,11 +8,11 @@ import { REQUEST_TYPES } from '@/modules/config';
 import { ask, rateAnswer } from '@/modules/ai';
 import { liveBillOfVisit } from '@/modules/billing';
 import { placeOrderSchema } from '@/modules/ordering';
-import { addFeedback, isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/session';
+import { isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/session';
 import { claimPayment, startProviderPayment } from '@/pipeline/billing';
 import { guestMenu, guestState, type GuestScope } from '@/pipeline/guest';
 import { guestCancelOrder, placeOrder } from '@/pipeline/orders';
-import { createServiceRequest, requestBill } from '@/pipeline/visits';
+import { createServiceRequest, leaveFeedback, requestBill } from '@/pipeline/visits';
 
 /**
  * Guest operations. Scope comes from the QR token and the device cookie and nowhere else, so there is
@@ -131,7 +130,7 @@ export const guestOps = {
     run: async (s, i) => {
       const visit = s.visit ?? (await lastVisitOfDevice(s.ctx, s.table.id, s.device));
       if (!visit || (visit.status !== 'PAID' && visit.status !== 'CLOSED')) throw new AppError('VALIDATION', 'Feedback opens after payment');
-      await withTx((tx) => addFeedback(tx, s.ctx, { visitId: visit.id, rating: i.rating, comment: i.comment }));
+      return leaveFeedback(s.ctx, { visit, rating: i.rating, comment: i.comment });
     },
   }),
 };

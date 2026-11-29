@@ -11,7 +11,7 @@ import { currentMenu, listStations, soldOutIds } from '@/modules/menu';
 import { isActiveOrder, ordersByIds, ordersInStatus, ordersOfVisit, ordersOfVisits, type OrderWithItems } from '@/modules/ordering';
 import { attemptsOfBill, methodTotals, openClaims, refundsOfBill } from '@/modules/payments';
 import { getPresence, getSections, liveTasks, openRequests, requestsByIds, taskVisibleTo } from '@/modules/service';
-import { getVisit, guestsOfVisit, liveVisits, visitsByIds } from '@/modules/session';
+import { feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds } from '@/modules/session';
 
 /** Read models for staff screens. They join several modules, so they live in the pipeline layer. */
 
@@ -128,6 +128,10 @@ export async function waiterHome(ctx: BranchContext) {
     ctx,
     tasks.map((t) => t.assignedTo).filter((x): x is string => Boolean(x)),
   );
+  const ratings = await feedbackByIds(
+    ctx,
+    tasks.filter((t) => t.type === 'check_table').map((t) => t.refId),
+  );
   const label = (id: string) => ({ table: labels.get(id)?.label ?? '', areaEn: labels.get(id)?.areaEn ?? '', areaUr: labels.get(id)?.areaUr ?? null });
   const mine = presence.find((p) => p.userId === me);
   const covered = new Set(tasks.filter((t) => t.type === 'service_request').map((t) => t.refId));
@@ -141,14 +145,16 @@ export async function waiterHome(ctx: BranchContext) {
     billingOn: flags['billing.enabled'],
     push: flags['service.web_push'],
     tasks: tasks
-      .filter((t) => (t.type === 'service_request' || t.type === 'verify_payment') && taskVisibleTo(t, me, isManager, config.service.assignmentMode))
+      .filter((t) => (t.type === 'service_request' || t.type === 'verify_payment' || t.type === 'check_table') && taskVisibleTo(t, me, isManager, config.service.assignmentMode))
       .map((t) => {
         const r = taskRequests.get(t.refId);
+        const f = t.type === 'check_table' ? ratings.get(t.refId) : undefined;
         return {
           id: t.id,
           type: t.type,
           kind: r?.type ?? t.type,
-          note: r?.note ?? null,
+          note: r?.note ?? f?.comment ?? null,
+          rating: f?.rating ?? null,
           status: t.status,
           assignedTo: t.assignedTo,
           assignee: t.assignedTo ? (names.get(t.assignedTo) ?? '') : null,

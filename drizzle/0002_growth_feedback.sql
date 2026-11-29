@@ -1,0 +1,2 @@
+ALTER TABLE "staff_tasks" DROP CONSTRAINT "staff_tasks_type_check";--> statement-breakpoint
+ALTER TABLE "staff_tasks" ADD CONSTRAINT "staff_tasks_type_check" CHECK ("staff_tasks"."type" in ('serve_order', 'service_request', 'verify_payment', 'approve_visit', 'check_table'));
