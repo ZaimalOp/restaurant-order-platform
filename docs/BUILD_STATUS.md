@@ -34,7 +34,7 @@ Last updated: 2026-11-29. When the founder types `continue`: run `pnpm check`, t
    - [x] Vercel project `restaurant-order-platform` linked to the repository, `ENABLE_EXPERIMENTAL_COREPACK=1` set. First build passed (Node 26 on Linux); the address is public; `/api/health` answers 503 "database unreachable" because the settings are not there yet.
    - [x] `.env.live` complete; `pnpm cloud:setup` passed on the real Supabase project (tables, row-level security, live updates, file storage, sweeper).
    - [x] New front end (D-50 to D-52).
-   - [x] Demo Café shows real food photos, openly licensed and credited on `/credits` (D-56, 2026-11-29). The hero wall and the marketing dishes use them too.
+   - [x] Demo Café shows real food photos, openly licensed and credited on `/credits` (D-56, 2026-11-29). The hero wall and the marketing dishes use them too. Live Demo Café rebuilt with the photos the same day (733 s from Lahore) and checked as a guest on the live site; photos come from the storage CDN with a one-year cache. `pnpm check` and `pnpm test:e2e` (22) passed before the push.
    - [x] Vercel `DATABASE_URL` fixed by the founder; the app now forgives pasting slips (`cleanDatabaseUrl`). `/api/health` 200, database reachable, 115 ms (2026-11-26).
    - [x] Demo Café seeded on the live database with 30 days of history (646 s from Lahore). Its staff logins are in `.env.demo-logins.txt` on the founder's laptop (git-ignored).
    - [x] Checked live as a guest: demo table menu, pictures from Supabase storage, an order placed and waiting for staff. Staff logins were not tried by Claude on the live site (they need passwords).
