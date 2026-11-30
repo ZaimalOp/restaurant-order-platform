@@ -24,6 +24,10 @@ Last updated: 2026-11-29. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
+## Pitch rehearsal (2026-11-30)
+
+Whole owner story and every growth feature run against the live Demo Café; all worked. The live sweeper had been refused (401) since the address change, because it still called the old address and the redirect dropped its key; fixed, and `pnpm cloud:setup --check` now catches it (RUNBOOK: "After changing the site's address"). Lighthouse and slow-phone results in `docs/PITCH_CHECKLIST.md`. Still for a person: a real phone on mobile data, a printed QR, a fluent Urdu reader.
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.

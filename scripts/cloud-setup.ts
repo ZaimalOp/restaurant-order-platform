@@ -124,9 +124,16 @@ try {
     await sql`select cron.schedule('sweep', '15 seconds', ${command})`;
     ok('runs every 15 seconds');
   } else {
-    const job = await sql`select 1 from cron.job where jobname = 'sweep' and active`.catch(() => []);
-    if (job.length) ok('scheduled');
-    else bad('sweeper', 'not scheduled');
+    const job = await sql<{ command: string }[]>`select command from cron.job where jobname = 'sweep' and active`.catch(() => []);
+    const host = /https?:\/\/([^/']+)/.exec(job[0]?.command ?? '')?.[1];
+    // A redirecting old address drops the Authorization header: every sweep then gets 401 (found 2026-11-30).
+    if (!job.length) bad('sweeper', 'not scheduled');
+    else if (host !== new URL(app).host) bad('sweeper', `calls ${host}, but the site is ${new URL(app).host}: run pnpm cloud:setup again`);
+    else {
+      const [last] = await sql<{ status_code: number | null }[]>`select status_code from net._http_response order by created desc limit 1`.catch(() => []);
+      if (last && last.status_code !== 200) bad('sweeper', `last call answered ${last.status_code}`);
+      else ok('scheduled, and the site accepts it');
+    }
   }
 } catch (e) {
   bad('setup stopped', (e as Error).message);

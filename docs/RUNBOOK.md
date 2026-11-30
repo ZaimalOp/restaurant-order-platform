@@ -91,3 +91,7 @@ The first prints your founder password once. The second prints the demo staff lo
 
 ## A restaurant leaves
 `/platform` → restaurant → **Export all data** → give them the file → status **Cancelled** → within 7 days of an export, **Delete for ever** by typing its code.
+
+## After changing the site's address
+
+The database calls the site every 15 seconds (`sweep`, pg_cron + pg_net) at the address that was current when `pnpm cloud:setup` ran. An old address that redirects loses the Authorization header, so every sweep is refused (401) and escalations, approval expiry, payment status checks and report rollups stop running on their own. After any domain change: update `NEXT_PUBLIC_APP_URL` in `.env.live` and Vercel, then run `pnpm cloud:setup` again. `pnpm cloud:setup --check` now reports a sweeper that calls the wrong address or gets refused.
