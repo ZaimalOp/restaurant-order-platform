@@ -6,9 +6,10 @@ import { currentMenu, saveDeal, saveItem } from '@/modules/menu';
 import { publishMenu } from '@/pipeline/setup';
 import { completeRequestTask, liveTasks } from '@/modules/service';
 import { lastVisitOfDevice } from '@/modules/session';
-import { issueBill, recordPayment } from '@/pipeline/billing';
+import { issueBill, prepareBill, recordPayment, redeemLoyalty, undoDiscount } from '@/pipeline/billing';
 import { guestState, resolveGuest } from '@/pipeline/guest';
 import { ticketAction } from '@/pipeline/kitchen';
+import { joinLoyalty, loyaltyOfVisit } from '@/pipeline/loyalty';
 import { placeOrder } from '@/pipeline/orders';
 import { waiterHome } from '@/pipeline/views';
 import { closeVisit, leaveFeedback, markServed } from '@/pipeline/visits';
@@ -122,5 +123,75 @@ describe('deals and pairings (D-58)', () => {
     const menu = (await currentMenu(ctx))!.snapshot;
     expect(menu.items.find((i) => i.id === b.item.burger)?.pairs).toEqual([b.item.fries, b.item.shake, b.item.chai]); // three at most
     expect(menu.items.find((i) => i.id === meal.id)).toMatchObject({ compareAtPaisa: 124_000, pairs: [b.item.shake] });
+  });
+});
+
+describe('stamp card (D-59)', () => {
+  beforeEach(async () => setConfig(b, { loyalty: { enabled: true, stampsForReward: 2, minBillPaisa: 50_000, rewardPaisa: 30_000 } }));
+
+  /** Orders a burger at table t, joins with the number, and pays. */
+  async function visitWithCard(t: number, phone: string, pay = true) {
+    const { visit, order } = await place([line(b, b.item.burger)], t);
+    const s = await guest(t);
+    const card = await joinLoyalty(s.ctx, { visit: s.visit!, phone, name: 'Ayesha', consent: true });
+    await serve(order.id);
+    if (!pay) return { visit, card };
+    const bill = await issueBill(await cashier(), visit.id, 'cash');
+    await recordPayment(await cashier(), { billId: bill.id, method: 'cash', amountPaisa: bill.totalPaisa, idempotencyKey: newKey() });
+    await drain();
+    return { visit, card, bill };
+  }
+
+  it('a paid visit over the minimum earns one stamp; the same number in another spelling is the same card', async () => {
+    const one = await visitWithCard(0, '0300-1234567');
+    expect(one.card).toMatchObject({ stamps: 0, last4: '4567', name: 'Ayesha' });
+    expect((await loyaltyOfVisit(await cashier(), one.visit.id)).card).toMatchObject({ stamps: 1, ready: false });
+    await drain(); // handlers run once only
+    const two = await visitWithCard(1, '+92 300 1234567');
+    expect((await loyaltyOfVisit(await cashier(), two.visit.id)).card).toMatchObject({ stamps: 2, ready: true });
+  });
+
+  it('a small bill earns nothing; joining after paying still counts a big one', async () => {
+    const { visit, order } = await place([line(b, b.item.chai)], 2);
+    const s = await guest(2);
+    await joinLoyalty(s.ctx, { visit: s.visit!, phone: '03111234567', consent: true });
+    await serve(order.id);
+    const bill = await issueBill(await cashier(), visit.id, 'cash');
+    await recordPayment(await cashier(), { billId: bill.id, method: 'cash', amountPaisa: bill.totalPaisa, idempotencyKey: newKey() });
+    await drain();
+    expect((await loyaltyOfVisit(await cashier(), visit.id)).card?.stamps).toBe(0);
+
+    const late = await place([line(b, b.item.burger)], 3);
+    await serve(late.order.id);
+    const lateBill = await issueBill(await cashier(), late.visit.id, 'cash');
+    await recordPayment(await cashier(), { billId: lateBill.id, method: 'cash', amountPaisa: lateBill.totalPaisa, idempotencyKey: newKey() });
+    const s3 = await guest(3);
+    const paid = (await lastVisitOfDevice(s3.ctx, s3.table.id, s3.device))!;
+    expect(await joinLoyalty(s3.ctx, { visit: paid, phone: '03111234567', consent: true })).toMatchObject({ stamps: 1 });
+  });
+
+  it('the cashier spends a reward past the discount limit; once per bill; undo gives the stamps back', async () => {
+    await visitWithCard(0, '03001234567');
+    await visitWithCard(1, '03001234567');
+    const third = await visitWithCard(2, '03001234567', false);
+    const c = await cashier();
+    const draft = await prepareBill(c, third.visit.id, 'cash');
+    const after = await redeemLoyalty(c, draft.id); // 300 off an 890 bill: far above the cashier's 10%
+    expect(after.adjustments).toEqual([expect.objectContaining({ source: 'loyalty', amountPaisa: 30_000 })]);
+    expect((await loyaltyOfVisit(c, third.visit.id)).card).toMatchObject({ stamps: 0, ready: false });
+    await expect(redeemLoyalty(c, draft.id)).rejects.toMatchObject({ code: 'CONFLICT' }); // one reward per bill
+    await undoDiscount(c, draft.id, after.adjustments[0].id);
+    expect((await loyaltyOfVisit(c, third.visit.id)).card).toMatchObject({ stamps: 2, ready: true });
+    const again = await redeemLoyalty(c, draft.id);
+    await expect(redeemLoyalty(c, again.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('without enough stamps, or with the card switched off, nothing is taken off', async () => {
+    const { visit } = await visitWithCard(0, '03001234567', false);
+    const c = await cashier();
+    const draft = await prepareBill(c, visit.id, 'cash');
+    await expect(redeemLoyalty(c, draft.id)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await setConfig(b, { loyalty: { enabled: false } });
+    await expect(redeemLoyalty(await cashier(), draft.id)).rejects.toMatchObject({ code: 'MODULE_DISABLED' }); // settings are read per request
   });
 });

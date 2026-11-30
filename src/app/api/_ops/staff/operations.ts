@@ -13,10 +13,11 @@ import { currentMenu, setAvailability, soldOutIds } from '@/modules/menu';
 import { placeOrderSchema } from '@/modules/ordering';
 import { listBranches, setQrPaused } from '@/modules/platform';
 import { acceptTask, assignTask, completeRequestTask, setPresence, setSections } from '@/modules/service';
-import { setGuestBlocked } from '@/modules/session';
+import { getVisit, setGuestBlocked } from '@/modules/session';
 import { updateTable } from '@/modules/floor';
-import { chooseMethod, discountBill, issueBill, prepareBill, recordPayment, refundPayment, rejectPayment, reopenBill, settleExternally, undoDiscount, verifyPayment, voidBill } from '@/pipeline/billing';
+import { chooseMethod, discountBill, issueBill, prepareBill, recordPayment, redeemLoyalty, refundPayment, rejectPayment, reopenBill, settleExternally, undoDiscount, verifyPayment, voidBill } from '@/pipeline/billing';
 import { ticketAction, ticketItemReady } from '@/pipeline/kitchen';
+import { joinLoyalty } from '@/pipeline/loyalty';
 import { approveVisit, cancelOrderItem, placeOrder, rejectOrder, rejectVisit, staffCancelOrder } from '@/pipeline/orders';
 import { availabilityPanel, cashierBoard, dayEnd, floorView, kitchenBoard, visitDetail, waiterHome } from '@/pipeline/views';
 import { closeVisit, createServiceRequest, markPickedUp, markServed, moveVisit, openVisit, requestBill, setRequestStatus, updateGuestCount } from '@/pipeline/visits';
@@ -159,6 +160,15 @@ export const operationOps = {
   }),
 
   // ── Cashier ───────────────────────────────────────────────────────────────
+  'loyalty.link': branchOp({
+    kind: 'command',
+    permission: 'bill.view',
+    module: 'loyalty',
+    input: z.object({ visitId: id, phone: z.string().trim().min(10).max(24), name: z.string().trim().max(40).nullish(), consent: z.literal(true) }),
+    refs: { visitId: 'visit' },
+    run: async (ctx, i) => joinLoyalty(ctx, { visit: await getVisit(ctx, i.visitId), phone: i.phone, name: i.name, consent: i.consent }),
+  }),
+  'loyalty.redeem': branchOp({ kind: 'command', permission: 'bill.discount', module: 'loyalty', input: z.object({ billId: id }), refs: { billId: 'bill' }, run: async (ctx, i) => void (await redeemLoyalty(ctx, i.billId)) }),
   'cashier.board': branchOp({ kind: 'query', permission: 'bill.view', input: none, run: (ctx) => cashierBoard(ctx) }),
   'visit.detail': branchOp({ kind: 'query', permission: 'bill.view', input: z.object({ visitId: id }), refs: { visitId: 'visit' }, run: (ctx, i) => visitDetail(ctx, i.visitId) }),
   'visit.requestBill': branchOp({

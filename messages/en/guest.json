@@ -171,5 +171,17 @@
   "dealBanner": "{name}: {percent}% off",
   "dealUntil": "until {time}",
   "pairsItem": "Goes well with",
-  "pairsCart": "Goes well with your order"
+  "pairsCart": "Goes well with your order",
+  "stampCard": "Your stamp card",
+  "stampJoinTitle": "Collect stamps",
+  "stampRule": "Every visit over {min} earns a stamp. {n} stamps = {reward} off.",
+  "stampRuleAny": "Every visit earns a stamp. {n} stamps = {reward} off.",
+  "stampCount": "{n} of {of} stamps",
+  "stampsLeft": "{n, plural, one {One more visit} other {# more visits}} for {reward} off.",
+  "rewardReady": "Your reward is ready: {reward} off. Ask the cashier.",
+  "stampPhone": "Mobile number",
+  "stampName": "First name (optional)",
+  "stampConsent": "Keep my number for this restaurant's stamp card. Staff see only the last four digits; it is not used for anything else.",
+  "stampJoin": "Get my stamp card",
+  "stampPhoneBad": "Enter a Pakistani mobile number, like 0300 1234567."
 }

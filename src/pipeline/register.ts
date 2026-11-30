@@ -14,6 +14,7 @@ import { expireTrials } from '@/modules/platform';
 import { getVisit } from '@/modules/session';
 import { backgroundContext } from './context';
 import { runMenuImport } from './import';
+import { earnStamp } from './loyalty';
 import { expirePendingVisits } from './orders';
 
 /** One branch's trouble (or a demo reset under its feet) never stops the others (§3.2). */
@@ -92,6 +93,15 @@ export function registerPipeline(): void {
       const attempt = await getAttempt(ctx, str(e.payload.attemptId), tx);
       if (attempt.status !== 'CLAIMED') return; // already decided
       await createTask(tx, ctx, { type: 'verify_payment', refType: 'payment', refId: str(e.payload.attemptId), tableId: str(e.payload.tableId) });
+    },
+  });
+
+  registerHandler({
+    name: 'loyalty.stamp',
+    types: ['payment.succeeded'],
+    flag: 'loyalty.stamps',
+    async handle(ctx, e, tx) {
+      await earnStamp(tx, ctx as BranchContext, str(e.payload.billId));
     },
   });
 

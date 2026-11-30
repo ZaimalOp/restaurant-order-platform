@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { cardOf, normalisePhone } from '@/modules/loyalty/client';
 import { dealFor, dealsOn, isDealOn, priceLine, resolveSnapshot, shownPrice, type Catalogue } from '@/modules/menu/client';
 
 /** Timed deals, meal-deal prices and pairings (D-58). Karachi is UTC+5 all year. */
@@ -112,5 +113,19 @@ describe('meal deals and pairings', () => {
 
   it('pairings keep only dishes that are on the menu', () => {
     expect(zinger.pairs).toEqual(['fries']);
+  });
+});
+
+describe('stamp card phone numbers (D-59)', () => {
+  it('every common spelling of a Pakistani mobile number is the same number', () => {
+    for (const raw of ['03001234567', '0300-1234567', '0300 123 4567', '+92 300 1234567', '+923001234567', '00923001234567', '923001234567', '(0300) 1234567']) expect(normalisePhone(raw)).toBe('+923001234567');
+  });
+  it('landlines, short numbers and letters are refused', () => {
+    for (const raw of ['042-35761234', '0300123456', '030012345678', '0300-12a4567', '', '+44 7700 900123']) expect(normalisePhone(raw)).toBeNull();
+  });
+  it('a card is ready at the number of stamps the rules ask for', () => {
+    const rules = { stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 };
+    expect(cardOf({ name: 'Ayesha', phoneLast4: '4567', stamps: 7 }, rules)).toMatchObject({ ready: false, needed: 8 });
+    expect(cardOf({ name: null, phoneLast4: '4567', stamps: 9 }, rules).ready).toBe(true);
   });
 });

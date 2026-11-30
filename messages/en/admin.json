@@ -213,7 +213,8 @@
       "billing": "Bills",
       "security": "Screen lock",
       "businessDay": "Business day",
-      "feedback": "After the meal"
+      "feedback": "After the meal",
+      "loyalty": "Stamp card"
     },
     "f": {
       "guestApp_enabled": "Phone menu is on",
@@ -262,7 +263,11 @@
       "businessDay_startsAt": "A new day starts at",
       "businessDay_timezone": "Time zone",
       "feedback_reviewUrl": "Review link",
-      "feedback_alertAtOrBelow": "Tell staff when a guest rates"
+      "feedback_alertAtOrBelow": "Tell staff when a guest rates",
+      "loyalty_enabled": "Stamp card by phone number",
+      "loyalty_stampsForReward": "Stamps for a reward",
+      "loyalty_minBillPaisa": "Smallest bill that earns a stamp",
+      "loyalty_rewardPaisa": "Reward (amount off)"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
@@ -276,7 +281,10 @@
       "security_autoLockMinutes": "0 switches it off. People need a PIN to unlock.",
       "businessDay_startsAt": "Sales after midnight count for the day before until this time.",
       "feedback_reviewUrl": "Your Google review link (from Google Business Profile, \"Ask for reviews\"). Every guest who rates the visit sees it, whatever the stars: Google does not allow asking only happy guests. Leave empty to hide it.",
-      "feedback_alertAtOrBelow": "A low rating while the guest is still at the table becomes a task in the waiter app, so someone can put it right before they leave."
+      "feedback_alertAtOrBelow": "A low rating while the guest is still at the table becomes a task in the waiter app, so someone can put it right before they leave.",
+      "loyalty_enabled": "Guests give their mobile number on the bill screen, or the cashier adds it. One stamp per paid visit; the cashier gives the reward. The number is stored only in a form that cannot be read back.",
+      "loyalty_minBillPaisa": "Rs 0 means every paid visit earns a stamp.",
+      "loyalty_rewardPaisa": "Taken off the bill when the cashier uses the reward. It does not count against the cashier's discount limit."
     },
     "o": {
       "guestApp_defaultLocale": {

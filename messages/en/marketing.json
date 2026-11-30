@@ -177,7 +177,7 @@
       "sections": {
         "1": {
           "h": "Guests",
-          "p": "To take an order we store the table, the items, notes you type and an anonymous device code that lasts about half a day. We do not ask for your name, number or email. The device code is different for every restaurant, so you cannot be followed between them."
+          "p": "To take an order we store the table, the items, notes you type and an anonymous device code that lasts about half a day. We do not ask for your name, number or email, unless you choose to join a restaurant's stamp card. Then we keep your mobile number only as a code that cannot be turned back into the number, its last four digits and the first name you give, so the restaurant can find your card. Your number is not used to contact you. The device code is different for every restaurant, so you cannot be followed between them."
         },
         "2": {
           "h": "Menu assistant",

@@ -59,3 +59,7 @@ Versions must be a day old before they can be installed, install scripts are all
 - Rate limits read `x-forwarded-for`. Vercel sets it; a server exposed directly must be behind a proxy that does the same.
 - An outside penetration test has not been done.
 - Deleting a guest's data on request is manual (by visit), through the founder.
+
+## Stamp-card numbers (D-59)
+
+Guests' mobile numbers are kept only as `HMAC(GUEST_COOKIE_SECRET, "loyalty|<org>|<+92 number>")` plus the last four digits. Changing `GUEST_COOKIE_SECRET` therefore makes every existing stamp card unfindable (guests start again at zero). Do not rotate it casually; if it must change, keep the old value available and re-key the cards first. Sign-ups are rate limited per device (5 per 10 minutes), so a phone cannot be used to probe numbers.

@@ -11,6 +11,7 @@ import { placeOrderSchema } from '@/modules/ordering';
 import { isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/session';
 import { claimPayment, startProviderPayment } from '@/pipeline/billing';
 import { guestMenu, guestState, type GuestScope } from '@/pipeline/guest';
+import { joinLoyalty } from '@/pipeline/loyalty';
 import { guestCancelOrder, placeOrder } from '@/pipeline/orders';
 import { createServiceRequest, leaveFeedback, requestBill } from '@/pipeline/visits';
 
@@ -122,6 +123,17 @@ export const guestOps = {
     flag: 'ai.assistant',
     input: z.object({ messageId: z.uuid(), rating: z.enum(['up', 'down']), reason: z.string().trim().max(200).nullish() }),
     run: (s, i) => rateAnswer(s.ctx, { ...i, deviceHash: s.device }),
+  }),
+  loyaltyJoin: guestOp({
+    kind: 'command',
+    flag: 'loyalty.stamps',
+    input: z.object({ phone: z.string().trim().min(10).max(24), name: z.string().trim().max(40).nullish(), consent: z.literal(true) }),
+    run: async (s, i) => {
+      await rateLimit('loyaltyPerDevice', `${s.ctx.orgId}:${s.device}`);
+      const visit = s.visit ?? (await lastVisitOfDevice(s.ctx, s.table.id, s.device));
+      if (!visit) throw new AppError('VISIT_CLOSED');
+      return joinLoyalty(s.ctx, { visit, phone: i.phone, name: i.name, consent: i.consent });
+    },
   }),
   feedback: guestOp({
     kind: 'command',

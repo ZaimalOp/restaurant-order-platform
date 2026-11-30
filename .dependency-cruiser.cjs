@@ -5,7 +5,7 @@
 const R = process.env.BOUNDARY_ROOT || 'src';
 // §3.4 read order with `platform` added on the left (D-10).
 const ORDER = ['platform', 'identity', 'config', 'menu', 'floor', 'session', 'ordering', 'kitchen', 'service', 'billing', 'payments'];
-const EXTRA = { ai: ['platform', 'config', 'menu'], analytics: ORDER.concat(['ai']), audit: [], notifications: [] };
+const EXTRA = { ai: ['platform', 'config', 'menu'], loyalty: ['platform', 'config'], analytics: ORDER.concat(['ai', 'loyalty']), audit: [], notifications: [] };
 const readable = (m) => (m in EXTRA ? EXTRA[m] : ORDER.slice(0, ORDER.indexOf(m)));
 
 const orderRules = [...ORDER, ...Object.keys(EXTRA)].map((m) => ({

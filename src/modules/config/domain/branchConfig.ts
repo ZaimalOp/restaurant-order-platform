@@ -94,6 +94,13 @@ export const branchConfigSchema = z.strictObject({
       .refine((v) => v === '' || /^https:\/\/[^\s<>"]+$/.test(v), 'https:// link'),
     alertAtOrBelow: z.number().int().min(0).max(4),
   }),
+  /** Stamp card by phone number (D-59). Money in paisa. */
+  loyalty: z.strictObject({
+    enabled: z.boolean(),
+    stampsForReward: z.number().int().min(2).max(30),
+    minBillPaisa: z.number().int().min(0).max(10_000_000),
+    rewardPaisa: z.number().int().min(100).max(10_000_000),
+  }),
   security: z.strictObject({ autoLockMinutes: z.number().int().min(0).max(240) }),
   businessDay: z.strictObject({ startsAt: hhmm, timezone: z.string().min(1).max(60).refine(isTimeZone, 'Unknown time zone') }),
   hours: z.partialRecord(z.enum(WEEKDAYS), z.array(z.strictObject({ open: hhmm, close: hhmm })).max(4)),
@@ -160,6 +167,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     voiceEnabled: false,
   },
   feedback: { reviewUrl: '', alertAtOrBelow: 2 },
+  loyalty: { enabled: false, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },
   hours: {},
@@ -239,5 +247,6 @@ export function branchFlagsFromConfig(c: BranchConfig): Record<string, boolean> 
     'payments.provider': has('provider'),
     'ai.assistant': c.ai.assistantEnabled,
     'ai.voice': c.ai.voiceEnabled,
+    'loyalty.stamps': c.loyalty.enabled,
   };
 }

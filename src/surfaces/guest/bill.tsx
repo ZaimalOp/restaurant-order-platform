@@ -1,10 +1,10 @@
 'use client';
 
-import { Banknote, CircleCheck, CreditCard, ExternalLink, Hourglass, QrCode, ReceiptText, Share2, Smartphone, Star } from 'lucide-react';
+import { Banknote, CircleCheck, CreditCard, ExternalLink, Gift, Hourglass, QrCode, ReceiptText, Share2, Smartphone, Stamp, Star } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Button, buttonClass, Chit, cn, EmptyState, ErrorNote, Field, Input, Textarea } from '@/components/ui';
+import { Button, buttonClass, Chit, cn, EmptyState, ErrorNote, Field, Input, Textarea, TextField } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
@@ -95,6 +95,11 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
             </Button>
           ) : null}
         </EmptyState>
+        {state.loyalty?.on && state.visit ? (
+          <div className="mt-6">
+            <StampCard token={token} loyalty={state.loyalty} refresh={refresh} />
+          </div>
+        ) : null}
       </main>
     );
   }
@@ -163,7 +168,100 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
           </div>
         </section>
       )}
+      {state.loyalty?.on ? <StampCard token={token} loyalty={state.loyalty} refresh={refresh} /> : null}
     </main>
+  );
+}
+
+type Loyalty = NonNullable<State['loyalty']>;
+const PHONE_KEY = 'stamp-card-phone';
+
+/** Stamp card by phone number (D-59). The number is remembered on this phone only, to save typing next time. */
+function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalty; refresh: () => Promise<void> }) {
+  const t = useTranslations('guest');
+  const te = useTranslations('errors');
+  const locale = useLocale();
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        setPhone(localStorage.getItem(PHONE_KEY) ?? '');
+      } catch {
+        // no storage: the guest types it
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  const reward = formatPaisa(loyalty.rewardPaisa, locale);
+  const rule = loyalty.minBillPaisa > 0 ? t('stampRule', { min: formatPaisa(loyalty.minBillPaisa, locale), n: loyalty.stampsForReward, reward }) : t('stampRuleAny', { n: loyalty.stampsForReward, reward });
+  const card = loyalty.card;
+  if (card) {
+    return (
+      <section className="enter rounded-3xl border border-line bg-card p-5 shadow-lift-1" aria-labelledby="stamp-h">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="stamp-h" className="text-lg font-bold">
+            {t('stampCard')}
+          </h2>
+          <span className="text-sm text-muted" dir="ltr">
+            {`${card.name ? `${card.name} · ` : ''}••${card.last4}`}
+          </span>
+        </div>
+        <ol className="my-4 grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-2" aria-label={t('stampCount', { n: Math.min(card.stamps, card.needed), of: card.needed })}>
+          {Array.from({ length: card.needed }, (_, n) => (
+            <li key={n} style={{ '--i': n } as React.CSSProperties} className={cn('enter-pop grid aspect-square place-items-center rounded-full border-2', n < card.stamps ? 'border-brand bg-brand text-on-brand' : 'border-dashed border-line-strong text-line-strong')}>
+              {n === card.needed - 1 ? <Gift className="size-5" aria-hidden /> : <Stamp className="size-4" aria-hidden />}
+            </li>
+          ))}
+        </ol>
+        <p className={cn('font-semibold', card.ready && 'text-s-ready')}>{card.ready ? t('rewardReady', { reward }) : t('stampsLeft', { n: card.needed - card.stamps, reward })}</p>
+        <p className="mt-1 text-sm text-muted">{rule}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="rounded-3xl border border-line bg-card p-5 shadow-lift-1" aria-labelledby="stamp-h">
+      <h2 id="stamp-h" className="flex items-center gap-2 text-lg font-bold">
+        <Stamp className="size-5 text-brand-strong" aria-hidden />
+        {t('stampJoinTitle')}
+      </h2>
+      <p className="mt-1 text-sm text-muted">{rule}</p>
+      <form
+        className="mt-3 space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await guestCommand(token, 'loyaltyJoin', { phone, name: name.trim() || null, consent: true });
+            try {
+              localStorage.setItem(PHONE_KEY, phone);
+            } catch {
+              // fine
+            }
+            await refresh();
+          } catch (err) {
+            const code = err instanceof GuestError ? err.code : 'INTERNAL';
+            setError(code === 'VALIDATION' ? t('stampPhoneBad') : te.has(code) ? te(code) : te('INTERNAL'));
+          }
+          setBusy(false);
+        }}
+      >
+        <TextField label={t('stampPhone')} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="0300 1234567" value={phone} maxLength={24} onChange={(e) => setPhone(e.target.value)} />
+        <TextField label={t('stampName')} autoComplete="given-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <span>{t('stampConsent')}</span>
+        </label>
+        {error ? <ErrorNote message={error} /> : null}
+        <Button type="submit" className="w-full" busy={busy} disabled={!consent || phone.replace(/\D/g, '').length < 10}>
+          {t('stampJoin')}
+        </Button>
+      </form>
+    </section>
   );
 }
 

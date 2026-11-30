@@ -15,6 +15,7 @@ import { attemptsOfBill } from '@/modules/payments';
 import { findBranch, findOrg, toBranchRef, toOrgRef, type OrgRow } from '@/modules/platform';
 import { requestsOfVisit } from '@/modules/service';
 import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, visitOfDevice, type VisitRow } from '@/modules/session';
+import { loyaltyOfVisit } from './loyalty';
 import { backgroundContext, newRequestId, type RequestMeta } from './context';
 import { orderingBlock } from './orders';
 
@@ -179,6 +180,7 @@ export async function guestState(s: GuestScope) {
         }
       : null,
     ai: { enabled: flags['ai.assistant'] && s.config.ai.assistantEnabled, welcomeEn: s.config.ai.welcomeMessageEn, welcomeUr: s.config.ai.welcomeMessageUr, cart: s.config.ai.allowCartSuggestions, voice: flags['ai.voice'] },
+    loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit?.id ?? null) : null,
     feedback: {
       ask: flags['guest.feedback'] && Boolean(visit) && (visit?.status === 'PAID' || visit?.status === 'CLOSED') && !(await hasFeedback(ctx, visit!.id)),
       // Offered to every guest who rates, whatever the stars (D-57).

@@ -98,5 +98,17 @@
     "received": "Received",
     "rounding": "Rounding",
     "taxIncluded": "Tax (included)"
-  }
+  },
+  "loyaltyReward": "Stamp card reward",
+  "stampCardOf": "Stamp card: {name} ••{last4}",
+  "stampCount": "{n} of {of}",
+  "stampNone": "No stamp card on this visit",
+  "stampAdd": "Add number",
+  "useReward": "Use reward: {reward} off",
+  "rewardUsed": "Reward used: {reward} off",
+  "rewardReopen": "Reward ready. Reopen the bill to use it.",
+  "stampPhone": "Guest's mobile number",
+  "stampName": "First name (optional)",
+  "stampAgreed": "The guest agreed to keep a stamp card with this number.",
+  "stampSave": "Add stamp card"
 }

@@ -235,8 +235,21 @@ export async function addAdjustment(tx: Tx, ctx: TenantContext, bill: FullBill, 
   await tx.insert(billAdjustments).values({ orgId: ctx.orgId, billId: bill.id, type: i.type, value: i.value, reason: i.reason.trim(), appliedBy: staffId(ctx), createdAt: clock.now() });
   const fresh = await lockBill(tx, ctx, bill.id);
   const { result } = await recompute(tx, ctx, fresh, config, (bill.taxBasisMethod as MethodType) ?? null);
-  assertDiscountAllowed(ctx, config, result.subtotalPaisa, result.discountPaisa);
+  // Only what staff gave counts against the cashier's limit; a loyalty reward is the programme's (D-59).
+  const discounts = fresh.adjustments.filter((a) => a.type !== 'service_charge');
+  const byStaff = discounts.reduce((s, a, n) => s + (a.source === 'loyalty' ? 0 : (result.adjustmentAmounts[n] ?? 0)), 0);
+  assertDiscountAllowed(ctx, config, result.subtotalPaisa, byStaff);
   await writeAudit(tx, ctx, { action: 'bill.discount', entityType: 'bill', entityId: bill.id, after: i, reason: i.reason });
+  return getBill(ctx, bill.id, tx);
+}
+
+/** A stamp-card reward as a fixed discount (D-59). The pipeline spends the stamps in the same transaction. */
+export async function addLoyaltyReward(tx: Tx, ctx: TenantContext, bill: FullBill, config: BranchConfig, amountPaisa: number): Promise<FullBill> {
+  if (bill.status !== 'DRAFT') throw new AppError('CONFLICT', 'Reopen the bill first');
+  await tx.insert(billAdjustments).values({ orgId: ctx.orgId, billId: bill.id, type: 'discount_amount', value: amountPaisa, reason: 'Loyalty reward', source: 'loyalty', appliedBy: staffId(ctx), createdAt: clock.now() });
+  const fresh = await lockBill(tx, ctx, bill.id);
+  await recompute(tx, ctx, fresh, config, (bill.taxBasisMethod as MethodType) ?? null);
+  await writeAudit(tx, ctx, { action: 'bill.loyalty_reward', entityType: 'bill', entityId: bill.id, after: { amountPaisa } });
   return getBill(ctx, bill.id, tx);
 }
 

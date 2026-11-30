@@ -4,14 +4,14 @@ import { Copy, Plus, RotateCcw, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-import { Button, Card, cn, ConfirmDialog, ErrorNote, Field, IconButton, Input, PageHeader, Section, Select, SkeletonList, TextField, Toggle } from '@/components/ui';
+import { Button, Card, cn, ConfirmDialog, ErrorNote, Field, IconButton, Input, MoneyField, PageHeader, Section, Select, SkeletonList, TextField, Toggle } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { formatDateTime } from '@/core/i18n/dates';
 import { PRESETS, REQUEST_TYPES, WEEKDAYS, type BranchConfig, type PresetKey } from '@/modules/config/client';
 
-type Kind = { type: 'bool' } | { type: 'num'; min: number; max: number; unit?: 'minutes' | 'seconds' } | { type: 'pct' } | { type: 'text'; dir?: 'rtl' } | { type: 'time' } | { type: 'select'; options: readonly string[]; numeric?: boolean } | { type: 'multi'; options: readonly string[] };
+type Kind = { type: 'bool' } | { type: 'money' } | { type: 'num'; min: number; max: number; unit?: 'minutes' | 'seconds' } | { type: 'pct' } | { type: 'text'; dir?: 'rtl' } | { type: 'time' } | { type: 'select'; options: readonly string[]; numeric?: boolean } | { type: 'multi'; options: readonly string[] };
 interface F {
   path: string;
   kind: Kind;
@@ -30,6 +30,7 @@ const FORMS = {
   service: [b('requestsEnabled'), { path: 'requestTypes', kind: { type: 'multi', options: REQUEST_TYPES } } as F, b('tasksEnabled'), s('assignmentMode', ['broadcast', 'section', 'round_robin', 'manual']), b('pickupStep'), n('escalation.firstAfterSeconds', 15, 3600, 'seconds'), n('escalation.managerAfterSeconds', 30, 7200, 'seconds'), n('duplicateRequestCooldownSeconds', 0, 1800, 'seconds')],
   billing: [b('enabled'), s('mode', ['internal', 'companion']), s('billRequestBy', ['guest_and_staff', 'staff_only']), b('showBillToGuest'), s('rounding', ['none', 'nearest_1', 'nearest_5', 'nearest_10']), { path: 'discountCaps.cashierMaxBps', kind: { type: 'pct' } } as F, { path: 'receiptFooterEn', kind: { type: 'text' } } as F, { path: 'receiptFooterUr', kind: { type: 'text', dir: 'rtl' } } as F],
   feedback: [{ path: 'reviewUrl', kind: { type: 'text' } } as F, s('alertAtOrBelow', ['0', '1', '2', '3', '4'], true)],
+  loyalty: [b('enabled'), n('stampsForReward', 2, 30), { path: 'minBillPaisa', kind: { type: 'money' } } as F, { path: 'rewardPaisa', kind: { type: 'money' } } as F],
   security: [n('autoLockMinutes', 0, 240, 'minutes')],
   businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'text' } } as F],
 } as const satisfies Partial<Record<keyof BranchConfig, readonly F[]>>;
@@ -137,6 +138,7 @@ function SettingField({ group, f, value, onChange }: { group: Group; f: F; value
   const opt = (o: string) => t(`o.${key}.${o}` as never);
   const k = f.kind;
   if (k.type === 'bool') return <Toggle label={label} hint={hint} checked={Boolean(value)} onChange={onChange} />;
+  if (k.type === 'money') return <MoneyField label={label} hint={hint} value={(value as number | null) ?? null} onValue={(v) => onChange(v ?? 0)} className="max-w-xs" />;
   if (k.type === 'num') {
     return (
       <Field label={label} hint={hint}>

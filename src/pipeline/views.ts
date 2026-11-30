@@ -12,6 +12,7 @@ import { isActiveOrder, ordersByIds, ordersInStatus, ordersOfVisit, ordersOfVisi
 import { attemptsOfBill, methodTotals, openClaims, refundsOfBill } from '@/modules/payments';
 import { getPresence, getSections, liveTasks, openRequests, requestsByIds, taskVisibleTo } from '@/modules/service';
 import { feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds } from '@/modules/session';
+import { loyaltyOfVisit } from './loyalty';
 
 /** Read models for staff screens. They join several modules, so they live in the pipeline layer. */
 
@@ -221,6 +222,7 @@ export async function visitDetail(ctx: BranchContext, visitId: string) {
       openedBy: visit.openedByUserId ? (names.get(visit.openedByUserId) ?? null) : null,
     },
     guests,
+    loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit.id) : null,
     billing: {
       enabled: flags['billing.enabled'],
       split: flags['billing.split'],

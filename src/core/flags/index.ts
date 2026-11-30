@@ -55,5 +55,6 @@ export const MODULE_FLAGS = {
   analytics: 'analytics.reports',
   notifications: 'service.web_push',
   deals: 'menu.deals',
+  loyalty: 'loyalty.stamps',
 } as const satisfies Record<string, FlagKey>;
 export type OptionalModule = keyof typeof MODULE_FLAGS;

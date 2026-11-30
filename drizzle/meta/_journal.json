@@ -36,6 +36,20 @@
       "when": 1795975935757,
       "tag": "0004_growth_deals_tenancy",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795976591711,
+      "tag": "0005_growth_loyalty",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795976592934,
+      "tag": "0006_growth_loyalty_tenancy",
+      "breakpoints": true
     }
   ]
 }

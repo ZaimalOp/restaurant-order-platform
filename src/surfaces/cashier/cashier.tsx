@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, Copy, CreditCard, HandCoins, Hourglass, Percent, Plus, Printer, ReceiptText, Search, Wallet, X } from 'lucide-react';
+import { Banknote, Copy, CreditCard, Gift, HandCoins, Hourglass, Percent, Plus, Printer, ReceiptText, Search, Stamp, Wallet, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 
@@ -419,8 +419,8 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
               key={a.id}
               k={
                 <span className="inline-flex items-center gap-1.5">
-                  {a.type === 'comp' ? t('comp') : a.type === 'discount_percent' ? `${t('discount')} ${a.value / 100}%` : t('discount')}
-                  <span className="text-sm text-muted">{a.reason}</span>
+                  {a.source === 'loyalty' ? t('loyaltyReward') : a.type === 'comp' ? t('comp') : a.type === 'discount_percent' ? `${t('discount')} ${a.value / 100}%` : t('discount')}
+                  {a.source === 'loyalty' ? null : <span className="text-sm text-muted">{a.reason}</span>}
                   {draft ? (
                     <button type="button" aria-label={`${tc('remove')}: ${a.reason}`} className="press grid size-7 place-items-center rounded-md hover:bg-sunk" onClick={() => undo.mutate({ billId: bill.id, adjustmentId: a.id }, { onError: fail })}>
                       <X className="size-4" aria-hidden />
@@ -439,6 +439,7 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
         </dl>
         <p className="mt-2 text-sm text-muted">{t('notTaxInvoice')}</p>
       </Chit>
+      {d.loyalty?.on ? <StampCardDesk d={d} perms={perms} /> : null}
 
       {(draft || bill.status === 'ISSUED') && d.billing.methods.length > 1 ? (
         <Field label={t('payBy')} hint={d.billing.taxVariesByMethod ? t('taxNote') : undefined}>
@@ -855,5 +856,72 @@ function DayEnd() {
         </Table>
       )}
     </div>
+  );
+}
+
+/** The guest's stamp card at the counter (D-59): add the number the guest says, spend a reward when it is ready. */
+function StampCardDesk({ d, perms }: { d: Detail; perms: Set<string> }) {
+  const t = useTranslations('cashier');
+  const locale = useLocale();
+  const errText = useErrorText();
+  const link = useStaffCommand('loyalty.link', { invalidate: REFRESH });
+  const redeem = useStaffCommand('loyalty.redeem', { invalidate: REFRESH });
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const l = d.loyalty!;
+  const card = l.card;
+  const bill = d.bill;
+  const fail = (e: unknown) => toast(errText(e), 'error');
+  const rewardOn = bill?.adjustments.some((a) => a.source === 'loyalty');
+  const reward = formatPaisa(l.rewardPaisa, locale);
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-3">
+        <Stamp className="size-5 shrink-0 text-brand-strong" aria-hidden />
+        <p className="min-w-0 flex-1 font-semibold">
+          {card ? (
+            <>
+              {t('stampCardOf', { name: card.name ?? '', last4: card.last4 })}
+              <span className="ms-2 font-normal text-muted tnum">{t('stampCount', { n: card.stamps, of: card.needed })}</span>
+            </>
+          ) : (
+            t('stampNone')
+          )}
+        </p>
+        {!card && !open ? (
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+            {t('stampAdd')}
+          </Button>
+        ) : null}
+      </div>
+      {card?.ready && bill?.status === 'DRAFT' && !rewardOn && perms.has('bill.discount') ? (
+        <Button className="mt-3 w-full" variant="ready" icon={Gift} busy={redeem.isPending} onClick={() => redeem.mutate({ billId: bill.id }, { onSuccess: () => toast(t('rewardUsed', { reward })), onError: fail })}>
+          {t('useReward', { reward })}
+        </Button>
+      ) : card?.ready && bill && bill.status !== 'DRAFT' && !rewardOn ? (
+        <p className="mt-2 text-sm text-muted">{t('rewardReopen')}</p>
+      ) : null}
+      {!card && open ? (
+        <form
+          className="mt-3 grid gap-3 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            link.mutate({ visitId: d.visit.id, phone, name: name.trim() || null, consent: true }, { onSuccess: () => setOpen(false), onError: fail });
+          }}
+        >
+          <TextField label={t('stampPhone')} type="tel" inputMode="tel" dir="ltr" placeholder="0300 1234567" value={phone} maxLength={24} onChange={(e) => setPhone(e.target.value)} />
+          <TextField label={t('stampName')} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+          <label className="flex items-start gap-3 text-sm sm:col-span-2">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>{t('stampAgreed')}</span>
+          </label>
+          <Button type="submit" className="sm:col-span-2" busy={link.isPending} disabled={!agreed || phone.replace(/\D/g, '').length < 10}>
+            {t('stampSave')}
+          </Button>
+        </form>
+      ) : null}
+    </Card>
   );
 }
