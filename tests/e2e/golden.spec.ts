@@ -84,6 +84,8 @@ test('one table, from scan to paid', async ({ browser, baseURL }) => {
 
   // Bill: 240 + 850 + 280 = 1370, tax inclusive, 5% service charge = 68.50, rounded to Rs 1,439 (1438.50).
   await g.page.getByRole('button', { name: 'Bill', exact: true }).click();
+  // The guest says how they will pay (D-67), then asks.
+  await g.page.getByRole('radio', { name: /^Cash/ }).check({ force: true });
   await g.page.getByRole('button', { name: 'Ask for the bill' }).click();
   await expect(cashier.page.getByText('Wants the bill')).toBeVisible();
   await cashier.page.getByRole('button', { name: new RegExp(`^${table}\\b`) }).first().click();
