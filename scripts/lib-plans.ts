@@ -17,5 +17,9 @@ export async function seedPlans(): Promise<void> {
   for (const p of PLANS) {
     await sql`insert into plans (code, name, entitlements) values (${p.code}, ${p.name}, ${sql.json({ flags: p.flags, limits: p.limits })})
       on conflict (code) do nothing`;
+    // A flag added since the plan was made gets this plan's default. Flags already set (perhaps by the founder in
+    // the platform console), prices and limits are left alone (D-57 onward).
+    await sql`update plans set entitlements = jsonb_set(entitlements, '{flags}', ${sql.json(p.flags)}::jsonb || coalesce(entitlements->'flags', '{}'::jsonb))
+      where code = ${p.code}`;
   }
 }
