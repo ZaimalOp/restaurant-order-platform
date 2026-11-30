@@ -17,7 +17,7 @@ import { pollProviderAttempt } from './billing';
 import { backgroundContext } from './context';
 import { runMenuImport } from './import';
 import { earnStamp } from './loyalty';
-import { returnStockForOrder, takeStockForOrder } from './stock';
+import { returnStockForItem, returnStockForOrder, takeStockForOrder } from './stock';
 import { expirePendingVisits } from './orders';
 
 /** One branch's trouble (or a demo reset under its feet) never stops the others (§3.2). */
@@ -105,6 +105,13 @@ export function registerPipeline(): void {
     flag: 'inventory.stock',
     async handle(ctx, e, tx) {
       await takeStockForOrder(tx, ctx as BranchContext, str(e.payload.orderId));
+    },
+  });
+  registerHandler({
+    name: 'inventory.return-item',
+    types: ['order_item.cancelled'],
+    async handle(ctx, e, tx) {
+      await returnStockForItem(tx, ctx as BranchContext, str(e.payload.orderId), str(e.payload.orderItemId));
     },
   });
   registerHandler({

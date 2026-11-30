@@ -723,6 +723,9 @@
       "receive": "Received ({unit})",
       "waste": "Thrown away ({unit})",
       "count": "Counted now ({unit})"
-    }
+    },
+    "extrasTitle": "Extras",
+    "extrasHint": "Extras such as extra cheese can use ingredients too. Highlighted ones have a recipe.",
+    "extraHint": "What one portion of this extra uses."
   }
 }

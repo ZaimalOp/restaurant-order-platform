@@ -249,6 +249,10 @@ describe('takeaway and order-ahead (D-60)', () => {
     expect(new Set([visit.id, one.visit.id, two.visit.id]).size).toBe(3);
     const board = await cashierBoard(await cashier());
     expect(board.tables.filter((t) => t.tableId === s.table.id).map((t) => t.visitId).filter(Boolean)).toHaveLength(3);
+    const { floorView } = await import('@/pipeline/views');
+    const floor = (await floorView(await b.ctx())).tables.filter((t) => t.tableId === s.table.id);
+    expect(floor).toHaveLength(4); // the counter itself, then each takeaway visit
+    expect(floor.find((t) => t.visitId === visit.id)).toMatchObject({ id: visit.id, takeaway: { name: 'Ayesha' } });
   });
 });
 
@@ -391,5 +395,50 @@ describe('owner insights (D-63)', () => {
     expect(r.dishes.map((x) => x.id).sort()).toEqual([b.item.burger, b.item.chai].sort());
     expect(r.dishes.find((x) => x.id === b.item.burger)).toMatchObject({ quantity: 3, class: 'star' });
     expect(r).toMatchObject({ deals: { lines: 0 }, takeaway: { orders: 0, total: 1 }, stock: { foodCostBps: null } });
+  });
+});
+
+describe('stock: extras and single items (D-65)', () => {
+  it('extras use their own recipe; a line cancelled before cooking gives back only its share', async () => {
+    const inv = await import('@/modules/inventory');
+    const { cancelOrderItem, staffCancelOrder } = await import('@/pipeline/orders');
+    await setConfig(b, { inventory: { enabled: true, autoSoldOut: false } });
+    const ctx = await b.ctx();
+    const chicken = await inv.saveStockItem(ctx, { nameEn: 'Chicken', unit: 'g', costPer1000Paisa: 90_000 });
+    const cheese = await inv.saveStockItem(ctx, { nameEn: 'Cheese slice', unit: 'pc', costPer1000Paisa: 4_000_000 });
+    await inv.saveRecipe(ctx, b.item.burger, [{ variantId: null, stockItemId: chicken.id, quantity: 150 }]);
+    const cheeseOption = b.menu.items.find((i) => i.id === b.item.burger)!.groups.flatMap((g) => g.options).find((o) => o.nameEn === 'Cheese')!;
+    await inv.saveOptionRecipe(ctx, cheeseOption.id, [{ stockItemId: cheese.id, quantity: 1 }]);
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'count', quantity: 1000 });
+    await inv.moveStock(ctx, { stockItemId: cheese.id, kind: 'count', quantity: 10 });
+    const lvl = async (id: string) => (await inv.stockOverview(await b.ctx())).items.find((i) => i.id === id)!.onHand;
+
+    const { order } = await place([line(b, b.item.burger, 2, { options: ['Cheese'] }), line(b, b.item.burger, 1)]);
+    await drain();
+    expect([await lvl(chicken.id), await lvl(cheese.id)]).toEqual([550, 8]);
+    const withCheese = order.items.find((i) => i.quantity === 2)!;
+    await cancelOrderItem(await b.ctx('branch_manager'), { orderId: order.id, orderItemId: withCheese.id, reason: 'Changed mind', by: 'staff' });
+    await drain();
+    expect([await lvl(chicken.id), await lvl(cheese.id)]).toEqual([850, 10]);
+    await staffCancelOrder(await b.ctx('branch_manager'), order.id, 'Guest left');
+    await drain();
+    expect([await lvl(chicken.id), await lvl(cheese.id)]).toEqual([1000, 10]); // only what was still out
+  });
+
+  it('food already being made is waste: cancelling it does not put stock back', async () => {
+    const inv = await import('@/modules/inventory');
+    const { staffCancelOrder } = await import('@/pipeline/orders');
+    await setConfig(b, { inventory: { enabled: true, autoSoldOut: false } });
+    const ctx = await b.ctx();
+    const chicken = await inv.saveStockItem(ctx, { nameEn: 'Chicken', unit: 'g', costPer1000Paisa: 90_000 });
+    await inv.saveRecipe(ctx, b.item.burger, [{ variantId: null, stockItemId: chicken.id, quantity: 150 }]);
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'count', quantity: 1000 });
+    const { order } = await place([line(b, b.item.burger)]);
+    await drain();
+    const k = await b.ctx('kitchen');
+    for (const t of await ticketsOfOrder(k, order.id)) for (const a of ['acknowledge', 'start'] as const) await ticketAction(k, t.id, a);
+    await staffCancelOrder(await b.ctx('branch_manager'), order.id, 'Guest left');
+    await drain();
+    expect((await inv.stockOverview(await b.ctx())).items.find((i) => i.id === chicken.id)!.onHand).toBe(850);
   });
 });

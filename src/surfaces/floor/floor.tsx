@@ -14,6 +14,7 @@ import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
 import { clockText, useNow } from '../staff/alerts';
+import { usePlace } from '../staff/place';
 import { StaffShell } from '../staff/shell';
 
 type View = Json<StaffOutput<'floor.view'>>;
@@ -89,6 +90,7 @@ function Floor() {
 }
 
 function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; now: number; onOpen: (id: string) => void }) {
+  const placeOf = usePlace();
   const t = useTranslations('floor');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -110,7 +112,7 @@ function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; 
         {tables.map((x, n) => (
           <button key={x.id} type="button" onClick={() => onOpen(x.id)} style={{ '--i': n } as CSSProperties} className={cn('enter-pop hover-lift flex min-h-32 flex-col rounded-2xl border-2 p-3 text-start shadow-lift-1 transition-colors duration-500', x.status ? tone[x.status] : 'border-line bg-card')}>
             <span className="flex items-start justify-between gap-2">
-              <span className="text-2xl leading-none font-extrabold">{x.label}</span>
+              <span className={cn('leading-none font-extrabold', x.takeaway ? 'text-lg' : 'text-2xl')}>{x.takeaway ? placeOf(x.label, x.takeaway) : x.label}</span>
               <span className="flex gap-1">
                 {FLAG.filter((f) => x.flags[f.key]).map((f) => (
                   <f.icon key={f.key} className={cn('ring-bell-loop size-5', f.cls)} aria-label={t(f.key)} role="img" />
@@ -300,11 +302,11 @@ function TableSheet({ table, d, now, onClose }: { table: TableCard; d: View; now
               {t('details')}
             </Link>
           ) : null}
-          <Button variant="secondary" icon={table.qrPaused ? PlayCircle : PauseCircle} busy={pause.isPending} onClick={() => pause.mutate({ tableId: table.id, paused: !table.qrPaused }, fail)}>
+          <Button variant="secondary" icon={table.qrPaused ? PlayCircle : PauseCircle} busy={pause.isPending} onClick={() => pause.mutate({ tableId: table.tableId, paused: !table.qrPaused }, fail)}>
             {table.qrPaused ? t('resumeTable') : t('pauseTable')}
           </Button>
         </div>
-        {table.visitId ? (
+        {table.visitId && table.kind === 'dine_in' ? (
           <div>
             <label htmlFor="move-to" className="mb-1 flex items-center gap-2 font-semibold">
               <ArrowRightLeft className="size-4" aria-hidden />
@@ -330,7 +332,7 @@ function TableSheet({ table, d, now, onClose }: { table: TableCard; d: View; now
             >
               <option value="">—</option>
               {d.tables
-                .filter((x) => !x.visitId && x.id !== table.id)
+                .filter((x) => !x.visitId && x.id !== table.id && x.kind === 'dine_in')
                 .map((x) => (
                   <option key={x.id} value={x.id}>
                     {tc('table', { label: x.label })}

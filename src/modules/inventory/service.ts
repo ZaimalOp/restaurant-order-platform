@@ -8,7 +8,7 @@ import { signal } from '@/core/realtime';
 import { actorId, requireBranch, type TenantContext } from '@/core/tenant';
 import { clock } from '@/core/time';
 import { averageCost, costOf, linesFor, type StockUnit } from './client';
-import { recipeLines, stockItems, stockLevels, stockMoves } from './schema';
+import { optionRecipeLines, recipeLines, stockItems, stockLevels, stockMoves } from './schema';
 
 export type StockItemRow = typeof stockItems.$inferSelect;
 
@@ -16,15 +16,17 @@ export type StockItemRow = typeof stockItems.$inferSelect;
 /** Everything the stock page needs for this branch. */
 export async function stockOverview(ctx: TenantContext, conn: Conn = db()) {
   const b = requireBranch(ctx);
-  const [items, levels, recipes] = await Promise.all([
+  const [items, levels, recipes, optionRecipes] = await Promise.all([
     conn.select().from(stockItems).where(and(eq(stockItems.orgId, b.orgId), isNull(stockItems.archivedAt))).orderBy(asc(stockItems.nameEn)),
     conn.select().from(stockLevels).where(and(eq(stockLevels.orgId, b.orgId), eq(stockLevels.branchId, b.branchId))),
     conn.select().from(recipeLines).where(eq(recipeLines.orgId, b.orgId)),
+    conn.select().from(optionRecipeLines).where(eq(optionRecipeLines.orgId, b.orgId)),
   ]);
   const level = new Map(levels.map((l) => [l.stockItemId, l]));
   return {
     items: items.map((i) => ({ ...i, onHand: level.get(i.id)?.onHand ?? 0, lowAt: level.get(i.id)?.lowAt ?? 0, low: (level.get(i.id)?.onHand ?? 0) <= (level.get(i.id)?.lowAt ?? 0) && (level.get(i.id)?.lowAt ?? 0) > 0 })),
     recipes: recipes.map((r) => ({ id: r.id, menuItemId: r.menuItemId, variantId: r.variantId, stockItemId: r.stockItemId, quantity: r.quantity })),
+    optionRecipes: optionRecipes.map((r) => ({ id: r.id, modifierOptionId: r.modifierOptionId, stockItemId: r.stockItemId, quantity: r.quantity })),
   };
 }
 
@@ -87,6 +89,45 @@ export async function saveRecipe(ctx: TenantContext, menuItemId: string, lines: 
   });
 }
 
+/** Replaces what one extra uses (D-65). */
+export async function saveOptionRecipe(ctx: TenantContext, modifierOptionId: string, lines: { stockItemId: string; quantity: number }[]): Promise<void> {
+  await withTx(async (tx) => {
+    const ids = [...new Set(lines.map((l) => l.stockItemId))];
+    if (ids.length) {
+      const found = await tx.select({ id: stockItems.id }).from(stockItems).where(and(eq(stockItems.orgId, ctx.orgId), inArray(stockItems.id, ids), isNull(stockItems.archivedAt)));
+      if (found.length !== ids.length) throw notFound('Stock item not found');
+    }
+    await tx.delete(optionRecipeLines).where(and(eq(optionRecipeLines.orgId, ctx.orgId), eq(optionRecipeLines.modifierOptionId, modifierOptionId)));
+    if (lines.length) await tx.insert(optionRecipeLines).values(lines.map((l) => ({ orgId: ctx.orgId, modifierOptionId, stockItemId: l.stockItemId, quantity: l.quantity })));
+    await writeAudit(tx, ctx, { action: 'stock.option_recipe', entityType: 'modifier_option', entityId: modifierOptionId, after: lines });
+  });
+}
+
+export interface StockUse {
+  menuItemId: string;
+  variantId: string | null;
+  optionIds: string[];
+  quantity: number;
+}
+
+/** Ingredients for some order lines: the dish's recipe for its size, plus each extra's, times the quantity. */
+async function usage(tx: Tx, ctx: TenantContext, uses: StockUse[]): Promise<Map<string, number>> {
+  const need = new Map<string, number>();
+  if (!uses.length) return need;
+  const dishIds = [...new Set(uses.map((u) => u.menuItemId))];
+  const optionIds = [...new Set(uses.flatMap((u) => u.optionIds))];
+  const [lines, extras] = await Promise.all([
+    tx.select().from(recipeLines).where(and(eq(recipeLines.orgId, ctx.orgId), inArray(recipeLines.menuItemId, dishIds))),
+    optionIds.length ? tx.select().from(optionRecipeLines).where(and(eq(optionRecipeLines.orgId, ctx.orgId), inArray(optionRecipeLines.modifierOptionId, optionIds))) : Promise.resolve([]),
+  ]);
+  const add = (id: string, q: number) => need.set(id, (need.get(id) ?? 0) + q);
+  for (const u of uses) {
+    for (const l of linesFor(lines.filter((x) => x.menuItemId === u.menuItemId), u.variantId)) add(l.stockItemId, l.quantity * u.quantity);
+    for (const o of u.optionIds) for (const l of extras.filter((x) => x.modifierOptionId === o)) add(l.stockItemId, l.quantity * u.quantity);
+  }
+  return need;
+}
+
 // ── Stock movements ─────────────────────────────────────────────────────────
 async function bump(tx: Tx, ctx: TenantContext, stockItemId: string, delta: number): Promise<{ before: number; after: number; lowAt: number }> {
   const b = requireBranch(ctx);
@@ -122,13 +163,11 @@ export async function moveStock(ctx: TenantContext, i: { stockItemId: string; ki
  * Takes an order's ingredients off stock (once per order). Returns the stock items that have just run out,
  * so the caller can mark the dishes that need them sold out.
  */
-export async function takeForOrder(tx: Tx, ctx: TenantContext, orderId: string, uses: { menuItemId: string; variantId: string | null; quantity: number }[]): Promise<string[]> {
+export async function takeForOrder(tx: Tx, ctx: TenantContext, orderId: string, uses: StockUse[]): Promise<string[]> {
   const b = requireBranch(ctx);
   const done = await tx.select({ id: stockMoves.id }).from(stockMoves).where(and(eq(stockMoves.orgId, b.orgId), eq(stockMoves.orderId, orderId), eq(stockMoves.kind, 'sale'))).limit(1);
   if (done.length) return [];
-  const lines = uses.length ? await tx.select().from(recipeLines).where(and(eq(recipeLines.orgId, b.orgId), inArray(recipeLines.menuItemId, [...new Set(uses.map((u) => u.menuItemId))]))) : [];
-  const need = new Map<string, number>();
-  for (const u of uses) for (const l of linesFor(lines.filter((x) => x.menuItemId === u.menuItemId), u.variantId)) need.set(l.stockItemId, (need.get(l.stockItemId) ?? 0) + l.quantity * u.quantity);
+  const need = await usage(tx, ctx, uses);
   if (!need.size) return [];
   const costs = new Map((await tx.select({ id: stockItems.id, cost: stockItems.costPer1000Paisa }).from(stockItems).where(and(eq(stockItems.orgId, b.orgId), inArray(stockItems.id, [...need.keys()])))).map((r) => [r.id, r.cost]));
   const ranOut: string[] = [];
@@ -140,17 +179,48 @@ export async function takeForOrder(tx: Tx, ctx: TenantContext, orderId: string, 
   return ranOut;
 }
 
-/** A cancelled order's ingredients go back, once, and only if they were taken. */
+/** A cancelled order's ingredients go back, once, and only what is still out (single lines may have come back already). */
 export async function returnForOrder(tx: Tx, ctx: TenantContext, orderId: string): Promise<void> {
   const b = requireBranch(ctx);
-  const taken = await tx.select().from(stockMoves).where(and(eq(stockMoves.orgId, b.orgId), eq(stockMoves.orderId, orderId), eq(stockMoves.kind, 'sale')));
-  for (const m of taken) {
+  const moves = await tx.select().from(stockMoves).where(and(eq(stockMoves.orgId, b.orgId), eq(stockMoves.orderId, orderId), inArray(stockMoves.kind, ['sale', 'item_undo'])));
+  const out = new Map<string, { qty: number; cost: number; per: number }>();
+  for (const m of moves) {
+    const o = out.get(m.stockItemId) ?? { qty: 0, cost: 0, per: 0 };
+    if (m.kind === 'sale') {
+      o.qty += -m.quantity;
+      o.cost += m.costPaisa;
+      o.per = m.quantity ? m.costPaisa / -m.quantity : 0;
+    } else o.qty -= m.quantity;
+    out.set(m.stockItemId, o);
+  }
+  for (const [stockItemId, o] of out) {
+    if (o.qty <= 0) continue;
     const [back] = await tx
       .insert(stockMoves)
-      .values({ orgId: b.orgId, branchId: m.branchId, stockItemId: m.stockItemId, kind: 'sale_undo', quantity: -m.quantity, costPaisa: m.costPaisa, orderId, actorId: null, createdAt: clock.now() })
+      .values({ orgId: b.orgId, branchId: b.branchId, stockItemId, kind: 'sale_undo', quantity: o.qty, costPaisa: Math.round(o.qty * o.per), orderId, actorId: null, createdAt: clock.now() })
       .onConflictDoNothing()
       .returning({ id: stockMoves.id });
-    if (back) await bump(tx, ctx, m.stockItemId, -m.quantity);
+    if (back) await bump(tx, ctx, stockItemId, o.qty);
+  }
+}
+
+/** One cancelled line's share goes back (D-65), once, never more than the order still has out. */
+export async function returnForItem(tx: Tx, ctx: TenantContext, orderId: string, orderItemId: string, use: StockUse): Promise<void> {
+  const b = requireBranch(ctx);
+  const moves = await tx.select().from(stockMoves).where(and(eq(stockMoves.orgId, b.orgId), eq(stockMoves.orderId, orderId)));
+  if (!moves.some((m) => m.kind === 'sale') || moves.some((m) => m.kind === 'sale_undo')) return;
+  for (const [stockItemId, qty] of await usage(tx, ctx, [use])) {
+    const stillOut = moves.filter((m) => m.stockItemId === stockItemId).reduce((s, m) => s - m.quantity, 0);
+    const back = Math.min(qty, stillOut);
+    if (back <= 0) continue;
+    const sale = moves.find((m) => m.stockItemId === stockItemId && m.kind === 'sale');
+    const per = sale && sale.quantity ? sale.costPaisa / -sale.quantity : 0;
+    const [row] = await tx
+      .insert(stockMoves)
+      .values({ orgId: b.orgId, branchId: b.branchId, stockItemId, kind: 'item_undo', quantity: back, costPaisa: Math.round(back * per), orderId, orderItemId, actorId: null, createdAt: clock.now() })
+      .onConflictDoNothing()
+      .returning({ id: stockMoves.id });
+    if (row) await bump(tx, ctx, stockItemId, back);
   }
 }
 

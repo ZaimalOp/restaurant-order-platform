@@ -13,7 +13,7 @@ import { publishMenuImage, storePrivateImage } from '@/core/storage/images';
 import { branchConfigSchema, getConfig, getOrgConfig, listPaymentMethods, listTaxProfiles, METHOD_TYPES, PRESETS, savePaymentMethod, saveOrgConfig, saveTaxProfile, settingsHistory, type BranchConfig, type PresetKey, type MethodDetails } from '@/modules/config';
 import { activeTokens, archiveArea, createTables, ensureTakeawayPoint, listAreas, listTables, revokeToken, rotateToken, saveArea, updateTable } from '@/modules/floor';
 import { countStaff, createStaff, listStaff, resetStaffPassword, setStaffActive, updateStaff } from '@/modules/identity';
-import { archiveStockItem, dishCosts, moveStock, saveRecipe, saveStockItem, STOCK_UNITS, stockOverview } from '@/modules/inventory';
+import { archiveStockItem, dishCosts, moveStock, saveOptionRecipe, saveRecipe, saveStockItem, STOCK_UNITS, stockOverview } from '@/modules/inventory';
 import {
   archiveCategory,
   archiveDeal,
@@ -232,7 +232,23 @@ export const managementOps = {
         costPaisa: costs.get(`${i.id}|`) ?? null,
         variants: i.variants.map((v) => ({ id: v.id, nameEn: v.nameEn, nameUr: v.nameUr, pricePaisa: v.pricePaisa, costPaisa: costs.get(`${i.id}|${v.id}`) ?? costs.get(`${i.id}|`) ?? null })),
       }));
-      return { ...overview, dishes };
+      // Extras that cost ingredients (D-65): each option once, with its group's name.
+      const seen = new Set<string>();
+      const extras = (menu?.snapshot.items ?? []).flatMap((i) => i.groups.flatMap((g) => g.options.map((o) => ({ id: o.id, nameEn: o.nameEn, nameUr: o.nameUr, groupEn: g.nameEn, groupUr: g.nameUr })))).filter((o) => !seen.has(o.id) && seen.add(o.id));
+      return { ...overview, dishes, extras };
+    },
+  }),
+  'stock.saveOptionRecipe': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    module: 'inventory',
+    input: z.object({ modifierOptionId: id, lines: z.array(z.object({ stockItemId: id, quantity: z.number().int().min(1).max(1_000_000) })).max(20) }),
+    refs: { modifierOptionId: 'modifierOption' },
+    run: async (ctx, i) => {
+      const { groups, options } = await loadCatalogue(ctx);
+      const option = options.find((o) => o.id === i.modifierOptionId);
+      if (!option || !groups.some((g) => g.id === option.groupId)) throw notFound('Option not found');
+      await saveOptionRecipe(ctx, i.modifierOptionId, i.lines);
     },
   }),
   'stock.saveItem': branchOp({

@@ -351,11 +351,14 @@ export async function floorView(ctx: BranchContext) {
     qrPaused: ctx.branch.qrOrderingPaused,
     mode: config.service.assignmentMode,
     areas: areas.map((a) => ({ id: a.id, nameEn: a.nameEn, nameUr: a.nameUr })),
-    tables: tables.map((t) => {
-      const v = visits.find((x) => x.tableId === t.id);
+    tables: tables.flatMap((t) => (t.kind === 'takeaway' ? [undefined, ...visits.filter((x) => x.tableId === t.id)] : [visits.find((x) => x.tableId === t.id)]).map((v) => ({ t, v }))).map(({ t, v }) => {
       const b = v ? bills.find((x) => x.sessionId === v.id) : undefined;
+      const takeawayVisit = t.kind === 'takeaway' && v;
       return {
-        id: t.id,
+        id: takeawayVisit ? v.id : t.id,
+        tableId: t.id,
+        kind: t.kind,
+        takeaway: takeawayOf(v),
         label: t.label,
         areaId: t.areaId,
         seats: t.seats,
@@ -366,10 +369,10 @@ export async function floorView(ctx: BranchContext) {
         guestCount: v?.guestCount ?? null,
         openPaisa: b && b.status !== 'DRAFT' ? b.totalPaisa - b.paidPaisa : orders.filter((o) => o.sessionId === v?.id && !['CANCELLED', 'REJECTED', 'PENDING_APPROVAL'].includes(o.status)).reduce((s, o) => s + o.itemsTotalPaisa, 0),
         flags: {
-          overdue: (overdueByTable.get(t.id) ?? []).length > 0,
-          request: requests.some((r) => r.tableId === t.id && r.status === 'open'),
+          overdue: takeawayVisit ? tickets.some((k) => overdue.includes(k) && orderById.get(k.orderId)?.sessionId === v.id) : (overdueByTable.get(t.id) ?? []).length > 0,
+          request: !takeawayVisit && requests.some((r) => r.tableId === t.id && r.status === 'open'),
           pending: v?.status === 'PENDING_APPROVAL',
-          claim: claimTables.has(t.id),
+          claim: takeawayVisit ? claims.some((c) => claimBill.get(c.billId)?.sessionId === v.id) : claimTables.has(t.id),
           idle: Boolean(v && now.getTime() - v.lastActivityAt.getTime() > idleAfter),
         },
       };

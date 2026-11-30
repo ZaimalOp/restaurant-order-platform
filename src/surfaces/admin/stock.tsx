@@ -15,6 +15,7 @@ import { foodCostBps, STOCK_UNIT_KEYS, type StockUnit } from '@/modules/inventor
 type Data = Json<StaffOutput<'stock.overview'>>;
 type Item = Data['items'][number];
 type Dish = Data['dishes'][number];
+type Extra = Data['extras'][number];
 const CHANGED = ['stock.overview' as const];
 
 /** Stock and recipe costing (D-62): what is in the kitchen, what each dish uses, what each dish costs to make. */
@@ -26,6 +27,7 @@ export function StockAdmin() {
   const [edit, setEdit] = useState<Partial<Item> | null>(null);
   const [move, setMove] = useState<Item | null>(null);
   const [recipe, setRecipe] = useState<Dish | null>(null);
+  const [extra, setExtra] = useState<Extra | null>(null);
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
   const d = q.data;
@@ -48,7 +50,15 @@ export function StockAdmin() {
           { value: 'recipes', label: t('tabRecipes') },
         ]}
       />
-      {tab === 'stock' ? <StockTable d={d} onEdit={setEdit} onMove={setMove} /> : <Recipes d={d} onOpen={setRecipe} />}
+      {tab === 'stock' ? (
+        <StockTable d={d} onEdit={setEdit} onMove={setMove} />
+      ) : (
+        <>
+          <Recipes d={d} onOpen={setRecipe} />
+          <Extras d={d} onOpen={setExtra} />
+        </>
+      )}
+      {extra ? <ExtraDialog extra={extra} d={d} onClose={() => setExtra(null)} /> : null}
       {edit ? <ItemDialog item={edit} onClose={() => setEdit(null)} /> : null}
       {move ? <MoveDialog item={move} onClose={() => setMove(null)} /> : null}
       {recipe ? <RecipeDialog dish={recipe} d={d} onClose={() => setRecipe(null)} /> : null}
@@ -269,6 +279,76 @@ function RecipeDialog({ dish, d, onClose }: { dish: Dish; d: Data; onClose: () =
           </Card>
         ))}
         <Button size="sm" variant="secondary" icon={Plus} className="min-h-11" disabled={!d.items.length} onClick={() => setLines([...lines, { variantId: null, stockItemId: '', quantity: '' }])}>
+          {t('addLine')}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Extras that use ingredients (D-65), such as extra cheese: what one portion of the extra uses. */
+function Extras({ d, onOpen }: { d: Data; onOpen: (x: Extra) => void }) {
+  const t = useTranslations('admin.stock');
+  const locale = useLocale();
+  if (!d.extras.length) return null;
+  return (
+    <section className="mt-6">
+      <h2 className="mb-1 text-lg font-bold">{t('extrasTitle')}</h2>
+      <p className="mb-3 text-sm text-muted">{t('extrasHint')}</p>
+      <div className="flex flex-wrap gap-2">
+        {d.extras.map((x) => {
+          const n = d.optionRecipes.filter((r) => r.modifierOptionId === x.id).length;
+          return (
+            <button key={x.id} type="button" onClick={() => onOpen(x)} className={cn('press min-h-11 rounded-full border px-4 text-sm font-medium', n ? 'border-brand bg-brand-soft' : 'border-line-strong')}>
+              {pick(locale, x.nameEn, x.nameUr)} <span className="text-muted">· {pick(locale, x.groupEn, x.groupUr)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ExtraDialog({ extra, d, onClose }: { extra: Extra; d: Data; onClose: () => void }) {
+  const t = useTranslations('admin.stock');
+  const tc = useTranslations('common');
+  const locale = useLocale();
+  const errText = useErrorText();
+  const save = useStaffCommand('stock.saveOptionRecipe', { invalidate: CHANGED });
+  const [lines, setLines] = useState(d.optionRecipes.filter((r) => r.modifierOptionId === extra.id).map((r) => ({ stockItemId: r.stockItemId, quantity: String(r.quantity) })));
+  const unit = (id: string) => d.items.find((i) => i.id === id)?.unit ?? 'g';
+  return (
+    <Modal
+      open
+      onOpenChange={(x) => !x && onClose()}
+      title={t('recipeFor', { dish: pick(locale, extra.nameEn, extra.nameUr) })}
+      hint={t('extraHint')}
+      footer={
+        <Button busy={save.isPending} disabled={!lines.every((l) => l.stockItemId && Number(l.quantity) > 0)} onClick={() => save.mutate({ modifierOptionId: extra.id, lines: lines.map((l) => ({ stockItemId: l.stockItemId, quantity: Number(l.quantity) })) }, { onSuccess: onClose, onError: (e) => toast(errText(e), 'error') })}>
+          {tc('save')}
+        </Button>
+      }
+    >
+      <div className="space-y-2">
+        {lines.map((l, n) => (
+          <Card key={n} className="flex flex-wrap items-end gap-2 p-3">
+            <Field label={t('ingredient')} className="min-w-40 flex-1">
+              {(p) => (
+                <Select {...p} value={l.stockItemId} onChange={(e) => setLines(lines.map((x, i) => (i === n ? { ...x, stockItemId: e.target.value } : x)))}>
+                  <option value="">—</option>
+                  {d.items.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {pick(locale, i.nameEn, i.nameUr)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <TextField className="w-32" label={t('qtyIn', { unit: t(`unitShort.${unit(l.stockItemId)}`) })} inputMode="numeric" value={l.quantity} onChange={(e) => setLines(lines.map((x, i) => (i === n ? { ...x, quantity: e.target.value.replace(/\D/g, '').slice(0, 7) } : x)))} />
+            <IconButton label={tc('remove')} icon={X} onClick={() => setLines(lines.filter((_, i) => i !== n))} />
+          </Card>
+        ))}
+        <Button size="sm" variant="secondary" icon={Plus} className="min-h-11" disabled={!d.items.length} onClick={() => setLines([...lines, { stockItemId: '', quantity: '' }])}>
           {t('addLine')}
         </Button>
       </div>

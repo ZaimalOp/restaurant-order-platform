@@ -78,6 +78,20 @@
       "when": 1796022717184,
       "tag": "0010_growth_regrant",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796027640123,
+      "tag": "0011_stock_extras",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796027641358,
+      "tag": "0012_stock_extras_tenancy",
+      "breakpoints": true
     }
   ]
 }

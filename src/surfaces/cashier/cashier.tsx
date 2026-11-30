@@ -394,6 +394,8 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
             {t('makeBill')}
           </Button>
         ) : null}
+        {/* The number can be added before the bill exists; the reward waits for the bill (D-59). */}
+        {d.loyalty?.on ? <StampCardDesk d={d} perms={perms} /> : null}
         <CloseTable d={d} perms={perms} onClosed={onClosed} />
       </div>
     );
@@ -906,6 +908,8 @@ function StampCardDesk({ d, perms }: { d: Detail; perms: Set<string> }) {
         </Button>
       ) : card?.ready && bill && bill.status !== 'DRAFT' && !rewardOn ? (
         <p className="mt-2 text-sm text-muted">{t('rewardReopen')}</p>
+      ) : card?.ready && !bill ? (
+        <p className="mt-2 text-sm font-semibold text-s-ready">{t('rewardAfterBill', { reward })}</p>
       ) : null}
       {!card && open ? (
         <form

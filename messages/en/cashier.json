@@ -110,5 +110,6 @@
   "stampPhone": "Guest's mobile number",
   "stampName": "First name (optional)",
   "stampAgreed": "The guest agreed to keep a stamp card with this number.",
-  "stampSave": "Add stamp card"
+  "stampSave": "Add stamp card",
+  "rewardAfterBill": "Reward ready: {reward} off. Make the bill to use it."
 }

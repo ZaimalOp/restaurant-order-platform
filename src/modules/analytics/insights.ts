@@ -44,7 +44,7 @@ export async function insights(ctx: BranchContext, fromDate: string, toDate: str
       from orders x join table_sessions v on v.branch_id = x.branch_id and v.id = x.session_id
       where x.org_id = ${o} and x.branch_id = ${b} and x.business_date between ${fromDate}::date and ${toDate}::date and x.status not in ('CANCELLED','REJECTED','PENDING_APPROVAL')`),
     conn.execute<{ cost: string }>(sql`
-      select coalesce(sum(case when kind = 'sale' then cost_paisa when kind = 'sale_undo' then -cost_paisa else 0 end), 0) as cost
+      select coalesce(sum(case when kind = 'sale' then cost_paisa when kind in ('sale_undo', 'item_undo') then -cost_paisa else 0 end), 0) as cost
       from stock_moves where org_id = ${o} and branch_id = ${b} and created_at >= ${iso(from)} and created_at < ${iso(to)}`),
     conn.execute<{ n: number }>(sql`select count(*)::int as n from stock_levels l join stock_items i on i.org_id = l.org_id and i.id = l.stock_item_id where l.org_id = ${o} and l.branch_id = ${b} and i.archived_at is null and l.low_at > 0 and l.on_hand <= l.low_at`),
     dishCosts(ctx),

@@ -288,7 +288,11 @@ export async function cancelOrderItem(ctx: BranchContext, i: { orderId: string; 
       await moveOrder(tx, ctx, order, 'CANCELLED', i.by === 'kitchen' ? 'system' : 'staff', { reason: i.reason, wastage: wouldBeWastage(order.status) });
       await cancelTickets(tx, ctx, i.orderId, i.by, i.reason);
       await emit(tx, ctx, 'order.cancelled', { orderId: i.orderId });
-    } else if (touched) await settleOrderFromTickets(tx, ctx, i.orderId, touched.ticketId, i.by);
+    } else {
+      if (touched) await settleOrderFromTickets(tx, ctx, i.orderId, touched.ticketId, i.by);
+      // Cancelled before the kitchen started on it: its ingredients can go back on the shelf (D-65).
+      if (!wouldBeWastage(order.status)) await emit(tx, ctx, 'order_item.cancelled', { orderId: i.orderId, orderItemId: i.orderItemId });
+    }
     await writeAudit(tx, ctx, { action: 'order.item_cancel', entityType: 'order_item', entityId: i.orderItemId, reason: i.reason, after: { by: i.by } });
     await signal(tx, ctx, ['orders', 'kitchen'], 'order', i.orderId);
     return { menuItemId: item.menuItemId, orderCancelled: remaining === 0 };
