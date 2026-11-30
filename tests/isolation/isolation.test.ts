@@ -126,6 +126,8 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
   await rawSql()`insert into menu_import_jobs (org_id, branch_id, status, extracted) values (${ctx.orgId}, ${ctx.branchId}, 'review', '[]')`;
   const [task] = await liveTasks(ctx);
   const { saveDeal } = await import('@/modules/menu');
+  const { saveStockItem } = await import('@/modules/inventory');
+  const stock = await saveStockItem(ctx, { nameEn: 'Private flour', unit: 'g', costPer1000Paisa: 1000 });
   const deal = await saveDeal(ctx, { nameEn: 'Private happy hour', rateBps: 1000, days: [], fromTime: null, toTime: null, active: true, itemIds: [b.item.burger], categoryIds: [] });
   const q = async (text: string) => (await rawSql().unsafe<{ id: string }[]>(text))[0]?.id ?? ANY;
   const item = b.menu.items.find((i) => i.id === b.item.burger)!;
@@ -157,6 +159,7 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     faq: await q(`select id from ai_faq_entries where org_id = (select org_id from branches where id = '${b.id}')`),
     importJob: await q(`select id from menu_import_jobs where branch_id = '${b.id}'`),
     deal: deal.id,
+    stockItem: stock.id,
   };
 }
 

@@ -19,7 +19,7 @@ import { createDefaultConfig, DEFAULT_BRANCH_CONFIG, applyPatch } from '@/module
 import { platformContext } from '../context';
 import { patchBranchConfig, publishMenu } from '../setup';
 import { writeArt, writeDemoPaymentQr, writeLogo } from './art';
-import { DEALS, FAQ, GROUPS, MENU, PAIRS } from './data';
+import { DEALS, FAQ, GROUPS, MENU, PAIRS, RECIPES, STOCK } from './data';
 import { seedHistory } from './history';
 
 export const DEMO_SLUG = 'demo-cafe';
@@ -145,6 +145,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         feedback: { reviewUrl: 'https://support.google.com/business/', alertAtOrBelow: 2 },
         loyalty: { enabled: true, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
         takeaway: { enabled: true, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
+        inventory: { enabled: true, autoSoldOut: true },
       });
       const branch = await insertBranch(tx, { id: demoId(`branch:${b}`), orgId: org.id, slug: b, name: b === 'gulberg' ? 'Gulberg' : 'DHA', address: b === 'gulberg' ? 'Main Boulevard, Gulberg III, Lahore' : 'Phase 6, DHA, Lahore' });
       const bctx: BranchContext = requireBranch({ ...ctx, branchId: branch.id, branch: toBranchRef(branch), cache: new Map() });
@@ -166,6 +167,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
     for (const f of FAQ) await saveFaqTx(tx, ctx, { questionEn: f.q, answerEn: f.a, questionUr: f.qUr, answerUr: f.aUr, tags: f.tags });
   });
 
+  const stockIds = new Map<string, string>();
   for (const b of DEMO_BRANCHES) {
     const ctx = requireBranch(await platformContext(FOUNDER, ORG_ID, demoId(`branch:${b}`), { requestId: 'seed' }));
     const { qr, provider, tax } = await withTx(async (tx) => ({
@@ -173,6 +175,16 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
       provider: await savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'Pay online (demo)', labelUr: 'آن لائن ادائیگی (ڈیمو)', providerKey: 'mock', enabled: true, sortOrder: 3 }),
       tax: await saveTaxProfile(tx, ctx, { name: 'Sales tax (demo rates)', rules: { ratesBps: { default: 1600, card_counter: 800, static_qr: 800, provider: 800 }, inclusive: true, baseIncludesServiceCharge: false } }),
     }));
+    // Stock (D-62): ingredients and recipes once for the restaurant, a count in every branch.
+    const inv = await import('@/modules/inventory');
+    if (!stockIds.size) {
+      for (const x of STOCK) stockIds.set(x.key, (await inv.saveStockItem(ctx, { nameEn: x.en, nameUr: x.ur, unit: x.unit, costPer1000Paisa: x.cost * 100, lowAt: x.lowAt })).id);
+      for (const [dish, lines] of Object.entries(RECIPES)) await inv.saveRecipe(ctx, items.get(dish)!, lines.map(([k, q]) => ({ variantId: null, stockItemId: stockIds.get(k)!, quantity: q })));
+    }
+    for (const x of STOCK) {
+      await inv.saveStockItem(ctx, { id: stockIds.get(x.key)!, nameEn: x.en, nameUr: x.ur, unit: x.unit, costPer1000Paisa: x.cost * 100, lowAt: x.lowAt });
+      await inv.moveStock(ctx, { stockItemId: stockIds.get(x.key)!, kind: 'count', quantity: x.onHand, note: 'Opening count' });
+    }
     // A takeaway counter with a fixed link, so the pitch can show it (D-60).
     await ensureTakeawayPoint(ctx, { tableId: demoId(`table:${b}:takeaway`), token: demoQrToken(b, 'takeaway') });
     await patchBranchConfig(ctx, { payments: { methods: [{ type: 'cash' }, { type: 'card_counter' }, { type: 'static_qr', configId: qr.id }, ...(b === 'gulberg' ? [{ type: 'provider' as const, configId: provider.id }] : [])] }, billing: { taxProfileId: tax.id } });

@@ -63,3 +63,7 @@ Versions must be a day old before they can be installed, install scripts are all
 ## Stamp-card numbers (D-59)
 
 Guests' mobile numbers are kept only as `HMAC(GUEST_COOKIE_SECRET, "loyalty|<org>|<+92 number>")` plus the last four digits. Changing `GUEST_COOKIE_SECRET` therefore makes every existing stamp card unfindable (guests start again at zero). Do not rotate it casually; if it must change, keep the old value available and re-key the cards first. Sign-ups are rate limited per device (5 per 10 minutes), so a phone cannot be used to probe numbers.
+
+## New tables in later migrations (D-64)
+
+A migration that adds tenant tables calls `SELECT app.adopt_tables();` (RLS on, browser access revoked, tenant keys) and then **must** call `SELECT app.regrant_browser_reads();`, or live updates on staff screens stop. The isolation suite fails if this is forgotten.

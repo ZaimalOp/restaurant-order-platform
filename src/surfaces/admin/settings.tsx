@@ -31,6 +31,7 @@ const FORMS = {
   billing: [b('enabled'), s('mode', ['internal', 'companion']), s('billRequestBy', ['guest_and_staff', 'staff_only']), b('showBillToGuest'), s('rounding', ['none', 'nearest_1', 'nearest_5', 'nearest_10']), { path: 'discountCaps.cashierMaxBps', kind: { type: 'pct' } } as F, { path: 'receiptFooterEn', kind: { type: 'text' } } as F, { path: 'receiptFooterUr', kind: { type: 'text', dir: 'rtl' } } as F],
   feedback: [{ path: 'reviewUrl', kind: { type: 'text' } } as F, s('alertAtOrBelow', ['0', '1', '2', '3', '4'], true)],
   takeaway: [b('enabled'), b('orderAhead'), n('leadMinutes', 5, 180, 'minutes'), n('aheadHours', 1, 24)],
+  inventory: [b('enabled'), b('autoSoldOut')],
   loyalty: [b('enabled'), n('stampsForReward', 2, 30), { path: 'minBillPaisa', kind: { type: 'money' } } as F, { path: 'rewardPaisa', kind: { type: 'money' } } as F],
   security: [n('autoLockMinutes', 0, 240, 'minutes')],
   businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'text' } } as F],

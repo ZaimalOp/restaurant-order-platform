@@ -178,3 +178,30 @@ export const DEALS: { en: string; ur: string; rateBps: number; days: string[]; f
   { en: 'Happy hour', ur: 'ہیپی آور', rateBps: 2000, days: [], from: '15:00', to: '18:00', categories: ['shakes'], items: [] },
   { en: 'Late-night chai', ur: 'رات کی چائے', rateBps: 1500, days: [], from: '23:00', to: '02:00', categories: [], items: ['karak', 'doodh-patti', 'kashmiri'] },
 ];
+
+/** Demo café stock (D-62): ingredient, unit, cost per kg / litre / 1,000 pieces in rupees, on hand, warn at. */
+export const STOCK: { key: string; en: string; ur: string; unit: 'g' | 'ml' | 'pc'; cost: number; onHand: number; lowAt: number }[] = [
+  { key: 'chicken', en: 'Chicken thigh', ur: 'چکن ران', unit: 'g', cost: 950, onHand: 18_000, lowAt: 4_000 },
+  { key: 'beef', en: 'Beef mince', ur: 'بیف قیمہ', unit: 'g', cost: 1_600, onHand: 6_000, lowAt: 1_500 },
+  { key: 'bun', en: 'Burger bun', ur: 'برگر بن', unit: 'pc', cost: 35_000, onHand: 90, lowAt: 20 },
+  { key: 'potato', en: 'Potatoes', ur: 'آلو', unit: 'g', cost: 120, onHand: 25_000, lowAt: 5_000 },
+  { key: 'milk', en: 'Milk', ur: 'دودھ', unit: 'ml', cost: 220, onHand: 40_000, lowAt: 8_000 },
+  { key: 'tea', en: 'Tea leaves', ur: 'پتی', unit: 'g', cost: 2_400, onHand: 1_800, lowAt: 400 },
+  { key: 'mango', en: 'Mango pulp', ur: 'آم کا گودا', unit: 'ml', cost: 600, onHand: 2_500, lowAt: 2_000 },
+  { key: 'rice', en: 'Basmati rice', ur: 'باسمتی چاول', unit: 'g', cost: 420, onHand: 20_000, lowAt: 5_000 },
+  { key: 'mutton', en: 'Mutton', ur: 'مٹن', unit: 'g', cost: 2_200, onHand: 7_000, lowAt: 2_000 },
+];
+/** What one portion uses: dish key → [stock key, quantity]. */
+export const RECIPES: Record<string, [string, number][]> = {
+  zinger: [['chicken', 160], ['bun', 1]],
+  'zinger-meal': [['chicken', 160], ['bun', 1], ['potato', 180]],
+  smash: [['beef', 180], ['bun', 1]],
+  'veg-burger': [['potato', 140], ['bun', 1]],
+  fries: [['potato', 220]],
+  'doodh-patti': [['milk', 200], ['tea', 6]],
+  karak: [['milk', 150], ['tea', 8]],
+  'mango-shake': [['mango', 120], ['milk', 200]],
+  biryani: [['rice', 180], ['chicken', 150]],
+  karahi: [['chicken', 250]],
+  'mutton-karahi': [['mutton', 250]],
+};

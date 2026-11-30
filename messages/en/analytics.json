@@ -96,5 +96,49 @@
     "timings": "Usual is the middle value (median). Slowest 10% is the 90th percentile.",
     "net": "Sales minus discounts given on bills."
   },
-  "stars": "{n} of 5"
+  "stars": "{n} of 5",
+  "insights": {
+    "title": "Insights",
+    "hint": "Each dish by how often it sells and what one plate earns after ingredients.",
+    "hintNoRecipes": "Each dish by how often it sells and what it brings in. Add recipes on the Stock page to judge by profit after ingredients.",
+    "class": {
+      "star": "Stars: popular and profitable",
+      "plowhorse": "Plowhorses: popular, earn little",
+      "puzzle": "Puzzles: earn well, sell little",
+      "dog": "Dogs: neither"
+    },
+    "do": {
+      "star": "Keep them visible and the quality steady. Use them in deals sparingly.",
+      "plowhorse": "Raise the price a little, or pair them with something that earns more.",
+      "puzzle": "Show them more: house picks, a photo, a \"goes well with\" link, the waiter's suggestion.",
+      "dog": "Change, reprice or take off the menu. Fewer dishes means a faster kitchen."
+    },
+    "nothing": "None in this period.",
+    "deals": "Deal lines sold",
+    "dealsValue": "{n}",
+    "dealsSaved": "Guests saved {amount}",
+    "dealsNone": "No timed deals used",
+    "loyalty": "Stamp-card members",
+    "loyaltyDef": "{joined} joined in this period · {regulars} came back · {rewards} rewards used",
+    "takeaway": "Takeaway share",
+    "takeawayDef": "{n} takeaway orders",
+    "foodCost": "Food cost",
+    "foodCostDef": "Ingredients used, as a share of sales",
+    "lowItems": "{n} ingredients running low",
+    "summary": "Summary to share",
+    "summaryHint": "Copy it into WhatsApp for partners or the manager.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "sum": {
+      "head": "Summary {from} – {to}",
+      "sales": "Sales {amount} from {orders} orders",
+      "best": "Best seller: {dish} ({n})",
+      "rating": "Guest rating {average} / 5 from {n} ratings",
+      "deals": "Deals saved guests {amount}",
+      "loyalty": "{n} new stamp-card members",
+      "takeaway": "{n} takeaway orders",
+      "foodCost": "Food cost {pct}% of sales",
+      "dogs": "To review: {dishes}"
+    }
+  }
 }

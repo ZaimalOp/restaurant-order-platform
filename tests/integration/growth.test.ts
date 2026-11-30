@@ -327,3 +327,69 @@ describe('payments that confirm themselves (D-61)', () => {
     expect(JSON.stringify(await guestState(await guest()))).not.toContain('salt-abc');
   });
 });
+
+describe('stock and recipe costing (D-62)', () => {
+  async function kitchenStock(onHand: number) {
+    const inv = await import('@/modules/inventory');
+    await setConfig(b, { inventory: { enabled: true, autoSoldOut: true } });
+    const ctx = await b.ctx();
+    const chicken = await inv.saveStockItem(ctx, { nameEn: 'Chicken', unit: 'g', costPer1000Paisa: 90_000, lowAt: 500 });
+    const bun = await inv.saveStockItem(ctx, { nameEn: 'Bun', unit: 'pc', costPer1000Paisa: 3_000_000 });
+    await inv.saveRecipe(ctx, b.item.burger, [
+      { variantId: null, stockItemId: chicken.id, quantity: 150 },
+      { variantId: null, stockItemId: bun.id, quantity: 1 },
+    ]);
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'count', quantity: onHand });
+    await inv.moveStock(ctx, { stockItemId: bun.id, kind: 'receive', quantity: 100 });
+    return { inv, chicken, bun };
+  }
+  const level = async (inv: typeof import('@/modules/inventory'), id: string) => (await inv.stockOverview(await b.ctx())).items.find((i) => i.id === id)!;
+
+  it('an order sent to the kitchen takes its ingredients once; a cancelled one gives them back', async () => {
+    const { inv, chicken, bun } = await kitchenStock(1000);
+    const { order } = await place([line(b, b.item.burger, 2)]);
+    await drain();
+    await drain();
+    expect((await level(inv, chicken.id)).onHand).toBe(700);
+    expect((await level(inv, bun.id)).onHand).toBe(98);
+    const { staffCancelOrder } = await import('@/pipeline/orders');
+    await staffCancelOrder(await b.ctx('branch_manager'), order.id, 'Guest left');
+    await drain();
+    expect((await level(inv, chicken.id)).onHand).toBe(1000);
+  });
+
+  it('running out marks the dishes that need it sold out; the dish cost comes from the recipe', async () => {
+    const { inv, chicken } = await kitchenStock(200);
+    await place([line(b, b.item.burger, 2)]);
+    await drain();
+    expect((await level(inv, chicken.id)).onHand).toBe(-100);
+    const { soldOutIds } = await import('@/modules/menu');
+    expect((await soldOutIds(await b.ctx())).has(b.item.burger)).toBe(true);
+    const costs = await inv.dishCosts(await b.ctx());
+    expect(costs.get(`${b.item.burger}|`)).toBe(13_500 + 3_000); // 150 g at Rs 900/kg + one Rs 30 bun
+  });
+
+  it('a delivery with its price updates the average cost; a count sets the level', async () => {
+    const { inv, chicken } = await kitchenStock(1000);
+    await inv.moveStock(await b.ctx(), { stockItemId: chicken.id, kind: 'receive', quantity: 1000, paidPaisa: 110_000 });
+    expect((await level(inv, chicken.id)).costPer1000Paisa).toBe(100_000); // (1 kg at 900 + 1 kg at 1,100) / 2
+    await inv.moveStock(await b.ctx(), { stockItemId: chicken.id, kind: 'count', quantity: 1500 });
+    expect((await level(inv, chicken.id)).onHand).toBe(1500);
+    await expect(inv.moveStock(await b.ctx(), { stockItemId: chicken.id, kind: 'waste', quantity: 0 })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('owner insights (D-63)', () => {
+  it('counts deals, takeaway, stamp cards and food cost for the period', async () => {
+    const { insights } = await import('@/modules/analytics');
+    const { businessDate } = await import('@/core/time');
+    const { order } = await place([line(b, b.item.burger, 3), line(b, b.item.chai)]);
+    await serve(order.id);
+    const c = await cashier();
+    const today = businessDate(clock.now(), c.branch.businessDayStartsAt, c.branch.timezone);
+    const r = await insights(c, today, today);
+    expect(r.dishes.map((x) => x.id).sort()).toEqual([b.item.burger, b.item.chai].sort());
+    expect(r.dishes.find((x) => x.id === b.item.burger)).toMatchObject({ quantity: 3, class: 'star' });
+    expect(r).toMatchObject({ deals: { lines: 0 }, takeaway: { orders: 0, total: 1 }, stock: { foodCostBps: null } });
+  });
+});

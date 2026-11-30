@@ -19,6 +19,7 @@ export const FLAG_KEYS = [
   'guest.feedback',
   'menu.deals',
   'loyalty.stamps',
+  'inventory.stock',
   'branches.multi',
   'notifications.external',
 ] as const;

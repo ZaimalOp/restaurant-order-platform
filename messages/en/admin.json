@@ -12,7 +12,8 @@
     "payments": "Payment methods",
     "ai": "Menu assistant",
     "team": "Team",
-    "deals": "Deals"
+    "deals": "Deals",
+    "stock": "Stock"
   },
   "sections": "Sections",
   "noAccess": "Your role cannot change this. Ask the owner.",
@@ -221,7 +222,8 @@
       "businessDay": "Business day",
       "feedback": "After the meal",
       "loyalty": "Stamp card",
-      "takeaway": "Takeaway"
+      "takeaway": "Takeaway",
+      "inventory": "Stock"
     },
     "f": {
       "guestApp_enabled": "Phone menu is on",
@@ -278,7 +280,9 @@
       "takeaway_enabled": "Takeaway orders",
       "takeaway_orderAhead": "Let guests choose a pickup time",
       "takeaway_leadMinutes": "Earliest pickup",
-      "takeaway_aheadHours": "How far ahead (hours)"
+      "takeaway_aheadHours": "How far ahead (hours)",
+      "inventory_enabled": "Stock and recipes",
+      "inventory_autoSoldOut": "Sold out at zero"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
@@ -297,7 +301,9 @@
       "loyalty_minBillPaisa": "Rs 0 means every paid visit earns a stamp.",
       "loyalty_rewardPaisa": "Taken off the bill when the cashier uses the reward. It does not count against the cashier's discount limit.",
       "takeaway_enabled": "From the takeaway QR or link. New takeaway orders follow the same approval rule as tables.",
-      "takeaway_leadMinutes": "For an order placed now."
+      "takeaway_leadMinutes": "For an order placed now.",
+      "inventory_enabled": "Ingredients come off stock with every order sent to the kitchen.",
+      "inventory_autoSoldOut": "When an ingredient runs out, the dishes that need it are marked sold out. Mark them available again after a delivery."
     },
     "o": {
       "guestApp_defaultLocale": {
@@ -638,6 +644,85 @@
       "fri": "Fri",
       "sat": "Sat",
       "sun": "Sun"
+    }
+  },
+  "stock": {
+    "title": "Stock and recipes",
+    "hint": "Ingredients come off stock when an order goes to the kitchen and go back if it is cancelled. Recipes give each dish its cost.",
+    "newItem": "New ingredient",
+    "edit": "Edit ingredient",
+    "lowNow": "Running low: {names}",
+    "tabStock": "Stock",
+    "tabRecipes": "Recipes and food cost",
+    "empty": "No ingredients yet",
+    "emptyHint": "Add what you buy, like chicken (g), buns (pieces) or milk (ml). Then give dishes their recipes.",
+    "name": "Ingredient",
+    "onHand": "In stock",
+    "lowAt": "Warn at",
+    "cost": "Cost",
+    "low": "Low",
+    "move": "Receive / count",
+    "noMenu": "Publish a menu first",
+    "dish": "Dish",
+    "price": "Price",
+    "dishCost": "Cost to make",
+    "foodCost": "Food cost",
+    "noRecipe": "No recipe",
+    "editRecipe": "Recipe",
+    "nameEn": "Name (English)",
+    "nameUr": "Name (Urdu)",
+    "unit": "Counted in",
+    "costHint": "Updated automatically when you receive a delivery with its price.",
+    "lowAtLabel": "Warn when stock falls to",
+    "lowAtHint": "In the same unit. 0 means no warning.",
+    "archive": "Delete ingredient",
+    "archiveBody": "It is removed from every recipe. Past stock records stay.",
+    "onHandNow": "In stock now: {qty}",
+    "paid": "Paid for this delivery",
+    "paidHint": "Optional. Keeps the cost per unit up to date.",
+    "note": "Note",
+    "recipeFor": "Recipe: {dish}",
+    "recipeHint": "What one portion uses. A line for one size replaces the general line for that ingredient.",
+    "needItems": "Add ingredients on the Stock tab first.",
+    "ingredient": "Ingredient",
+    "qtyIn": "Amount ({unit})",
+    "size": "Size",
+    "allSizes": "All sizes",
+    "addLine": "Add ingredient",
+    "units": {
+      "g": "{n} g",
+      "ml": "{n} ml",
+      "pc": "{n} pcs"
+    },
+    "unitShort": {
+      "g": "g",
+      "ml": "ml",
+      "pc": "pcs"
+    },
+    "unitName": {
+      "g": "Grams",
+      "ml": "Millilitres",
+      "pc": "Pieces"
+    },
+    "costLabel": {
+      "g": "Cost per kg",
+      "ml": "Cost per litre",
+      "pc": "Cost per 1,000 pieces"
+    },
+    "per": {
+      "g": "{price} / kg",
+      "ml": "{price} / litre",
+      "pc": "{price} / 1,000 pcs"
+    },
+    "kind": {
+      "receive": "Delivery",
+      "waste": "Waste",
+      "count": "Count"
+    },
+    "amount": {
+      "receive": "Received ({unit})",
+      "waste": "Thrown away ({unit})",
+      "count": "Counted now ({unit})"
     }
   }
 }

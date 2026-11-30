@@ -147,3 +147,22 @@ describe('JazzCash and Easypaisa signing (D-61)', () => {
     expect(Buffer.concat([d.update(Buffer.from(h, 'base64')), d.final()]).toString()).toBe('amount=890.0&orderRefNum=E1&storeId=1');
   });
 });
+
+describe('menu engineering (D-63)', () => {
+  it('sorts dishes into stars, plowhorses, puzzles and dogs', async () => {
+    const { classifyDishes } = await import('@/modules/analytics/engineering');
+    const out = classifyDishes([
+      { id: 'star', quantity: 100, revenuePaisa: 100 * 100_000, costPaisa: 30_000 }, // sells a lot, earns 700
+      { id: 'plow', quantity: 100, revenuePaisa: 100 * 30_000, costPaisa: 20_000 }, // sells a lot, earns 100
+      { id: 'puzzle', quantity: 10, revenuePaisa: 10 * 150_000, costPaisa: 40_000 }, // sells little, earns 1,100
+      { id: 'dog', quantity: 10, revenuePaisa: 10 * 25_000, costPaisa: 20_000 }, // sells little, earns 50
+      { id: 'unsold', quantity: 0, revenuePaisa: 0, costPaisa: null },
+    ]);
+    expect(Object.fromEntries(out.map((x) => [x.id, x.class]))).toEqual({ star: 'star', plow: 'plowhorse', puzzle: 'puzzle', dog: 'dog' });
+    expect(out.find((x) => x.id === 'star')?.marginPaisa).toBe(70_000);
+  });
+  it('without recipes the price stands in for the margin', async () => {
+    const { classifyDishes } = await import('@/modules/analytics/engineering');
+    expect(classifyDishes([{ id: 'a', quantity: 5, revenuePaisa: 5000, costPaisa: null }])[0]).toMatchObject({ marginPaisa: 1000, costKnown: false });
+  });
+});

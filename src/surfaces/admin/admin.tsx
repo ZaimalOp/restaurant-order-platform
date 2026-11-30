@@ -1,6 +1,6 @@
 'use client';
 
-import { Bot, CalendarClock, ChefHat, CircleSlash2, CreditCard, FileScan, Percent, QrCode, Settings2, Tag, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { Boxes, Bot, CalendarClock, ChefHat, CircleSlash2, CreditCard, FileScan, Percent, QrCode, Settings2, Tag, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -14,6 +14,7 @@ const loading = () => <SkeletonList />;
 const VIEWS = {
   menu: dynamic(() => import('./menu').then((m) => m.MenuAdmin), { loading }),
   deals: dynamic(() => import('./deals').then((m) => m.DealsAdmin), { loading }),
+  stock: dynamic(() => import('./stock').then((m) => m.StockAdmin), { loading }),
   availability: dynamic(() => import('./availability').then((m) => m.AvailabilityAdmin), { loading }),
   import: dynamic(() => import('./import').then((m) => m.ImportAdmin), { loading }),
   tables: dynamic(() => import('./tables').then((m) => m.TablesAdmin), { loading }),
@@ -29,6 +30,7 @@ const VIEWS = {
 const NAV: { key: AdminSection; icon: LucideIcon; need: string; flag?: string }[] = [
   { key: 'menu', icon: UtensilsCrossed, need: 'menu.edit' },
   { key: 'deals', icon: Tag, need: 'menu.edit', flag: 'menu.deals' },
+  { key: 'stock', icon: Boxes, need: 'menu.edit', flag: 'inventory.stock' },
   { key: 'availability', icon: CircleSlash2, need: 'menu.availability' },
   { key: 'import', icon: FileScan, need: 'ai.menu_import', flag: 'ai.menu_import' },
   { key: 'tables', icon: QrCode, need: 'floor.manage' },

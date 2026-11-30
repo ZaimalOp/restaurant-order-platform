@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { rateLimit } from '@/core/ratelimit';
-import { branchComparison, exportCsv, report, today } from '@/modules/analytics';
+import { branchComparison, exportCsv, report, today, insights } from '@/modules/analytics';
 import { deleteFaq, getImportJob, listFaq, listImportJobs, saveFaq, usageSummary, type ImportRow } from '@/modules/ai';
 import { listAudit } from '@/modules/audit';
 import { listStations } from '@/modules/menu';
@@ -36,6 +36,7 @@ const importRow: z.ZodType<ImportRow> = z.object({
 export const insightOps = {
   'reports.today': branchOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: none, run: async (ctx) => ({ ...(await today(ctx)), overdueTickets: await overdueTickets(ctx) }) }),
   'reports.range': branchOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: range, run: (ctx, i) => report(ctx, i.from, i.to) }),
+  'reports.insights': branchOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: range, run: (ctx, i) => insights(ctx, i.from, i.to) }),
   'reports.branches': orgOp({ kind: 'query', permission: 'analytics.view', module: 'analytics', input: range, run: (ctx, i) => branchComparison(ctx, i.from, i.to) }),
   'reports.export': branchOp({ kind: 'query', permission: 'analytics.export', module: 'analytics', input: z.object({ kind: z.enum(['days', 'items']), from: z.iso.date(), to: z.iso.date() }), run: async (ctx, i) => ({ csv: await exportCsv(ctx, i.kind, i.from, i.to) }) }),
   'audit.list': orgOp({

@@ -49,7 +49,8 @@ export type RefKind =
   | 'paymentMethod'
   | 'faq'
   | 'importJob'
-  | 'deal';
+  | 'deal'
+  | 'stockItem';
 
 export function branchOp<I extends z.ZodType, O>(def: Omit<StaffOp<I, O, 'branch'>, 'scope'>): StaffOp<I, O, 'branch'> {
   return { scope: 'branch', ...def };

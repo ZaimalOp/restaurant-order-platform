@@ -13,6 +13,7 @@ import { publishMenuImage, storePrivateImage } from '@/core/storage/images';
 import { branchConfigSchema, getConfig, getOrgConfig, listPaymentMethods, listTaxProfiles, METHOD_TYPES, PRESETS, savePaymentMethod, saveOrgConfig, saveTaxProfile, settingsHistory, type BranchConfig, type PresetKey, type MethodDetails } from '@/modules/config';
 import { activeTokens, archiveArea, createTables, ensureTakeawayPoint, listAreas, listTables, revokeToken, rotateToken, saveArea, updateTable } from '@/modules/floor';
 import { countStaff, createStaff, listStaff, resetStaffPassword, setStaffActive, updateStaff } from '@/modules/identity';
+import { archiveStockItem, dishCosts, moveStock, saveRecipe, saveStockItem, STOCK_UNITS, stockOverview } from '@/modules/inventory';
 import {
   archiveCategory,
   archiveDeal,
@@ -20,6 +21,8 @@ import {
   archiveItem,
   archiveStation,
   bulkPrices,
+  currentMenu,
+  getItem,
   ITEM_TAGS,
   listVersions,
   loadCatalogue,
@@ -211,6 +214,53 @@ export const managementOps = {
     run: async (ctx) => {
       const { table, token } = await ensureTakeawayPoint(ctx);
       return { tableId: table.id, token };
+    },
+  }),
+  // ── Stock and recipe costing (D-62) ──────────────────────────────────────
+  'stock.overview': branchOp({
+    kind: 'query',
+    permission: 'menu.edit',
+    module: 'inventory',
+    input: none,
+    run: async (ctx) => {
+      const [overview, costs, menu] = await Promise.all([stockOverview(ctx), dishCosts(ctx), currentMenu(ctx)]);
+      const dishes = (menu?.snapshot.items ?? []).map((i) => ({
+        id: i.id,
+        nameEn: i.nameEn,
+        nameUr: i.nameUr,
+        pricePaisa: i.pricePaisa,
+        costPaisa: costs.get(`${i.id}|`) ?? null,
+        variants: i.variants.map((v) => ({ id: v.id, nameEn: v.nameEn, nameUr: v.nameUr, pricePaisa: v.pricePaisa, costPaisa: costs.get(`${i.id}|${v.id}`) ?? costs.get(`${i.id}|`) ?? null })),
+      }));
+      return { ...overview, dishes };
+    },
+  }),
+  'stock.saveItem': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    module: 'inventory',
+    input: z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), unit: z.enum(STOCK_UNITS), costPer1000Paisa: z.number().int().min(0).max(1_000_000_00), lowAt: z.number().int().min(0).max(100_000_000).nullish() }),
+    refs: { id: 'stockItem' },
+    run: async (ctx, i) => ({ id: (await saveStockItem(ctx, i)).id }),
+  }),
+  'stock.archiveItem': branchOp({ kind: 'command', permission: 'menu.edit', module: 'inventory', input: z.object({ id }), refs: { id: 'stockItem' }, run: (ctx, i) => archiveStockItem(ctx, i.id) }),
+  'stock.move': branchOp({
+    kind: 'command',
+    permission: 'menu.availability',
+    module: 'inventory',
+    input: z.object({ stockItemId: id, kind: z.enum(['receive', 'waste', 'count']), quantity: z.number().int().min(0).max(100_000_000), paidPaisa: paisa.nullish(), note: optText(200) }),
+    refs: { stockItemId: 'stockItem' },
+    run: (ctx, i) => moveStock(ctx, i),
+  }),
+  'stock.saveRecipe': branchOp({
+    kind: 'command',
+    permission: 'menu.edit',
+    module: 'inventory',
+    input: z.object({ menuItemId: id, lines: z.array(z.object({ variantId: id.nullable(), stockItemId: id, quantity: z.number().int().min(1).max(1_000_000) })).max(40) }),
+    refs: { menuItemId: 'item' },
+    run: async (ctx, i) => {
+      await getItem(ctx, i.menuItemId);
+      await saveRecipe(ctx, i.menuItemId, i.lines);
     },
   }),
   'area.save': branchOp({ kind: 'command', permission: 'floor.manage', input: z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), sortOrder: z.number().int().optional() }), refs: { id: 'area' }, run: async (ctx, i) => ({ id: (await saveArea(ctx, i)).id }) }),

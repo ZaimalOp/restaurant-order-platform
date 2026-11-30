@@ -103,6 +103,8 @@ export const branchConfigSchema = z.strictObject({
     /** How far ahead a guest may choose, in hours. */
     aheadHours: z.number().int().min(1).max(24),
   }),
+  /** Stock and recipe costing (D-62). */
+  inventory: z.strictObject({ enabled: z.boolean(), autoSoldOut: z.boolean() }),
   /** Stamp card by phone number (D-59). Money in paisa. */
   loyalty: z.strictObject({
     enabled: z.boolean(),
@@ -177,6 +179,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
   },
   feedback: { reviewUrl: '', alertAtOrBelow: 2 },
   takeaway: { enabled: false, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
+  inventory: { enabled: false, autoSoldOut: true },
   loyalty: { enabled: false, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },
@@ -259,5 +262,6 @@ export function branchFlagsFromConfig(c: BranchConfig): Record<string, boolean> 
     'ai.voice': c.ai.voiceEnabled,
     'loyalty.stamps': c.loyalty.enabled,
     'ordering.takeaway': c.takeaway.enabled,
+    'inventory.stock': c.inventory.enabled,
   };
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { BarChart3, Download } from 'lucide-react';
+import { BarChart3, Copy, Download } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -132,6 +132,7 @@ function Range() {
       {q.isPending ? <SkeletonList rows={3} className="h-40" /> : null}
       {q.isError && !q.data ? <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} /> : null}
       {q.data ? q.data.totals.orders === 0 ? <EmptyState icon={BarChart3} title={t('none')} hint={t('noneHint')} /> : <Body r={q.data} /> : null}
+      {q.data && q.data.totals.orders > 0 ? <InsightsBlock range={range} r={q.data} /> : null}
     </section>
   );
 }
@@ -269,5 +270,80 @@ function Body({ r }: { r: Report }) {
         </Panel>
       ) : null}
     </div>
+  );
+}
+
+type InsightData = Json<StaffOutput<'reports.insights'>>;
+const CLASSES = ['star', 'plowhorse', 'puzzle', 'dog'] as const;
+
+/** Owner insights (D-63): what to do about each dish, and what the growth features did, with a summary to share. */
+function InsightsBlock({ range, r }: { range: { from: string; to: string }; r: Report }) {
+  const t = useTranslations('analytics.insights');
+  const locale = useLocale();
+  const q = useStaffQuery('reports.insights', range, { staleTime: 60_000 });
+  if (!q.data) return null;
+  const d = q.data;
+  const money = (p: number) => formatPaisa(p, locale);
+  const name = (x: { name: string; nameUr: string | null }) => pick(locale, x.name, x.nameUr);
+  return (
+    <section className="mt-8 space-y-4" aria-label={t('title')}>
+      <PageHeader title={t('title')} hint={d.recipesKnown ? t('hint') : t('hintNoRecipes')} />
+      <div className="grid gap-3 md:grid-cols-2">
+        {CLASSES.map((c) => {
+          const list = d.dishes.filter((x) => x.class === c);
+          return (
+            <Panel key={c} title={t(`class.${c}`)} hint={t(`do.${c}`)}>
+              {list.length ? <p>{list.slice(0, 6).map(name).join(', ')}</p> : <p className="text-muted">{t('nothing')}</p>}
+            </Panel>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Tile label={t('deals')} value={d.deals.lines ? t('dealsValue', { n: d.deals.lines }) : '—'} def={d.deals.savedPaisa ? t('dealsSaved', { amount: money(d.deals.savedPaisa) }) : t('dealsNone')} />
+        <Tile label={t('loyalty')} value={String(d.loyalty.members)} def={t('loyaltyDef', { joined: d.loyalty.joined, regulars: d.loyalty.regulars, rewards: d.loyalty.rewards })} />
+        <Tile label={t('takeaway')} value={d.takeaway.total ? `${Math.round((d.takeaway.orders * 100) / d.takeaway.total)}%` : '—'} def={t('takeawayDef', { n: d.takeaway.orders })} />
+        <Tile label={t('foodCost')} value={d.stock.foodCostBps === null ? '—' : `${(d.stock.foodCostBps / 100).toFixed(1)}%`} def={d.stock.lowItems ? t('lowItems', { n: d.stock.lowItems }) : t('foodCostDef')} />
+      </div>
+      <Summary r={r} d={d} range={range} />
+    </section>
+  );
+}
+
+function Summary({ r, d, range }: { r: Report; d: InsightData; range: { from: string; to: string } }) {
+  const t = useTranslations('analytics.insights');
+  const locale = useLocale();
+  const money = (p: number) => formatPaisa(p, locale);
+  const best = [...r.items].sort((a, b) => b.quantity - a.quantity)[0];
+  const lines = [
+    t('sum.head', { from: formatDay(range.from, locale), to: formatDay(range.to, locale) }),
+    t('sum.sales', { amount: money(r.totals.grossPaisa), orders: r.totals.orders }),
+    best ? t('sum.best', { dish: pick(locale, best.name, best.nameUr), n: best.quantity }) : null,
+    r.feedback.average !== null ? t('sum.rating', { average: r.feedback.average, n: r.feedback.n }) : null,
+    d.deals.savedPaisa ? t('sum.deals', { amount: money(d.deals.savedPaisa) }) : null,
+    d.loyalty.joined ? t('sum.loyalty', { n: d.loyalty.joined }) : null,
+    d.takeaway.orders ? t('sum.takeaway', { n: d.takeaway.orders }) : null,
+    d.stock.foodCostBps !== null ? t('sum.foodCost', { pct: (d.stock.foodCostBps / 100).toFixed(1) }) : null,
+    d.dishes.some((x) => x.class === 'dog') ? t('sum.dogs', { dishes: d.dishes.filter((x) => x.class === 'dog').slice(0, 3).map((x) => pick(locale, x.name, x.nameUr)).join(', ') }) : null,
+  ].filter(Boolean);
+  const text = lines.join('\n');
+  return (
+    <Panel title={t('summary')} hint={t('summaryHint')}>
+      <pre className="rounded-xl bg-sunk p-3 font-sans text-sm whitespace-pre-wrap" dir={locale === 'ur' ? 'rtl' : 'ltr'}>
+        {text}
+      </pre>
+      <Button
+        variant="secondary"
+        icon={Copy}
+        className="mt-3"
+        onClick={() =>
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() => toast(t('copied')))
+            .catch(() => {})
+        }
+      >
+        {t('copy')}
+      </Button>
+    </Panel>
   );
 }

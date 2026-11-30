@@ -130,7 +130,8 @@ export async function simulateTick(meta: RequestMeta, branchSlug = 'gulberg'): P
     const off = new Set(await soldOutIds(waiter));
     const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: waiter.branch.timezone }).format(clock.now()));
     const busy = new Set((await liveVisits(waiter)).map((v) => v.tableId));
-    const free = tables.filter((t) => t.isActive && !busy.has(t.id) && mine(t.id));
+    // Guests sit at tables; the takeaway counter (D-60) is left to the presenter.
+    const free = tables.filter((t) => t.isActive && t.kind === 'dine_in' && !busy.has(t.id) && mine(t.id));
     const key = () => `sim-${now}-${Math.random().toString(36).slice(2, 10)}`;
     if (free.length && visits.length < MAX_OPEN && chance(0.65)) {
       const table = one(free);
@@ -139,7 +140,7 @@ export async function simulateTick(meta: RequestMeta, branchSlug = 'gulberg'): P
         if (await act('guest order', () => placeOrder(g.ctx, { tableId: table.id, source: 'guest_qr', device: { hash: g.device, locale: chance(0.3) ? 'ur' : 'en' }, qrEnabled: g.flags['ordering.qr'], input: { idempotencyKey: key(), lines: randomLines(menu.snapshot, off, hour), note: null } }))) did.push('order');
       } else if (await act('staff order', () => placeOrder(waiter, { tableId: table.id, source: 'staff', input: { idempotencyKey: key(), lines: randomLines(menu.snapshot, off, hour), note: null } }))) did.push('order');
     }
-    const seated = visits.filter((v) => v.status === 'OPEN');
+    const seated = visits.filter((v) => v.status === 'OPEN' && v.kind === 'dine_in');
     if (seated.length && chance(0.18)) {
       const v = one(seated);
       if (await act('more', () => placeOrder(waiter, { tableId: v.tableId, source: 'staff', input: { idempotencyKey: key(), lines: randomLines(menu.snapshot, off, hour), note: null } }))) did.push('order');
