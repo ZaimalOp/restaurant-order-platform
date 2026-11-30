@@ -11,7 +11,7 @@ import { currentMenu, listStations, soldOutIds } from '@/modules/menu';
 import { isActiveOrder, ordersByIds, ordersInStatus, ordersOfVisit, ordersOfVisits, type OrderWithItems } from '@/modules/ordering';
 import { attemptsOfBill, methodTotals, openClaims, refundsOfBill } from '@/modules/payments';
 import { getPresence, getSections, liveTasks, openRequests, requestsByIds, taskVisibleTo } from '@/modules/service';
-import { feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds } from '@/modules/session';
+import { feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds, type VisitRow } from '@/modules/session';
 import { loyaltyOfVisit } from './loyalty';
 
 /** Read models for staff screens. They join several modules, so they live in the pipeline layer. */
@@ -31,6 +31,9 @@ const lineView = (i: OrderWithItems['items'][number]) => ({
   stationId: i.stationId,
   unitPaisa: i.unitPricePaisa,
 });
+
+/** Who collects a takeaway visit and when; null for a dine-in visit (D-60). Staff screens show it instead of a table. */
+export const takeawayOf = (v: VisitRow | undefined | null): { name: string | null; at: Date | null } | null => (v?.kind === 'takeaway' ? { name: v.pickupName, at: v.pickupAt } : null);
 
 export async function kitchenBoard(ctx: BranchContext, stationId?: string) {
   const [tickets, stations, { config }, flags] = await Promise.all([boardTickets(ctx, stationId), listStations(ctx), getConfig(ctx), flagsFor(ctx)]);
@@ -80,6 +83,7 @@ export async function kitchenBoard(ctx: BranchContext, stationId?: string) {
           table: table?.label ?? '',
           areaEn: table?.areaEn ?? '',
           areaUr: table?.areaUr ?? null,
+          takeaway: takeawayOf(visit),
           items: t.items.flatMap((ti) => {
             const line = o.items.find((i) => i.id === ti.orderItemId);
             return line ? [{ ...lineView(line), ticketItemId: ti.id, ticketItemStatus: ti.status }] : [];
@@ -174,12 +178,14 @@ export async function waiterHome(ctx: BranchContext) {
       status: o.status,
       readyAt: o.readyAt,
       ...label(visitById.get(o.sessionId)?.tableId ?? o.tableId),
+      takeaway: takeawayOf(visitById.get(o.sessionId)),
       items: o.items.filter((i) => i.status === 'active').map(lineView),
     })),
     approvals: pending.map((v) => ({
       visitId: v.id,
       createdAt: v.createdAt,
       ...label(v.tableId),
+      takeaway: takeawayOf(v),
       orders: pendingOrders.filter((o) => o.sessionId === v.id && o.status === 'PENDING_APPROVAL').map((o) => ({ id: o.id, orderNumber: o.orderNumber, note: o.guestNote, totalPaisa: o.itemsTotalPaisa, items: o.items.map(lineView) })),
     })),
     areas: areas.map((a) => ({ id: a.id, nameEn: a.nameEn, nameUr: a.nameUr, mine: myAreas.has(a.id) })),
@@ -220,6 +226,7 @@ export async function visitDetail(ctx: BranchContext, visitId: string) {
       createdAt: visit.createdAt,
       openedVia: visit.openedVia,
       openedBy: visit.openedByUserId ? (names.get(visit.openedByUserId) ?? null) : null,
+      takeaway: takeawayOf(visit),
     },
     guests,
     loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit.id) : null,
@@ -270,13 +277,14 @@ export async function cashierBoard(ctx: BranchContext) {
     now: clock.now(),
     billingOn: flags['billing.enabled'],
     areas: areas.map((a) => ({ id: a.id, nameEn: a.nameEn, nameUr: a.nameUr })),
-    tables: tables.map((t) => {
-      const v = visits.find((x) => x.tableId === t.id);
+    tables: tables.flatMap((t) => (t.kind === 'takeaway' ? [undefined, ...visits.filter((x) => x.tableId === t.id)] : [visits.find((x) => x.tableId === t.id)]).map((v) => ({ t, v }))).map(({ t, v }) => {
       const b = v ? bills.find((x) => x.sessionId === v.id) : undefined;
       const mine = v ? orders.filter((o) => o.sessionId === v.id) : [];
       return {
-        id: t.id,
+        id: t.kind === 'takeaway' && v ? v.id : t.id,
+        tableId: t.id,
         label: t.label,
+        takeaway: takeawayOf(v),
         areaId: t.areaId,
         visitId: v?.id ?? null,
         status: v?.status ?? null,

@@ -1,6 +1,7 @@
 /** Feature flags (§3.5). Safe in the browser. */
 export const FLAG_KEYS = [
   'ordering.qr',
+  'ordering.takeaway',
   'kitchen.stations',
   'kitchen.print',
   'service.requests',

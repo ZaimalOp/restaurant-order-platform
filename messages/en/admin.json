@@ -152,7 +152,13 @@
     "empty": "No tables yet",
     "emptyHint": "Add an area first, for example Ground floor.",
     "archiveArea": "Remove area",
-    "created": "{n, plural, one {# table added} other {# tables added}}"
+    "created": "{n, plural, one {# table added} other {# tables added}}",
+    "takeawayTitle": "Takeaway and order-ahead",
+    "takeawayNone": "One QR for the counter, and a link for Instagram or WhatsApp. Each guest gets their own order, with a name and a pickup time.",
+    "takeawayHint": "Print it with the table sheet, or share this link. Switch it on in Settings → Takeaway.",
+    "takeawayMake": "Make takeaway QR",
+    "takeawayCopy": "Copy link",
+    "takeawayCopied": "Link copied"
   },
   "sheet": {
     "title": "QR sheet",
@@ -214,7 +220,8 @@
       "security": "Screen lock",
       "businessDay": "Business day",
       "feedback": "After the meal",
-      "loyalty": "Stamp card"
+      "loyalty": "Stamp card",
+      "takeaway": "Takeaway"
     },
     "f": {
       "guestApp_enabled": "Phone menu is on",
@@ -267,7 +274,11 @@
       "loyalty_enabled": "Stamp card by phone number",
       "loyalty_stampsForReward": "Stamps for a reward",
       "loyalty_minBillPaisa": "Smallest bill that earns a stamp",
-      "loyalty_rewardPaisa": "Reward (amount off)"
+      "loyalty_rewardPaisa": "Reward (amount off)",
+      "takeaway_enabled": "Takeaway orders",
+      "takeaway_orderAhead": "Let guests choose a pickup time",
+      "takeaway_leadMinutes": "Earliest pickup",
+      "takeaway_aheadHours": "How far ahead (hours)"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
@@ -284,7 +295,9 @@
       "feedback_alertAtOrBelow": "A low rating while the guest is still at the table becomes a task in the waiter app, so someone can put it right before they leave.",
       "loyalty_enabled": "Guests give their mobile number on the bill screen, or the cashier adds it. One stamp per paid visit; the cashier gives the reward. The number is stored only in a form that cannot be read back.",
       "loyalty_minBillPaisa": "Rs 0 means every paid visit earns a stamp.",
-      "loyalty_rewardPaisa": "Taken off the bill when the cashier uses the reward. It does not count against the cashier's discount limit."
+      "loyalty_rewardPaisa": "Taken off the bill when the cashier uses the reward. It does not count against the cashier's discount limit.",
+      "takeaway_enabled": "From the takeaway QR or link. New takeaway orders follow the same approval rule as tables.",
+      "takeaway_leadMinutes": "For an order placed now."
     },
     "o": {
       "guestApp_defaultLocale": {

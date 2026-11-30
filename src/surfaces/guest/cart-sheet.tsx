@@ -5,8 +5,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState, type CSSProperties } from 'react';
 
 import { Roll, useFlip } from '@/components/motion';
-import { Button, cn, EmptyState, ErrorNote, Field, Sheet, Stepper, Textarea } from '@/components/ui';
+import { Button, cn, EmptyState, ErrorNote, Field, Select, Sheet, Stepper, Textarea, TextField } from '@/components/ui';
 import { pick } from '@/core/i18n';
+import { formatTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { findItem, priceLine, type MenuSnapshot } from '@/modules/menu/client';
 import type { Cart, CartEntry } from '../menu/cart';
@@ -27,6 +28,11 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const list = useFlip<HTMLUListElement>();
+  // Takeaway (D-60): the first order says who collects it and when.
+  const askPickup = Boolean(state.takeaway) && !state.visit;
+  const [pickupName, setPickupName] = useState('');
+  const [pickupAt, setPickupAt] = useState('');
+  const slots = askPickup && state.takeaway?.orderAhead ? pickupSlots(state.takeaway.leadMinutes, state.takeaway.aheadHours) : [];
 
   /** Never shows "sent" before the server says so. Retries reuse the same key, so nothing is ordered twice (§10.3). */
   async function place() {
@@ -34,7 +40,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
     setProblems({});
     setPhase('sending');
     const lines = cart.lines.map((l) => ({ itemId: l.itemId, variantId: l.variantId, optionIds: l.optionIds, quantity: l.quantity, note: l.note || null, seenUnitPaisa: l.seenUnitPaisa }));
-    const body = { idempotencyKey: cart.idempotencyKey, lines, note: cart.note || null };
+    const body = { idempotencyKey: cart.idempotencyKey, lines, note: cart.note || null, ...(askPickup ? { pickup: { name: pickupName.trim(), at: pickupAt || null } } : {}) };
     for (let attempt = 0; attempt < 7; attempt++) {
       try {
         const r = await guestCommand<Placed>(token, 'order', body);
@@ -95,7 +101,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
               </div>
             ) : null}
             {state.needsApproval && phase === 'idle' && !error ? <p className="text-sm text-muted">{t('needsApproval')}</p> : null}
-            <Button size="lg" className={cn('w-full', busy && 'stripes')} busy={busy} disabled={!state.ordering.allowed} onClick={place}>
+            <Button size="lg" className={cn('w-full', busy && 'stripes')} busy={busy} disabled={!state.ordering.allowed || (askPickup && !pickupName.trim())} onClick={place}>
               {busy ? t('sending') : t('placeOrder')}
             </Button>
           </div>
@@ -134,6 +140,27 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
         })}
       </ul>
       {onSuggest ? <Suggestions menu={menu} cart={cart} soldOut={state.soldOut} onPick={onSuggest} /> : null}
+      {askPickup && cart.lines.length ? (
+        <fieldset className="mt-4 space-y-3 rounded-2xl bg-sunk p-4">
+          <legend className="sr-only">{t('pickupTitle')}</legend>
+          <p className="font-bold">{t('pickupTitle')}</p>
+          <TextField label={t('pickupName')} hint={t('pickupNameHint')} autoComplete="given-name" value={pickupName} maxLength={40} disabled={busy} onChange={(e) => setPickupName(e.target.value)} />
+          {slots.length ? (
+            <Field label={t('pickupWhen')}>
+              {(p) => (
+                <Select {...p} value={pickupAt} disabled={busy} onChange={(e) => setPickupAt(e.target.value)}>
+                  <option value="">{t('pickupAsap')}</option>
+                  {slots.map((s) => (
+                    <option key={s.toISOString()} value={s.toISOString()}>
+                      {formatTime(s, locale)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          ) : null}
+        </fieldset>
+      ) : null}
       {cart.lines.length && state.ordering.notes > 0 ? (
         <Field label={t('orderNote')} className="mt-3">
           {(p) => <Textarea {...p} rows={2} maxLength={state.ordering.notes} value={cart.note} disabled={busy} onChange={(e) => cart.setNote(e.target.value)} />}
@@ -172,4 +199,14 @@ function Suggestions({ menu, cart, soldOut, onPick }: { menu: MenuSnapshot; cart
       </div>
     </section>
   );
+}
+
+/** Pickup times every 15 minutes, from the earliest allowed to the furthest ahead (D-60). The server checks again. */
+function pickupSlots(leadMinutes: number, aheadHours: number): Date[] {
+  const step = 15 * 60_000;
+  const first = Math.ceil((Date.now() + leadMinutes * 60_000) / step) * step;
+  const last = Date.now() + aheadHours * 3_600_000;
+  const out: Date[] = [];
+  for (let t = first; t <= last && out.length < 96; t += step) out.push(new Date(t));
+  return out;
 }

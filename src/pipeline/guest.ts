@@ -14,7 +14,7 @@ import { guestMayCancel, ordersOfVisit, visitHasOrders, visitHasOrdersAtTable } 
 import { attemptsOfBill } from '@/modules/payments';
 import { findBranch, findOrg, toBranchRef, toOrgRef, type OrgRow } from '@/modules/platform';
 import { requestsOfVisit } from '@/modules/service';
-import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, visitOfDevice, type VisitRow } from '@/modules/session';
+import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, takeawayVisitOfDevice, visitOfDevice, type VisitRow } from '@/modules/session';
 import { loyaltyOfVisit } from './loyalty';
 import { backgroundContext, newRequestId, type RequestMeta } from './context';
 import { orderingBlock } from './orders';
@@ -59,6 +59,10 @@ export async function resolveGuest(token: string, rawDevice: string, meta: Reque
     cache: new Map(),
   });
   const table = await getTable(ctx, found.tableId);
+  if (table.kind === 'takeaway') {
+    const [visit, flags, { config }] = await Promise.all([takeawayVisitOfDevice(ctx, table.id, device), flagsFor(ctx), getConfig(ctx)]);
+    return { ctx, org, table, device, visit, config, flags };
+  }
   const [here, own, flags, { config }] = await Promise.all([liveVisitAtTable(ctx, table.id), visitOfDevice(ctx, device), flagsFor(ctx), getConfig(ctx)]);
   let visit: VisitRow | null = here;
   if (own && own.visit.id !== here?.id && own.visit.tableId !== table.id && (await visitHasOrdersAtTable(ctx, own.visit.id, table.id))) visit = own.visit;
@@ -149,6 +153,10 @@ export async function guestState(s: GuestScope) {
       menuVisible: !block || s.config.guestApp.menuViewableWhenOrderingClosed,
     },
     table: label ?? table.label,
+    takeaway:
+      table.kind === 'takeaway'
+        ? { orderAhead: s.config.takeaway.orderAhead, leadMinutes: s.config.takeaway.leadMinutes, aheadHours: s.config.takeaway.aheadHours, name: visit?.pickupName ?? null, at: visit?.pickupAt ?? null }
+        : null,
     menuVersionId: (await findBranch(ctx.orgId, ctx.branchId))?.currentMenuVersionId ?? null,
     live,
     visit: visit ? { id: visit.id, status: visit.status } : null,

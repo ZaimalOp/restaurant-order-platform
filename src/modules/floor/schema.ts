@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 import { branchId, branchKey, createdAt, oneOf, orgId, pk, tenantKey, ts, updatedAt } from '@/core/db/columns';
@@ -29,12 +29,15 @@ export const tables = pgTable(
     seats: integer('seats').notNull().default(4),
     isActive: boolean('is_active').notNull().default(true),
     qrOrderingPaused: boolean('qr_ordering_paused').notNull().default(false),
+    /** 'takeaway': a counter or link where every guest gets a visit of their own (D-60). */
+    kind: text('kind').$type<'dine_in' | 'takeaway'>().notNull().default('dine_in'),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     tenantKey('tables', t),
+    check('tables_kind_check', sql`${t.kind} in ('dine_in', 'takeaway')`),
     branchKey('tables', t),
     uniqueIndex('tables_branch_label_key')
       .on(t.branchId, sql`lower(${t.label})`)

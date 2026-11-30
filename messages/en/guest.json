@@ -125,7 +125,8 @@
     "bill_requested": "You asked for the bill. To order more, please tell our staff.",
     "bill_open": "Your bill is ready. To order more, please tell our staff.",
     "closed": "This visit has ended.",
-    "no_menu": "The menu is not published yet."
+    "no_menu": "The menu is not published yet.",
+    "takeaway_off": "Takeaway orders are switched off here."
   },
   "offline": "No connection. We keep trying.",
   "qrDeadTitle": "This QR code is no longer active",
@@ -183,5 +184,12 @@
   "stampName": "First name (optional)",
   "stampConsent": "Keep my number for this restaurant's stamp card. Staff see only the last four digits; it is not used for anything else.",
   "stampJoin": "Get my stamp card",
-  "stampPhoneBad": "Enter a Pakistani mobile number, like 0300 1234567."
+  "stampPhoneBad": "Enter a Pakistani mobile number, like 0300 1234567.",
+  "pickupTitle": "Takeaway",
+  "pickupName": "Name for pickup",
+  "pickupNameHint": "We call this name at the counter.",
+  "pickupWhen": "Pickup time",
+  "pickupAsap": "As soon as it is ready",
+  "takeawayHeader": "Takeaway",
+  "pickupReady": "Order {n} is ready. Collect it at the counter."
 }

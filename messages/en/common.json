@@ -68,7 +68,13 @@
     "CANCELLED": "Cancelled",
     "FREE": "Free"
   },
-  "bill": { "DRAFT": "Draft", "ISSUED": "Issued", "PARTIALLY_PAID": "Partly paid", "PAID": "Paid", "VOIDED": "Voided" },
+  "bill": {
+    "DRAFT": "Draft",
+    "ISSUED": "Issued",
+    "PARTIALLY_PAID": "Partly paid",
+    "PAID": "Paid",
+    "VOIDED": "Voided"
+  },
   "payment": {
     "CREATED": "Started",
     "CLAIMED": "Guest says paid",
@@ -79,7 +85,12 @@
     "EXPIRED": "Expired",
     "CANCELLED": "Cancelled"
   },
-  "method": { "cash": "Cash", "card_counter": "Card at counter", "static_qr": "Restaurant QR", "provider": "Online payment" },
+  "method": {
+    "cash": "Cash",
+    "card_counter": "Card at counter",
+    "static_qr": "Restaurant QR",
+    "provider": "Online payment"
+  },
   "request": {
     "call_waiter": "Call waiter",
     "water": "Water",
@@ -102,5 +113,13 @@
   "spice": "{n, select, 1 {Mild} 2 {Medium} 3 {Hot} other {Not spicy}}",
   "vegetarian": "Vegetarian",
   "soldOut": "Sold out",
-  "tag": { "signature": "Signature", "new": "New", "bestseller": "Bestseller", "chef_pick": "Chef's pick" }
+  "tag": {
+    "signature": "Signature",
+    "new": "New",
+    "bestseller": "Bestseller",
+    "chef_pick": "Chef's pick"
+  },
+  "takeawayFor": "Takeaway · {name} · {time}",
+  "takeawayGuest": "Guest",
+  "asap": "as soon as ready"
 }

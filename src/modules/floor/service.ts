@@ -110,12 +110,12 @@ export async function archiveArea(ctx: TenantContext, id: string): Promise<void>
   });
 }
 
-export async function createTableTx(tx: Tx, ctx: TenantContext, i: { id?: string; areaId: string; label: string; seats?: number; sortOrder?: number; token?: string }): Promise<TableRow> {
+export async function createTableTx(tx: Tx, ctx: TenantContext, i: { id?: string; areaId: string; label: string; seats?: number; sortOrder?: number; token?: string; kind?: 'dine_in' | 'takeaway' }): Promise<TableRow> {
   const b = requireBranch(ctx);
   try {
     const [row] = await tx
       .insert(tables)
-      .values({ id: i.id, orgId: b.orgId, branchId: b.branchId, areaId: i.areaId, label: i.label.trim(), seats: i.seats ?? 4, sortOrder: i.sortOrder ?? 0 })
+      .values({ id: i.id, orgId: b.orgId, branchId: b.branchId, areaId: i.areaId, label: i.label.trim(), seats: i.seats ?? 4, sortOrder: i.sortOrder ?? 0, kind: i.kind ?? 'dine_in' })
       .returning();
     await tx.insert(tableQrTokens).values({ orgId: b.orgId, branchId: b.branchId, tableId: row.id, token: i.token ?? randomToken(18) });
     return row;
@@ -169,6 +169,33 @@ export async function updateTable(ctx: TenantContext, i: { id: string; label?: s
 }
 
 // ── QR tokens ───────────────────────────────────────────────────────────────
+/**
+ * The branch's takeaway point (D-60): one counter "table" whose QR or link starts a takeaway order.
+ * Made once, in its own area; calling again returns the same one.
+ */
+export async function ensureTakeawayPoint(ctx: TenantContext, opts: { tableId?: string; token?: string } = {}): Promise<{ table: TableRow; token: string }> {
+  const b = requireBranch(ctx);
+  return withTx(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(tables)
+      .where(and(eq(tables.orgId, b.orgId), eq(tables.branchId, b.branchId), eq(tables.kind, 'takeaway'), eq(tables.isActive, true)))
+      .limit(1);
+    let table = existing;
+    if (!table) {
+      const area = await saveAreaTx(tx, ctx, { nameEn: 'Takeaway', nameUr: 'ٹیک اوے', sortOrder: 999 });
+      table = await createTableTx(tx, ctx, { id: opts.tableId, areaId: area.id, label: 'Takeaway', seats: 0, sortOrder: 999, token: opts.token, kind: 'takeaway' });
+      await writeAudit(tx, ctx, { action: 'floor.takeaway.create', entityType: 'table', entityId: table.id });
+      await signal(tx, ctx, 'tables', 'table', table.id);
+    }
+    const [tok] = await tx
+      .select({ token: tableQrTokens.token })
+      .from(tableQrTokens)
+      .where(and(eq(tableQrTokens.orgId, b.orgId), eq(tableQrTokens.tableId, table.id), eq(tableQrTokens.status, 'active')));
+    return { table, token: tok.token };
+  });
+}
+
 export async function activeTokens(ctx: TenantContext): Promise<{ tableId: string; token: string }[]> {
   const b = requireBranch(ctx);
   return db()

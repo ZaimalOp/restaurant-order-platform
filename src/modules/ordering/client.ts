@@ -17,5 +17,7 @@ export const placeOrderSchema = z.object({
   idempotencyKey: z.string().min(8).max(80),
   lines: z.array(cartLineSchema).min(1).max(100),
   note: z.string().trim().max(500).nullish(),
+  /** At a takeaway point, the first order says who collects it and when (D-60). Null time: as soon as it is ready. */
+  pickup: z.object({ name: z.string().trim().min(1).max(40), at: z.iso.datetime({ offset: true }).nullish() }).nullish(),
 });
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;

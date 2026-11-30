@@ -36,6 +36,11 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
         ) : null}
       </div>
       {orders.length === 0 ? <EmptyState icon={ClipboardList} title={t('ordersEmpty')} hint={t('ordersEmptyHint')} /> : null}
+      {state.takeaway && orders.some((o) => o.status === 'READY') ? (
+        <p role="status" className="enter-pop mb-4 rounded-3xl bg-s-ready-soft px-5 py-4 text-lg font-bold text-s-ready shadow-lift-1">
+          {t('pickupReady', { n: orders.find((o) => o.status === 'READY')!.number })}
+        </p>
+      ) : null}
       <div ref={list} className="relative space-y-4">
         {orders.map((o, n) => {
           const at = REACHED[o.status] ?? -2;

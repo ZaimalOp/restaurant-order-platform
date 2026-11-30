@@ -72,7 +72,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           {state.restaurant.logo ? <img src={state.restaurant.logo} alt="" className="enter-pop size-10 shrink-0 rounded-xl object-cover" /> : null}
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">{state.restaurant.name}</p>
-            <p className="truncate text-sm text-muted">{tc('table', { label: state.table })}</p>
+            <p className="truncate text-sm text-muted">{state.takeaway ? t('takeawayHeader') : tc('table', { label: state.table })}</p>
           </div>
           {state.restaurant.languages.length > 1 ? <LanguageToggle className="min-h-10 px-2.5 text-sm" /> : null}
           {state.service.enabled ? (

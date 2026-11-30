@@ -2,7 +2,7 @@ import { FLAG_KEYS } from '../src/core/flags';
 import { rawSql } from '../src/core/db';
 
 const all = (on: readonly string[]) => Object.fromEntries(FLAG_KEYS.map((k) => [k, on.includes(k)]));
-const CORE = ['ordering.qr', 'kitchen.stations', 'kitchen.print', 'service.requests', 'service.tasks', 'billing.enabled', 'billing.guest_view', 'payments.static_qr', 'guest.feedback', 'analytics.reports', 'menu.deals'];
+const CORE = ['ordering.qr', 'kitchen.stations', 'kitchen.print', 'service.requests', 'service.tasks', 'billing.enabled', 'billing.guest_view', 'payments.static_qr', 'guest.feedback', 'analytics.reports', 'menu.deals', 'ordering.takeaway'];
 
 /** Starter plans. Fees are zero: the founder sets real prices in the platform console (§7.2). */
 export const PLANS = [

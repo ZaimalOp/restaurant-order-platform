@@ -68,7 +68,13 @@
     "CANCELLED": "منسوخ",
     "FREE": "خالی"
   },
-  "bill": { "DRAFT": "مسودہ", "ISSUED": "جاری", "PARTIALLY_PAID": "کچھ ادا", "PAID": "ادا شدہ", "VOIDED": "منسوخ شدہ" },
+  "bill": {
+    "DRAFT": "مسودہ",
+    "ISSUED": "جاری",
+    "PARTIALLY_PAID": "کچھ ادا",
+    "PAID": "ادا شدہ",
+    "VOIDED": "منسوخ شدہ"
+  },
   "payment": {
     "CREATED": "شروع",
     "CLAIMED": "مہمان نے کہا ادا کر دیا",
@@ -79,7 +85,12 @@
     "EXPIRED": "وقت ختم",
     "CANCELLED": "منسوخ"
   },
-  "method": { "cash": "نقد", "card_counter": "کاؤنٹر پر کارڈ", "static_qr": "ریسٹورنٹ کا QR", "provider": "آن لائن ادائیگی" },
+  "method": {
+    "cash": "نقد",
+    "card_counter": "کاؤنٹر پر کارڈ",
+    "static_qr": "ریسٹورنٹ کا QR",
+    "provider": "آن لائن ادائیگی"
+  },
   "request": {
     "call_waiter": "ویٹر بلائیں",
     "water": "پانی",
@@ -102,5 +113,13 @@
   "spice": "{n, select, 1 {ہلکا تیکھا} 2 {درمیانہ تیکھا} 3 {بہت تیکھا} other {تیکھا نہیں}}",
   "vegetarian": "سبزی والا",
   "soldOut": "ختم ہو گیا",
-  "tag": { "signature": "ہماری پہچان", "new": "نیا", "bestseller": "سب سے زیادہ بکنے والا", "chef_pick": "شیف کی پسند" }
+  "tag": {
+    "signature": "ہماری پہچان",
+    "new": "نیا",
+    "bestseller": "سب سے زیادہ بکنے والا",
+    "chef_pick": "شیف کی پسند"
+  },
+  "takeawayFor": "ٹیک اوے · {name} · {time}",
+  "takeawayGuest": "مہمان",
+  "asap": "تیار ہوتے ہی"
 }

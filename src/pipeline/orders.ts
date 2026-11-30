@@ -32,6 +32,7 @@ import {
   isDeviceBlocked,
   joinVisit,
   liveVisitAtTable,
+  takeawayVisitOfDevice,
   lockVisit,
   moveVisitStatus,
   openVisitTx,
@@ -85,7 +86,9 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
     // Everything at one table happens in order: double taps and two phones cannot race (D-14).
     const table = await lockTable(tx, ctx, o.tableId);
     if (!table.isActive) throw new AppError('QR_INACTIVE');
-    let visit = await liveVisitAtTable(ctx, o.tableId, tx);
+    // At a takeaway point each guest has a visit of their own; staff counter orders always start a new one (D-60).
+    const takeaway = table.kind === 'takeaway';
+    let visit = takeaway ? (o.device ? await takeawayVisitOfDevice(ctx, o.tableId, o.device.hash, tx) : null) : await liveVisitAtTable(ctx, o.tableId, tx);
 
     const earlier = visit ? await findByIdempotency(ctx, visit.id, o.input.idempotencyKey, tx) : await findByTableAndKey(ctx, o.tableId, o.input.idempotencyKey, tx);
     if (earlier) {
@@ -101,8 +104,8 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
       const block = orderingBlock(ctx, current.config, { qr: o.qrEnabled ?? true }, table);
       if (block) throw new AppError(block === 'suspended' ? 'ORG_SUSPENDED' : 'ORDERING_CLOSED', block, { reason: block });
       if (o.device && (await isDeviceBlocked(ctx, o.device.hash, tx))) throw new AppError('GUEST_BLOCKED');
-      if (!visit && config.session.opening === 'staff_opens') throw new AppError('ORDERING_CLOSED', 'staff_opens', { reason: 'staff_opens' });
-      if (config.ordering.scope === 'after_first_order' && !(visit && (await visitHasOrders(ctx, visit.id, tx)))) throw new AppError('ORDERING_CLOSED', 'first_order_by_staff', { reason: 'first_order_by_staff' });
+      if (!visit && !takeaway && config.session.opening === 'staff_opens') throw new AppError('ORDERING_CLOSED', 'staff_opens', { reason: 'staff_opens' });
+      if (!takeaway && config.ordering.scope === 'after_first_order' && !(visit && (await visitHasOrders(ctx, visit.id, tx)))) throw new AppError('ORDERING_CLOSED', 'first_order_by_staff', { reason: 'first_order_by_staff' });
     }
     if (visit) {
       const state = orderingAllowed(visit.status, config.ordering.allowOrdersAfterBillRequested || !guest);
@@ -119,7 +122,8 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
     const isFirst = !visit || !(await visitHasOrders(ctx, visit.id, tx));
     if (!visit) {
       const status = guest && config.session.opening === 'guest_with_staff_approval' ? 'PENDING_APPROVAL' : 'OPEN';
-      visit = await openVisitTx(tx, ctx, { tableId: o.tableId, status, via: guest ? 'guest' : 'staff', configVersion: pinned.version });
+      const pickup = takeaway ? pickupFor(current.config, o.input.pickup, guest) : undefined;
+      visit = await openVisitTx(tx, ctx, { tableId: o.tableId, status, via: guest ? 'guest' : 'staff', configVersion: pinned.version, takeaway: pickup });
     } else if (!guest && visit.status === 'PENDING_APPROVAL') {
       // A staff order is itself the approval.
       visit = await moveVisitStatus(tx, ctx, visit, 'OPEN', { actor: 'staff' });
@@ -150,6 +154,21 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
     await signal(tx, ctx, 'tables', 'visit', visit.id);
     return { order, visit, repeated: false };
   });
+}
+
+/** Who collects a takeaway order and when, checked against the branch's takeaway settings (D-60). */
+function pickupFor(config: BranchConfig, pickup: PlaceOrderInput['pickup'], guest: boolean): { name: string | null; at: Date | null } {
+  if (guest && !config.takeaway.enabled) throw new AppError('ORDERING_CLOSED', 'takeaway_off', { reason: 'takeaway_off' });
+  if (guest && !pickup?.name) throw new AppError('VALIDATION', 'Name for pickup needed', { field: 'pickup.name' });
+  const at = pickup?.at ? new Date(pickup.at) : null;
+  if (at) {
+    if (!config.takeaway.orderAhead) throw new AppError('VALIDATION', 'Order-ahead is off', { field: 'pickup.at' });
+    const now = clock.now().getTime();
+    // A minute of slack for the clock on the guest's phone.
+    if (at.getTime() < now + (config.takeaway.leadMinutes - 1) * 60_000) throw new AppError('VALIDATION', 'Pickup time too soon', { field: 'pickup.at', leadMinutes: config.takeaway.leadMinutes });
+    if (at.getTime() > now + config.takeaway.aheadHours * 3_600_000) throw new AppError('VALIDATION', 'Pickup time too far ahead', { field: 'pickup.at', aheadHours: config.takeaway.aheadHours });
+  }
+  return { name: pickup?.name ?? null, at };
 }
 
 /** Every order waiting in this visit goes to the kitchen (D-31). */

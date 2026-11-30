@@ -15,6 +15,7 @@ import { formatPaisa } from '@/core/money';
 import { REQUEST_ICON } from '../guest/assist';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { OrderPad } from '../staff/order-pad';
+import { usePlace, type Takeaway } from '../staff/place';
 import { StaffShell } from '../staff/shell';
 
 type Home = Json<StaffOutput<'waiter.home'>>;
@@ -133,12 +134,12 @@ function PushToggle() {
   );
 }
 
-function Where({ table, areaEn, areaUr }: { table: string; areaEn: string; areaUr: string | null }) {
-  const tc = useTranslations('common');
+function Where({ table, areaEn, areaUr, takeaway }: { table: string; areaEn: string; areaUr: string | null; takeaway?: Takeaway }) {
+  const placeOf = usePlace();
   const locale = useLocale();
   return (
     <p className="leading-tight">
-      <span className="text-xl font-extrabold">{tc('table', { label: table })}</span>
+      <span className="text-xl font-extrabold">{placeOf(table, takeaway)}</span>
       <span className="ms-2 text-sm text-muted">{pick(locale, areaEn, areaUr)}</span>
     </p>
   );

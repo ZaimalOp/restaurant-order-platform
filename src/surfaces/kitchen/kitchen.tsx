@@ -13,20 +13,21 @@ import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { RECALL_SECONDS, urgency } from '@/modules/kitchen/client';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
+import { usePlace } from '../staff/place';
 import { LinkPill, StaffShell } from '../staff/shell';
 
 type Board = Json<StaffOutput<'kitchen.board'>>;
 type Ticket = Board['tickets'][number];
 
 /** Opens the browser's print dialog, or prints silently when the browser runs in kiosk-printing mode. */
-function printTicket(ticket: Ticket, width: number, locale: string, t: ReturnType<typeof useTranslations<'kitchen'>>): void {
+function printTicket(ticket: Ticket, width: number, locale: string, t: ReturnType<typeof useTranslations<'kitchen'>>, place: string): void {
   const active = ticket.items.filter((i) => i.status === 'active');
   const copy = ticket.printedCount > 0 ? `<p class="re">${t('reprint')}</p>` : '';
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const lines = active.map((i) => `<li><b>${i.quantity} × ${esc(pick(locale, i.nameEn, i.nameUr))}</b>${i.variantEn ? ` ${esc(pick(locale, i.variantEn, i.variantUr))}` : ''}${i.modifiers.length ? `<br>${esc(i.modifiers.map((m) => pick(locale, m.en, m.ur)).join(', '))}` : ''}${i.note ? `<br><i>${esc(i.note)}</i>` : ''}</li>`).join('');
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${ticket.orderNumber}</title><style>@page{size:${width}mm auto;margin:3mm}body{font:14px sans-serif;width:${width - 8}mm;margin:0}h1{font-size:26px;margin:0}ul{list-style:none;padding:0;margin:8px 0}li{padding:6px 0;border-top:1px dashed #000;font-size:16px}.re{font-weight:700;border:2px solid #000;text-align:center}</style><body dir="${locale === 'ur' ? 'rtl' : 'ltr'}">${copy}<h1>${esc(t('table', { label: ticket.table }))}</h1><p>#${ticket.orderNumber} · ${new Date(ticket.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p><ul>${lines}</ul>${ticket.note ? `<p><b>${esc(ticket.note)}</b></p>` : ''}</body>`;
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${ticket.orderNumber}</title><style>@page{size:${width}mm auto;margin:3mm}body{font:14px sans-serif;width:${width - 8}mm;margin:0}h1{font-size:26px;margin:0}ul{list-style:none;padding:0;margin:8px 0}li{padding:6px 0;border-top:1px dashed #000;font-size:16px}.re{font-weight:700;border:2px solid #000;text-align:center}</style><body dir="${locale === 'ur' ? 'rtl' : 'ltr'}">${copy}<h1>${esc(place)}</h1><p>#${ticket.orderNumber} · ${new Date(ticket.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p><ul>${lines}</ul>${ticket.note ? `<p><b>${esc(ticket.note)}</b></p>` : ''}</body>`;
   frame.onload = () => {
     frame.contentWindow?.print();
     setTimeout(() => frame.remove(), 60_000);
@@ -43,6 +44,7 @@ export function KitchenScreen() {
 }
 
 function KitchenBoard() {
+  const placeOf = usePlace();
   const t = useTranslations('kitchen');
   const locale = useLocale();
   const api = useStaffApi();
@@ -66,7 +68,7 @@ function KitchenBoard() {
     const print = board.data?.config.print;
     if (print?.enabled && print.autoPrintOnSubmit && !api.pane) {
       for (const x of board.data?.tickets.filter((k) => fresh.includes(k.id) && k.printedCount === 0) ?? []) {
-        printTicket(x, print.paperWidthMm, locale, t);
+        printTicket(x, print.paperWidthMm, locale, t, placeOf(x.table, x.takeaway));
         printed.mutate({ ticketId: x.id });
       }
     }
@@ -147,6 +149,7 @@ function KitchenBoard() {
 }
 
 function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Board; now: number; flash: boolean }) {
+  const placeOf = usePlace();
   const t = useTranslations('kitchen');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -163,14 +166,14 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
 
   return (
     <article
-      aria-label={`${tc('orderNumber', { n: ticket.orderNumber })}, ${t('table', { label: ticket.table })}`}
+      aria-label={`${tc('orderNumber', { n: ticket.orderNumber })}, ${placeOf(ticket.table, ticket.takeaway)}`}
       style={u === 'overdue' ? ({ '--halo': 'var(--s-alert)' } as CSSProperties) : undefined}
       className={cn('relative rounded-2xl border-2 bg-card shadow-lift-2 transition-[border-color] duration-500', flash && 'flash hang', u === 'overdue' ? 'halo border-s-alert' : u === 'soon' ? 'border-s-prep' : 'border-line', ticket.status === 'CANCELLED' && 'opacity-60')}
     >
       <header className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <p className="flex flex-wrap items-baseline gap-x-2.5 text-2xl leading-tight font-extrabold">
-            <span>{t('table', { label: ticket.table })}</span>
+            <span>{placeOf(ticket.table, ticket.takeaway)}</span>
             <span className="text-lg font-semibold text-muted tnum">#{ticket.orderNumber}</span>
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
@@ -278,6 +281,7 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
 }
 
 function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; board: Board; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const placeOf = usePlace();
   const t = useTranslations('kitchen');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -293,7 +297,7 @@ function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; boa
   const canReject = ticket.orderStatus === 'SUBMITTED' || ticket.orderStatus === 'ACCEPTED';
 
   function print() {
-    printTicket(ticket, board.config.print.paperWidthMm, locale, t);
+    printTicket(ticket, board.config.print.paperWidthMm, locale, t, placeOf(ticket.table, ticket.takeaway));
     printed.mutate({ ticketId: ticket.id });
     onOpenChange(false);
   }

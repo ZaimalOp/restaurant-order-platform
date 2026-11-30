@@ -9,7 +9,7 @@ import { randomToken } from '@/core/ids';
 import { storage } from '@/core/storage';
 import { publishMenuImage, storePrivateImage } from '@/core/storage/images';
 import { branchConfigSchema, getConfig, getOrgConfig, listPaymentMethods, listTaxProfiles, METHOD_TYPES, PRESETS, savePaymentMethod, saveOrgConfig, saveTaxProfile, settingsHistory, type BranchConfig, type PresetKey } from '@/modules/config';
-import { activeTokens, archiveArea, createTables, listAreas, listTables, revokeToken, rotateToken, saveArea, updateTable } from '@/modules/floor';
+import { activeTokens, archiveArea, createTables, ensureTakeawayPoint, listAreas, listTables, revokeToken, rotateToken, saveArea, updateTable } from '@/modules/floor';
 import { countStaff, createStaff, listStaff, resetStaffPassword, setStaffActive, updateStaff } from '@/modules/identity';
 import {
   archiveCategory,
@@ -183,6 +183,15 @@ export const managementOps = {
       const [areas, tables, tokens] = await Promise.all([listAreas(ctx), listTables(ctx), activeTokens(ctx)]);
       const by = new Map(tokens.map((t) => [t.tableId, t.token]));
       return { areas, tables: tables.map((t) => ({ ...t, token: by.get(t.id) ?? null })) };
+    },
+  }),
+  'floor.takeaway': branchOp({
+    kind: 'command',
+    permission: 'floor.manage',
+    input: none,
+    run: async (ctx) => {
+      const { table, token } = await ensureTakeawayPoint(ctx);
+      return { tableId: table.id, token };
     },
   }),
   'area.save': branchOp({ kind: 'command', permission: 'floor.manage', input: z.object({ id: id.optional(), nameEn: name, nameUr: optText(120), sortOrder: z.number().int().optional() }), refs: { id: 'area' }, run: async (ctx, i) => ({ id: (await saveArea(ctx, i)).id }) }),

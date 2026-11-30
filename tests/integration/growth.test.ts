@@ -195,3 +195,59 @@ describe('stamp card (D-59)', () => {
     await expect(redeemLoyalty(await cashier(), draft.id)).rejects.toMatchObject({ code: 'MODULE_DISABLED' }); // settings are read per request
   });
 });
+
+describe('takeaway and order-ahead (D-60)', () => {
+  afterEach(() => clock.set(undefined));
+  async function counter() {
+    const { ensureTakeawayPoint } = await import('@/modules/floor');
+    await setConfig(b, { takeaway: { enabled: true, orderAhead: true, leadMinutes: 20, aheadHours: 8 } });
+    return (await ensureTakeawayPoint(await b.ctx())).token;
+  }
+  async function takeaway(token: string, device: string, pickup: { name: string; at?: string | null } | null, lines = [line(b, b.item.burger)]) {
+    const s = await resolveGuest(token, device);
+    return placeOrder(s.ctx, { tableId: s.table.id, input: { idempotencyKey: newKey(), lines, ...(pickup ? { pickup } : {}) }, source: 'guest_qr', device: { hash: s.device, locale: 'en' } });
+  }
+
+  it('every guest at the counter has a visit of their own, with a name and a pickup time', async () => {
+    const token = await counter();
+    expect((await counter()) === token).toBe(true); // made once
+    clock.set(new Date('2026-11-27T12:00:00+05:00'));
+    const a = await takeaway(token, 'phone-a', { name: 'Ayesha', at: '2026-11-27T13:00:00+05:00' });
+    const z = await takeaway(token, 'phone-b', { name: 'Zain' });
+    expect(a.visit.id).not.toBe(z.visit.id);
+    expect(a.visit).toMatchObject({ kind: 'takeaway', pickupName: 'Ayesha' });
+    expect(a.visit.pickupAt?.toISOString()).toBe('2026-11-27T08:00:00.000Z');
+    // The same phone orders more into its own visit, without giving the name again.
+    const again = await takeaway(token, 'phone-a', null, [line(b, b.item.fries)]);
+    expect(again.visit.id).toBe(a.visit.id);
+    const s = await resolveGuest(token, 'phone-b');
+    expect(s.visit?.id).toBe(z.visit.id);
+    expect((await guestState(s)).takeaway).toMatchObject({ name: 'Zain', at: null });
+  });
+
+  it('pickup times must be within the window, and a name is needed', async () => {
+    const token = await counter();
+    clock.set(new Date('2026-11-27T12:00:00+05:00'));
+    await expect(takeaway(token, 'p1', null)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(takeaway(token, 'p2', { name: 'Ali', at: '2026-11-27T12:05:00+05:00' })).rejects.toMatchObject({ code: 'VALIDATION' }); // too soon
+    await expect(takeaway(token, 'p3', { name: 'Ali', at: '2026-11-27T22:00:00+05:00' })).rejects.toMatchObject({ code: 'VALIDATION' }); // too far
+    await setConfig(b, { takeaway: { orderAhead: false } });
+    await expect(takeaway(token, 'p4', { name: 'Ali', at: '2026-11-27T13:00:00+05:00' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await setConfig(b, { takeaway: { enabled: false } });
+    await expect(takeaway(token, 'p5', { name: 'Ali' })).rejects.toMatchObject({ code: 'ORDERING_CLOSED' });
+  });
+
+  it('the kitchen and the cashier see the name; counter orders from staff each start a new visit', async () => {
+    const token = await counter();
+    const { visit } = await takeaway(token, 'phone-a', { name: 'Ayesha' });
+    const { kitchenBoard, cashierBoard } = await import('@/pipeline/views');
+    const k = await kitchenBoard(await b.ctx('kitchen'));
+    expect(k.tickets.find((t) => t.takeaway)?.takeaway).toMatchObject({ name: 'Ayesha', at: null });
+    const s = await resolveGuest(token, 'staff-x');
+    const staff = async () => placeOrder(await b.ctx('waiter'), { tableId: s.table.id, input: { idempotencyKey: newKey(), lines: [line(b, b.item.chai)] }, source: 'staff' });
+    const [one, two] = [await staff(), await staff()];
+    expect(new Set([visit.id, one.visit.id, two.visit.id]).size).toBe(3);
+    const board = await cashierBoard(await cashier());
+    expect(board.tables.filter((t) => t.tableId === s.table.id).map((t) => t.visitId).filter(Boolean)).toHaveLength(3);
+  });
+});

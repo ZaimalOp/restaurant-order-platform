@@ -9,7 +9,7 @@ import { env } from '@/core/env';
 import { hmac } from '@/core/ids';
 import { requireBranch, type BranchContext, type TenantContext } from '@/core/tenant';
 import { saveFaqTx } from '@/modules/ai';
-import { createTableTx, saveAreaTx } from '@/modules/floor';
+import { createTableTx, ensureTakeawayPoint, saveAreaTx } from '@/modules/floor';
 import { memberWithRole, provisionStaff, seedRoles } from '@/modules/identity';
 import { saveCategoryTx, saveDealTx, saveGroupTx, saveItemTx, saveOverrideTx, saveStationTx, setPairingsTx, setRouteTx } from '@/modules/menu';
 import { savePaymentMethod, saveTaxProfile } from '@/modules/config';
@@ -144,6 +144,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         // A real restaurant pastes its own Google review link; the demo points at Google's help pages instead (D-57).
         feedback: { reviewUrl: 'https://support.google.com/business/', alertAtOrBelow: 2 },
         loyalty: { enabled: true, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
+        takeaway: { enabled: true, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
       });
       const branch = await insertBranch(tx, { id: demoId(`branch:${b}`), orgId: org.id, slug: b, name: b === 'gulberg' ? 'Gulberg' : 'DHA', address: b === 'gulberg' ? 'Main Boulevard, Gulberg III, Lahore' : 'Phase 6, DHA, Lahore' });
       const bctx: BranchContext = requireBranch({ ...ctx, branchId: branch.id, branch: toBranchRef(branch), cache: new Map() });
@@ -172,6 +173,8 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
       provider: await savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'Pay online (demo)', labelUr: 'آن لائن ادائیگی (ڈیمو)', providerKey: 'mock', enabled: true, sortOrder: 3 }),
       tax: await saveTaxProfile(tx, ctx, { name: 'Sales tax (demo rates)', rules: { ratesBps: { default: 1600, card_counter: 800, static_qr: 800, provider: 800 }, inclusive: true, baseIncludesServiceCharge: false } }),
     }));
+    // A takeaway counter with a fixed link, so the pitch can show it (D-60).
+    await ensureTakeawayPoint(ctx, { tableId: demoId(`table:${b}:takeaway`), token: demoQrToken(b, 'takeaway') });
     await patchBranchConfig(ctx, { payments: { methods: [{ type: 'cash' }, { type: 'card_counter' }, { type: 'static_qr', configId: qr.id }, ...(b === 'gulberg' ? [{ type: 'provider' as const, configId: provider.id }] : [])] }, billing: { taxProfileId: tax.id } });
     // DHA shows that a branch can differ: one price and one hidden item.
     if (b === 'dha') {

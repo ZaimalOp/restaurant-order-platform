@@ -25,6 +25,10 @@ export const tableSessions = pgTable(
     configVersion: integer('config_version').notNull(),
     guestCount: integer('guest_count'),
     notes: text('notes'),
+    /** Takeaway (D-60): many at one counter at once; the name called out and the pickup time (null = as soon as ready). */
+    kind: text('kind').$type<'dine_in' | 'takeaway'>().notNull().default('dine_in'),
+    pickupName: text('pickup_name'),
+    pickupAt: ts('pickup_at'),
     lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
     version: version(),
     createdAt: createdAt(),
@@ -33,10 +37,11 @@ export const tableSessions = pgTable(
   (t) => [
     tenantKey('table_sessions', t),
     branchKey('table_sessions', t),
-    // At most one live visit per table, enforced by the database.
+    // At most one live dine-in visit per table, enforced by the database.
     uniqueIndex('table_sessions_one_open_per_table')
       .on(t.tableId)
-      .where(sql`${t.status} not in ('CLOSED','CANCELLED')`),
+      .where(sql`${t.status} not in ('CLOSED','CANCELLED') and ${t.kind} = 'dine_in'`),
+    oneOf('table_sessions_kind_check', t.kind, ['dine_in', 'takeaway']),
     index('table_sessions_branch_status_idx').on(t.orgId, t.branchId, t.status),
     oneOf('table_sessions_status_check', t.status, VISIT_STATUSES),
     oneOf('table_sessions_opened_via_check', t.openedVia, ['guest', 'staff']),

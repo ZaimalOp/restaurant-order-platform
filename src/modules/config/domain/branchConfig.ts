@@ -94,6 +94,15 @@ export const branchConfigSchema = z.strictObject({
       .refine((v) => v === '' || /^https:\/\/[^\s<>"]+$/.test(v), 'https:// link'),
     alertAtOrBelow: z.number().int().min(0).max(4),
   }),
+  /** Takeaway and order-ahead from a takeaway QR or link (D-60). */
+  takeaway: z.strictObject({
+    enabled: z.boolean(),
+    orderAhead: z.boolean(),
+    /** Earliest pickup for an order placed now, in minutes. */
+    leadMinutes: z.number().int().min(5).max(180),
+    /** How far ahead a guest may choose, in hours. */
+    aheadHours: z.number().int().min(1).max(24),
+  }),
   /** Stamp card by phone number (D-59). Money in paisa. */
   loyalty: z.strictObject({
     enabled: z.boolean(),
@@ -167,6 +176,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     voiceEnabled: false,
   },
   feedback: { reviewUrl: '', alertAtOrBelow: 2 },
+  takeaway: { enabled: false, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
   loyalty: { enabled: false, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },
@@ -248,5 +258,6 @@ export function branchFlagsFromConfig(c: BranchConfig): Record<string, boolean> 
     'ai.assistant': c.ai.assistantEnabled,
     'ai.voice': c.ai.voiceEnabled,
     'loyalty.stamps': c.loyalty.enabled,
+    'ordering.takeaway': c.takeaway.enabled,
   };
 }

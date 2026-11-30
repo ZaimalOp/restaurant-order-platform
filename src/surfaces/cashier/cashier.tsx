@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, Copy, CreditCard, Gift, HandCoins, Hourglass, Percent, Plus, Printer, ReceiptText, Search, Stamp, Wallet, X } from 'lucide-react';
+import { Banknote, Copy, CreditCard, Gift, HandCoins, Hourglass, Percent, Plus, Printer, ReceiptText, Search, ShoppingBag, Stamp, Wallet, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 
@@ -14,6 +14,7 @@ import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { OrderPad } from '../staff/order-pad';
+import { usePlace } from '../staff/place';
 import { StaffShell } from '../staff/shell';
 
 type Board = Json<StaffOutput<'cashier.board'>>;
@@ -145,6 +146,7 @@ function Claims({ d, now, onOpen }: { d: Board; now: number; onOpen: (id: string
 }
 
 function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: number; selected: string | null; onOpen: (id: string) => void }) {
+  const placeOf = usePlace();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -166,8 +168,9 @@ function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: 
             aria-current={selected === x.visitId}
             className={cn('hover-lift flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-3 text-start shadow-lift-1', selected === x.visitId ? 'border-brand shadow-lift-2' : x.status === 'BILL_REQUESTED' ? 'border-s-alert' : 'border-transparent')}
           >
-            <span className="grid h-12 min-w-12 place-items-center rounded-xl bg-sunk px-2 text-xl font-extrabold">{x.label}</span>
+            <span className="grid h-12 min-w-12 place-items-center rounded-xl bg-sunk px-2 text-xl font-extrabold">{x.takeaway ? <ShoppingBag className="size-6" aria-label={placeOf(x.label, x.takeaway)} /> : x.label}</span>
             <span className="min-w-0 flex-1">
+              {x.takeaway ? <span className="block font-bold">{placeOf(x.label, x.takeaway)}</span> : null}
               <Pill tone={VISIT_TONE[x.status ?? ''] ?? 'done'}>{tc(`visit.${x.status}`)}</Pill>
               <span className="mt-1 block text-sm text-muted">
                 {x.since ? t('opened', { time: clockText((now - Date.parse(x.since)) / 1000) }) : ''}
@@ -188,6 +191,7 @@ function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: 
 }
 
 function Visit({ visitId, now, onBack }: { visitId: string; now: number; onBack: () => void }) {
+  const placeOf = usePlace();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -208,7 +212,7 @@ function Visit({ visitId, now, onBack }: { visitId: string; now: number; onBack:
     <div className="enter mx-auto max-w-5xl p-4">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <IconButton label={tc('back')} icon={X} onClick={onBack} className="lg:hidden" />
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">{tc('table', { label: d.visit.table })}</h1>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">{placeOf(d.visit.table, d.visit.takeaway)}</h1>
         <Pill tone={VISIT_TONE[d.visit.status] ?? 'done'}>{tc(`visit.${d.visit.status}`)}</Pill>
         <span className="text-sm text-muted">
           {t('opened', { time: clockText((now - Date.parse(d.visit.createdAt)) / 1000) })}

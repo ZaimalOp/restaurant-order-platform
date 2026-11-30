@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Pencil, Plus, Printer, QrCode, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Plus, Printer, QrCode, RefreshCw, ShoppingBag, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -72,6 +72,7 @@ export function TablesAdmin() {
           </Link>
         ) : null}
       </PageHeader>
+      <TakeawayPoint tables={tables} />
       {areas.length === 0 ? <EmptyState icon={QrCode} title={t('empty')} hint={t('emptyHint')} /> : null}
       <div className="space-y-6">
         {areas.map((a) => (
@@ -330,6 +331,46 @@ export function QrSheet({ logo, restaurant }: { logo: string | null; restaurant:
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** The takeaway QR (D-60): print it at the counter, or put the link in the Instagram bio. */
+function TakeawayPoint({ tables }: { tables: { kind: string; token: string | null }[] }) {
+  const t = useTranslations('admin.tables');
+  const errText = useErrorText();
+  const make = useStaffCommand('floor.takeaway', { invalidate: ['tables.list'] });
+  const point = tables.find((x) => x.kind === 'takeaway' && x.token);
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-lift-1">
+      <ShoppingBag className="size-6 shrink-0 text-brand-strong" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{t('takeawayTitle')}</p>
+        <p className="text-sm text-muted">{point ? t('takeawayHint') : t('takeawayNone')}</p>
+        {point ? (
+          <p className="mt-1 truncate text-sm font-medium" dir="ltr">
+            {guestUrl(point.token!)}
+          </p>
+        ) : null}
+      </div>
+      {point ? (
+        <Button
+          variant="secondary"
+          icon={Copy}
+          onClick={() =>
+            void navigator.clipboard
+              ?.writeText(guestUrl(point.token!))
+              .then(() => toast(t('takeawayCopied')))
+              .catch(() => {})
+          }
+        >
+          {t('takeawayCopy')}
+        </Button>
+      ) : (
+        <Button icon={Plus} busy={make.isPending} onClick={() => make.mutate(undefined, { onError: (e) => toast(errText(e), 'error') })}>
+          {t('takeawayMake')}
+        </Button>
+      )}
     </div>
   );
 }

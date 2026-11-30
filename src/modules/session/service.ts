@@ -39,12 +39,25 @@ export async function lockVisit(tx: Tx, ctx: TenantContext, id: string): Promise
   );
 }
 
+/** The dine-in visit holding this table. A takeaway point never has one: each guest's visit is their own (D-60). */
 export async function liveVisitAtTable(ctx: TenantContext, tableId: string, conn: Conn = db()): Promise<VisitRow | null> {
   const [row] = await conn
     .select()
     .from(tableSessions)
-    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), notInArray(tableSessions.status, CLOSED)));
+    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(tableSessions.kind, 'dine_in'), notInArray(tableSessions.status, CLOSED)));
   return row ?? null;
+}
+
+/** This device's live takeaway visit at this counter, if any. */
+export async function takeawayVisitOfDevice(ctx: TenantContext, tableId: string, deviceHash: string, conn: Conn = db()): Promise<VisitRow | null> {
+  const [row] = await conn
+    .select({ visit: tableSessions })
+    .from(sessionGuests)
+    .innerJoin(tableSessions, and(eq(tableSessions.orgId, sessionGuests.orgId), eq(tableSessions.id, sessionGuests.sessionId)))
+    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(tableSessions.kind, 'takeaway'), eq(sessionGuests.deviceTokenHash, deviceHash), notInArray(tableSessions.status, CLOSED)))
+    .orderBy(desc(tableSessions.createdAt))
+    .limit(1);
+  return row?.visit ?? null;
 }
 
 export async function liveVisits(ctx: TenantContext, conn: Conn = db()): Promise<VisitRow[]> {
@@ -114,7 +127,7 @@ async function record(tx: Tx, ctx: TenantContext, visitId: string, from: string 
 export async function openVisitTx(
   tx: Tx,
   ctx: TenantContext,
-  i: { tableId: string; status: 'PENDING_APPROVAL' | 'OPEN'; via: 'guest' | 'staff'; configVersion: number; guestCount?: number | null; notes?: string | null },
+  i: { tableId: string; status: 'PENDING_APPROVAL' | 'OPEN'; via: 'guest' | 'staff'; configVersion: number; guestCount?: number | null; notes?: string | null; takeaway?: { name: string | null; at: Date | null } },
 ): Promise<VisitRow> {
   const b = requireBranch(ctx);
   const now = clock.now();
@@ -133,6 +146,9 @@ export async function openVisitTx(
         configVersion: i.configVersion,
         guestCount: i.guestCount ?? null,
         notes: i.notes ?? null,
+        kind: i.takeaway ? 'takeaway' : 'dine_in',
+        pickupName: i.takeaway?.name ?? null,
+        pickupAt: i.takeaway?.at ?? null,
         createdAt: now,
         lastActivityAt: now,
       })
