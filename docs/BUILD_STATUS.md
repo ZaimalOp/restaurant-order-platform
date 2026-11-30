@@ -28,6 +28,10 @@ Last updated: 2026-11-29. When the founder types `continue`: run `pnpm check`, t
 
 Whole owner story and every growth feature run against the live Demo Café; all worked. The live sweeper had been refused (401) since the address change, because it still called the old address and the redirect dropped its key; fixed, and `pnpm cloud:setup --check` now catches it (RUNBOOK: "After changing the site's address"). Lighthouse and slow-phone results in `docs/PITCH_CHECKLIST.md`. Still for a person: a real phone on mobile data, a printed QR, a fluent Urdu reader.
 
+## Payment method with the bill request (2026-11-30)
+
+Live (6671338): the guest picks Cash / Card / QR with each method's tax before asking for the bill; the cashier sees it and the bill uses it; the guest can switch until something is paid (D-67). Fixed: a "guest says they paid" task no longer stays in the waiter app when the bill is paid another way (D-66). Checked live at DHA: all six steps passed. With tax-inclusive prices (the demo) the total stays the same and only the tax inside changes; a restaurant that adds tax on top (Settings → Taxes, prices exclude tax) sees different totals per method.
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.
