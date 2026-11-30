@@ -55,7 +55,7 @@ The founder chose seven of the twelve suggested improvements. Built one at a tim
 - [x] 5. Upselling: "goes well with" pairings, meal deals (bundle price when ordered together), timed deals (happy hour). Server prices everything.
 - [x] 7. Loyalty by phone number: stamps per paid visit, reward redeemed by the cashier; phone stored only as a keyed hash + last 4 digits.
 - [x] 9. Takeaway and order-ahead: a takeaway QR/link per branch, name + pickup time, approval, "ready for pickup".
-- [ ] 1. Payments that confirm themselves: real JazzCash / Easypaisa adapters with each restaurant's own merchant credentials; confirmed only by signed notification or server status check. Cannot be tried without merchant accounts.
+- [x] 1. Payments that confirm themselves (built; JazzCash and Easypaisa unverified until a sandbox account is tried): real JazzCash / Easypaisa adapters with each restaurant's own merchant credentials; confirmed only by signed notification or server status check. Cannot be tried without merchant accounts.
 - [ ] 6. Stock and recipe costing: ingredients, recipes, automatic deduction, low-stock alerts, auto sold-out, food cost %.
 - [ ] 11. Owner insights: menu engineering, busy hours, speed, feedback, weekly summary to copy into WhatsApp.
 

@@ -129,3 +129,21 @@ describe('stamp card phone numbers (D-59)', () => {
     expect(cardOf({ name: null, phoneLast4: '4567', stamps: 9 }, rules).ready).toBe(true);
   });
 });
+
+describe('JazzCash and Easypaisa signing (D-61)', () => {
+  it('the JazzCash hash covers non-empty pp fields in name order, keyed and prefixed with the salt', async () => {
+    const { createHmac } = await import('node:crypto');
+    const { jazzcashHash } = await import('@/modules/payments/providers-pk');
+    const f = { pp_TxnRefNo: 'T1', pp_Amount: '89000', pp_BankID: '', ppmpf_1: '', pp_MerchantID: 'MC1', pp_SecureHash: 'ignored' };
+    const expected = createHmac('sha256', 's').update('s&89000&MC1&T1').digest('hex').toUpperCase();
+    expect(jazzcashHash(f, 's')).toBe(expected);
+  });
+  it('the Easypaisa request hash is the sorted request, AES-encrypted with the hash key', async () => {
+    const { createDecipheriv } = await import('node:crypto');
+    const { easypaisaHash } = await import('@/modules/payments/providers-pk');
+    const key = '0123456789abcdef';
+    const h = easypaisaHash({ storeId: '1', amount: '890.0', orderRefNum: 'E1' }, key);
+    const d = createDecipheriv('aes-128-ecb', Buffer.from(key), null);
+    expect(Buffer.concat([d.update(Buffer.from(h, 'base64')), d.final()]).toString()).toBe('amount=890.0&orderRefNum=E1&storeId=1');
+  });
+});

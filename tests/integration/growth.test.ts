@@ -251,3 +251,79 @@ describe('takeaway and order-ahead (D-60)', () => {
     expect(board.tables.filter((t) => t.tableId === s.table.id).map((t) => t.visitId).filter(Boolean)).toHaveLength(3);
   });
 });
+
+describe('payments that confirm themselves (D-61)', () => {
+  const CREDS = { merchantId: 'MC12345', password: 'pw-123', integritySalt: 'salt-abc' };
+  async function jazzMethod(key = 'jazzcash', creds: Record<string, string> = CREDS) {
+    const { withTx } = await import('@/core/db');
+    const { sealSecret } = await import('@/core/auth/totp');
+    const { env } = await import('@/core/env');
+    const { savePaymentMethod } = await import('@/modules/config');
+    const ctx = await b.ctx();
+    const row = await withTx((tx) => savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'Pay online', enabled: true, providerKey: key, details: { sealedCredentials: sealSecret(env().GUEST_COOKIE_SECRET, JSON.stringify(creds)), sandbox: true } }));
+    await setConfig(b, { payments: { methods: [{ type: 'cash' }, { type: 'provider', configId: row.id }] } });
+    return row.id;
+  }
+  async function issued() {
+    const { visit, order } = await place([line(b, b.item.burger)]);
+    await serve(order.id);
+    return issueBill(await cashier(), visit.id, 'cash');
+  }
+
+  it('a correctly signed JazzCash notification settles the bill; a wrong key or amount does not', async () => {
+    const { jazzcashHash } = await import('@/modules/payments');
+    const { getBill } = await import('@/modules/billing');
+    const { handleProviderWebhook, startProviderPayment } = await import('@/pipeline/billing');
+    const methodId = await jazzMethod();
+    const bill = await issued();
+    const s = await guest();
+    const { display } = (await startProviderPayment(s.ctx, { billId: bill.id, methodConfigId: methodId, idempotencyKey: newKey() })) as { display: { type: string; url: string; fields: Record<string, string> } };
+    expect(display).toMatchObject({ type: 'form' });
+    expect(display.url).toContain('sandbox.jazzcash.com.pk');
+    expect(display.fields.pp_SecureHash).toBe(jazzcashHash(display.fields, CREDS.integritySalt));
+    const ipn = (f: Record<string, string>, salt: string) => new URLSearchParams({ ...f, pp_SecureHash: jazzcashHash(f, salt) }).toString();
+    const base = { pp_TxnRefNo: display.fields.pp_TxnRefNo, pp_Amount: display.fields.pp_Amount, pp_TxnCurrency: 'PKR', pp_BillReference: display.fields.pp_BillReference, pp_ResponseCode: '000' };
+    await expect(handleProviderWebhook('jazzcash', new Headers(), ipn(base, 'not-the-salt'))).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(await handleProviderWebhook('jazzcash', new Headers(), ipn({ ...base, pp_Amount: '1' }, CREDS.integritySalt))).toBe('mismatch');
+    expect((await getBill(await cashier(), bill.id)).status).toBe('ISSUED');
+    expect(await handleProviderWebhook('jazzcash', new Headers(), ipn({ ...base, pp_ResponseCode: '000', pp_RetreivalReferenceNo: 'x' }, CREDS.integritySalt))).toBe('processed');
+    expect((await getBill(await cashier(), bill.id)).status).toBe('PAID');
+  });
+
+  it('the status job settles a waiting payment only when the provider itself says it is paid', async () => {
+    const { registerPaymentProvider, getAttempt } = await import('@/modules/payments');
+    const { pollProviderAttempt, startProviderPayment } = await import('@/pipeline/billing');
+    let answer: 'PENDING' | 'SUCCEEDED' = 'PENDING';
+    registerPaymentProvider({
+      key: 'fake-inquiry',
+      capabilities: { dynamicQr: false, webhook: false, statusInquiry: true, refund: false },
+      fields: [{ key: 'merchantId', secret: false }],
+      createPayment: async () => ({ providerRef: `fake_${newKey()}`, display: { type: 'instructions' } }),
+      verifyWebhook: async () => ({ valid: false }),
+      getStatus: async (_ref, account) => ({ status: account?.creds.merchantId === 'M1' ? answer : 'PENDING' }),
+    });
+    const methodId = await jazzMethod('fake-inquiry', { merchantId: 'M1' });
+    const bill = await issued();
+    const s = await guest();
+    const { attempt } = await startProviderPayment(s.ctx, { billId: bill.id, methodConfigId: methodId, idempotencyKey: newKey() });
+    const ref = { providerKey: 'fake-inquiry', providerRef: attempt.providerReference! };
+    expect(await pollProviderAttempt(ref)).toBe('pending');
+    answer = 'SUCCEEDED';
+    expect(await pollProviderAttempt(ref)).toBe('processed');
+    expect(await getAttempt(await cashier(), attempt.id)).toMatchObject({ status: 'SUCCEEDED', verificationSource: 'provider_inquiry' });
+    expect(await pollProviderAttempt(ref)).toBe('duplicate');
+  });
+
+  it('a provider needing credentials cannot start without them, and they never reach the browser', async () => {
+    const { startProviderPayment } = await import('@/pipeline/billing');
+    const { withTx } = await import('@/core/db');
+    const { savePaymentMethod } = await import('@/modules/config');
+    const ctx = await b.ctx();
+    const row = await withTx((tx) => savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'JazzCash', enabled: true, providerKey: 'jazzcash', details: {} }));
+    await setConfig(b, { payments: { methods: [{ type: 'cash' }, { type: 'provider', configId: row.id }] } });
+    const bill = await issued();
+    await expect(startProviderPayment((await guest()).ctx, { billId: bill.id, methodConfigId: row.id, idempotencyKey: newKey() })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await jazzMethod();
+    expect(JSON.stringify(await guestState(await guest()))).not.toContain('salt-abc');
+  });
+});

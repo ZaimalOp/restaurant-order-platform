@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 
 import { changed, db, isUniqueViolation, one, type Conn, type Tx } from '@/core/db';
 import { AppError } from '@/core/errors';
@@ -149,12 +149,23 @@ export async function insertRefund(tx: Tx, ctx: TenantContext, i: { billId: stri
 }
 
 // ── Webhooks: resolved by provider reference before a TenantContext exists ──
-export async function findByProviderRef(providerKey: string, providerRef: string): Promise<{ id: string; orgId: string; branchId: string } | null> {
+export async function findByProviderRef(providerKey: string, providerRef: string): Promise<{ id: string; orgId: string; branchId: string; methodConfigId: string | null } | null> {
   const [row] = await db()
-    .select({ id: paymentAttempts.id, orgId: paymentAttempts.orgId, branchId: paymentAttempts.branchId })
+    .select({ id: paymentAttempts.id, orgId: paymentAttempts.orgId, branchId: paymentAttempts.branchId, methodConfigId: paymentAttempts.methodConfigId })
     .from(paymentAttempts)
     .where(and(eq(paymentAttempts.providerKey, providerKey), eq(paymentAttempts.providerReference, providerRef)));
   return row ?? null;
+}
+
+/** Provider payments still waiting, across restaurants, oldest first: the status job asks the provider about them (D-61). */
+export async function pendingProviderAttempts(olderThan: Date, newerThan: Date, limit = 50): Promise<{ id: string; orgId: string; branchId: string; providerKey: string; providerRef: string; methodConfigId: string | null }[]> {
+  const rows = await db()
+    .select({ id: paymentAttempts.id, orgId: paymentAttempts.orgId, branchId: paymentAttempts.branchId, providerKey: paymentAttempts.providerKey, providerRef: paymentAttempts.providerReference, methodConfigId: paymentAttempts.methodConfigId })
+    .from(paymentAttempts)
+    .where(and(eq(paymentAttempts.status, 'PENDING'), eq(paymentAttempts.methodType, 'provider'), lt(paymentAttempts.createdAt, olderThan), gt(paymentAttempts.createdAt, newerThan)))
+    .orderBy(asc(paymentAttempts.createdAt))
+    .limit(limit);
+  return rows.filter((r): r is typeof r & { providerKey: string; providerRef: string } => Boolean(r.providerKey && r.providerRef));
 }
 
 /** False when this provider event was seen before: each is processed once. */

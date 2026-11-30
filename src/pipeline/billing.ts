@@ -2,15 +2,17 @@ import 'server-only';
 import { writeAudit } from '@/core/audit';
 import { db, withTx, type Tx } from '@/core/db';
 import { AppError } from '@/core/errors';
+import { openSecret } from '@/core/auth/totp';
+import { env } from '@/core/env';
 import { log } from '@/core/logging';
 import { emit } from '@/core/outbox';
 import { signal } from '@/core/realtime';
 import type { BranchContext } from '@/core/tenant';
 import { addAdjustment, addLoyaltyReward, applyPaid, draftBill, getBill, liveBillOfVisit, lockBill, moveBill, removeAdjustment, setExternalRef, setTaxBasis, type BillRow, type FullBill } from '@/modules/billing';
-import { getConfig, getConfigVersion, getPaymentMethod, type BranchConfig, type MethodType } from '@/modules/config';
+import { getConfig, getConfigVersion, getPaymentMethod, type BranchConfig, type MethodType, type MethodDetails } from '@/modules/config';
 import { giveBackReward, memberOfVisit, spendReward } from '@/modules/loyalty';
 import { activeOrderCount, allocateBillNumber } from '@/modules/ordering';
-import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, recordWebhook, refundsOfBill, type AttemptRow } from '@/modules/payments';
+import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, recordWebhook, refundsOfBill, type AttemptRow, type MerchantAccount, type ProviderEvent } from '@/modules/payments';
 import { completeTaskTx } from '@/modules/service';
 import { lockVisit, moveVisitStatus } from '@/modules/session';
 import { backgroundContext } from './context';
@@ -208,14 +210,37 @@ export async function rejectPayment(ctx: BranchContext, attemptId: string, reaso
 }
 
 // ── Provider payments ───────────────────────────────────────────────────────
+const appUrl = () => env().NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
+
+/** Opens the restaurant's sealed merchant credentials for one payment method (D-61). */
+function accountOfMethod(method: { details: MethodDetails }): MerchantAccount | null {
+  const sealed = method.details.sealedCredentials;
+  if (!sealed) return null;
+  return { creds: JSON.parse(openSecret(env().GUEST_COOKIE_SECRET, sealed)) as Record<string, string>, sandbox: method.details.sandbox ?? true };
+}
+
+/** The merchant account behind a provider reference: a notification is checked with that restaurant's keys only. */
+async function accountForRef(providerKey: string, providerRef: string): Promise<MerchantAccount | null> {
+  const found = await findByProviderRef(providerKey, providerRef);
+  if (!found?.methodConfigId) return null;
+  const ctx = (await backgroundContext(found.orgId, found.branchId, `pay:${providerKey}`)) as BranchContext | null;
+  return ctx ? accountOfMethod(await getPaymentMethod(ctx, found.methodConfigId)) : null;
+}
+
 export async function startProviderPayment(ctx: BranchContext, i: { billId: string; methodConfigId: string; idempotencyKey: string }): Promise<{ attempt: AttemptRow; display: unknown; expiresAt?: Date }> {
   const method = await getPaymentMethod(ctx, i.methodConfigId);
   const provider = method.providerKey ? paymentProvider(method.providerKey) : undefined;
   if (method.methodType !== 'provider' || !method.enabled || !provider) throw new AppError('VALIDATION', 'This payment method is switched off');
+  const account = accountOfMethod(method);
+  if (provider.fields.length && !account) throw new AppError('VALIDATION', 'This payment method is not set up yet');
   const bill = await getBill(ctx, i.billId);
   if (bill.status !== 'ISSUED' && bill.status !== 'PARTIALLY_PAID') throw new AppError('CONFLICT', 'This bill is not open for payment');
   const amountPaisa = bill.totalPaisa - bill.paidPaisa;
-  const made = await provider.createPayment(ctx, { billId: bill.id, amountPaisa, currency: 'PKR', reference: `B${bill.billNumber}-${bill.businessDate}` });
+  const made = await provider.createPayment(
+    ctx,
+    { billId: bill.id, amountPaisa, currency: 'PKR', reference: `B${bill.billNumber}-${bill.businessDate}`, returnUrl: `${appUrl()}/api/pay/return/${provider.key}`, notifyUrl: `${appUrl()}/api/webhooks/${provider.key}` },
+    account,
+  );
   const attempt = await withTx(async (tx) => {
     const { attempt, created } = await createAttempt(tx, ctx, { billId: bill.id, methodType: 'provider', methodConfigId: method.id, providerKey: provider.key, providerReference: made.providerRef, amountPaisa, idempotencyKey: i.idempotencyKey });
     return created ? moveAttempt(tx, ctx, attempt, 'PENDING', 'system') : attempt;
@@ -229,8 +254,31 @@ export type WebhookResult = 'processed' | 'duplicate' | 'mismatch' | 'unknown' |
 export async function handleProviderWebhook(providerKey: string, headers: Headers, rawBody: string): Promise<WebhookResult> {
   const provider = paymentProvider(providerKey);
   if (!provider) throw new AppError('NOT_FOUND', 'Unknown provider');
-  const { valid, event } = await provider.verifyWebhook(headers, rawBody);
+  const { valid, event } = await provider.verifyWebhook(headers, rawBody, (ref) => accountForRef(providerKey, ref));
   if (!valid || !event) throw new AppError('UNAUTHENTICATED', 'Bad webhook signature');
+  return applyProviderEvent(providerKey, event, 'provider_webhook');
+}
+
+/**
+ * Asks the provider about one waiting payment, server to server (D-61). Only an explicit success counts,
+ * and it goes through the same checks as a signed notification. Used by the status job and the return page.
+ */
+export async function pollProviderAttempt(a: { providerKey: string; providerRef: string }): Promise<WebhookResult | 'pending'> {
+  const provider = paymentProvider(a.providerKey);
+  if (!provider?.getStatus || !provider.capabilities.statusInquiry) return 'pending';
+  const found = await findByProviderRef(a.providerKey, a.providerRef);
+  if (!found) return 'unknown';
+  const r = await provider.getStatus(a.providerRef, await accountForRef(a.providerKey, a.providerRef));
+  if (r.status !== 'SUCCEEDED') return 'pending';
+  const ctx = (await backgroundContext(found.orgId, found.branchId, `inquiry:${a.providerKey}`)) as BranchContext | null;
+  if (!ctx) return 'unknown';
+  const attempt = await getAttempt(ctx, found.id);
+  return applyProviderEvent(a.providerKey, { eventId: `inquiry:${a.providerRef}`, providerRef: a.providerRef, status: 'SUCCEEDED', amountPaisa: r.amountPaisa ?? attempt.amountPaisa, currency: 'PKR', reference: '' }, 'provider_inquiry');
+}
+
+const refKey = (s: string) => s.replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+
+async function applyProviderEvent(providerKey: string, event: ProviderEvent, source: 'provider_webhook' | 'provider_inquiry'): Promise<WebhookResult> {
   const found = await findByProviderRef(providerKey, event.providerRef);
   const ctx = found ? ((await backgroundContext(found.orgId, found.branchId, `webhook:${providerKey}`)) as BranchContext | null) : null;
   return withTx(async (tx) => {
@@ -244,7 +292,9 @@ export async function handleProviderWebhook(providerKey: string, headers: Header
     const bill = await lockBill(tx, ctx, first.billId);
     const attempt = await getAttempt(ctx, found.id, tx);
     const expected = `B${bill.billNumber}-${bill.businessDate}`;
-    if (event.amountPaisa !== attempt.amountPaisa || event.currency !== attempt.currency.trim() || event.reference !== expected) {
+    // Providers may strip punctuation from the reference; the provider reference itself is ours and unique.
+    const referenceOk = !event.reference || event.reference === expected || refKey(event.reference) === refKey(expected);
+    if (event.amountPaisa !== attempt.amountPaisa || event.currency !== attempt.currency.trim() || !referenceOk) {
       await finishWebhook(tx, seen.id, 'mismatch: needs review');
       log.error('payment webhook does not match the attempt', { org_id: ctx.orgId, branch_id: ctx.branchId, attempt_id: attempt.id });
       return 'mismatch';
@@ -259,7 +309,7 @@ export async function handleProviderWebhook(providerKey: string, headers: Header
       await finishWebhook(tx, seen.id, `ignored: attempt is ${attempt.status}`);
       return 'ignored';
     }
-    const moved = await moveAttempt(tx, ctx, attempt, event.status, 'provider', { source: 'provider_webhook', reason: event.status === 'FAILED' ? 'provider reported failure' : undefined });
+    const moved = await moveAttempt(tx, ctx, attempt, event.status, 'provider', { source, reason: event.status === 'FAILED' ? 'provider reported failure' : undefined });
     if (event.status === 'SUCCEEDED') await settle(tx, ctx, moved);
     else await signal(tx, ctx, ['payments', 'bills'], 'payment', attempt.id);
     await finishWebhook(tx, seen.id, 'processed');
@@ -308,4 +358,21 @@ export async function chooseMethod(ctx: BranchContext, billId: string, method: M
 
 export async function billFor(ctx: BranchContext, visitId: string): Promise<FullBill | null> {
   return liveBillOfVisit(ctx, visitId, db());
+}
+
+/**
+ * Where the guest lands after the provider's payment page (D-61). The browser's word is never proof: we ask the
+ * provider ourselves (briefly), then show the receipt, which says "paid" only once the payment is confirmed.
+ */
+export async function paymentReturnPath(providerKey: string, fields: Record<string, string>): Promise<string> {
+  const ref = fields.pp_TxnRefNo || fields.orderRefNum || fields.providerRef || '';
+  if (!ref || !paymentProvider(providerKey)) return '/';
+  const found = await findByProviderRef(providerKey, ref);
+  if (!found) return '/';
+  await Promise.race([pollProviderAttempt({ providerKey, providerRef: ref }).catch(() => 'pending'), new Promise((r) => setTimeout(r, 8_000))]);
+  const ctx = (await backgroundContext(found.orgId, found.branchId, `return:${providerKey}`)) as BranchContext | null;
+  if (!ctx) return '/';
+  const attempt = await getAttempt(ctx, found.id);
+  const bill = await getBill(ctx, attempt.billId);
+  return bill.receiptToken ? `/r/${bill.receiptToken}` : '/';
 }

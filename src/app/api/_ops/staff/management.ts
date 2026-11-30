@@ -2,13 +2,15 @@ import { z } from 'zod';
 
 import { ROLE_KEYS } from '@/core/auth/permissions';
 import { writeAudit } from '@/core/audit';
+import { openSecret, sealSecret } from '@/core/auth/totp';
+import { env } from '@/core/env';
 import { withTx } from '@/core/db';
 import { AppError, invalid, notFound } from '@/core/errors';
 import { FLAG_KEYS, flagsFor } from '@/core/flags';
 import { randomToken } from '@/core/ids';
 import { storage } from '@/core/storage';
 import { publishMenuImage, storePrivateImage } from '@/core/storage/images';
-import { branchConfigSchema, getConfig, getOrgConfig, listPaymentMethods, listTaxProfiles, METHOD_TYPES, PRESETS, savePaymentMethod, saveOrgConfig, saveTaxProfile, settingsHistory, type BranchConfig, type PresetKey } from '@/modules/config';
+import { branchConfigSchema, getConfig, getOrgConfig, listPaymentMethods, listTaxProfiles, METHOD_TYPES, PRESETS, savePaymentMethod, saveOrgConfig, saveTaxProfile, settingsHistory, type BranchConfig, type PresetKey, type MethodDetails } from '@/modules/config';
 import { activeTokens, archiveArea, createTables, ensureTakeawayPoint, listAreas, listTables, revokeToken, rotateToken, saveArea, updateTable } from '@/modules/floor';
 import { countStaff, createStaff, listStaff, resetStaffPassword, setStaffActive, updateStaff } from '@/modules/identity';
 import {
@@ -33,6 +35,7 @@ import {
   soldOutIds,
 } from '@/modules/menu';
 import { assertWithinLimit, entitlements, findOrg, getSubscription, listBranches, updateBranch, updateBranding } from '@/modules/platform';
+import { paymentProvider, paymentProviders } from '@/modules/payments';
 import { imageUrls } from '@/pipeline/guest';
 import { applyPreset, createBranch, patchBranchConfig, publishMenu, resetConfigSection, saveBranchConfig } from '@/pipeline/setup';
 import { branchOp, orgOp } from '../../_lib/op';
@@ -45,6 +48,22 @@ const paisa = z.number().int().nonnegative().max(1_000_000_00);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const slug = z.string().trim().min(3).max(40);
 const section = z.enum(Object.keys(branchConfigSchema.shape) as [keyof BranchConfig, ...(keyof BranchConfig)[]]);
+
+/**
+ * A provider method's merchant credentials (D-61): fields typed now replace saved ones, the rest are kept,
+ * and the whole set is sealed with AES-GCM. A provider that needs fields cannot be switched on without them.
+ */
+function providerSecrets(i: { methodType: string; providerKey?: string | null; credentials?: Record<string, string> | null; sandbox?: boolean | null; enabled: boolean }, before?: MethodDetails): Pick<MethodDetails, 'sealedCredentials' | 'sandbox'> {
+  if (i.methodType !== 'provider') return {};
+  const provider = paymentProvider(i.providerKey ?? 'mock');
+  if (!provider) throw invalid('Unknown payment provider');
+  const old = before?.sealedCredentials ? (JSON.parse(openSecret(env().GUEST_COOKIE_SECRET, before.sealedCredentials)) as Record<string, string>) : {};
+  const typed = Object.fromEntries(Object.entries(i.credentials ?? {}).filter(([k, v]) => v && provider.fields.some((f) => f.key === k)));
+  const creds = { ...old, ...typed };
+  const missing = provider.fields.filter((f) => !creds[f.key]).map((f) => f.key);
+  if (i.enabled && missing.length) throw invalid(`Fill in: ${missing.join(', ')}`);
+  return { sealedCredentials: provider.fields.length && Object.keys(creds).length ? sealSecret(env().GUEST_COOKIE_SECRET, JSON.stringify(creds)) : undefined, sandbox: i.sandbox ?? before?.sandbox ?? true };
+}
 
 /** Setting up and running the restaurant: menu, floor, settings, team. */
 export const managementOps = {
@@ -220,8 +239,12 @@ export const managementOps = {
     input: none,
     run: async (ctx) => {
       const [{ version, config }, history, taxProfiles, methods, flags] = await Promise.all([getConfig(ctx), settingsHistory(ctx), listTaxProfiles(ctx), listPaymentMethods(ctx), flagsFor(ctx)]);
-      const withQr = await Promise.all(methods.map(async (m) => ({ ...m, qrUrl: m.details.qrImagePath ? await storage().signedUrl(m.details.qrImagePath, 600) : null })));
-      return { version, config, history, taxProfiles, methods: withQr, flags };
+      // Merchant credentials never leave the server: the owner sees only that they are set (D-61).
+      const withQr = await Promise.all(
+        methods.map(async ({ details: { sealedCredentials, ...details }, ...m }) => ({ ...m, details, hasCredentials: Boolean(sealedCredentials), qrUrl: details.qrImagePath ? await storage().signedUrl(details.qrImagePath, 600) : null })),
+      );
+      const providers = paymentProviders().map((p) => ({ key: p.key, fields: p.fields, unverified: Boolean(p.unverified) }));
+      return { version, config, history, taxProfiles, methods: withQr, providers, flags };
     },
   }),
   'settings.save': branchOp({
@@ -282,7 +305,10 @@ export const managementOps = {
       accountTitle: optText(120),
       displayId: optText(120),
       rawQrPath: z.string().max(300).nullish(),
-      providerKey: z.enum(['mock']).nullish(),
+      providerKey: z.enum(['mock', 'jazzcash', 'easypaisa']).nullish(),
+      /** Only the fields typed now; the others keep their saved value. */
+      credentials: z.record(z.string().max(40), z.string().trim().max(300)).nullish(),
+      sandbox: z.boolean().nullish(),
       enabled: z.boolean(),
     }),
     refs: { id: 'paymentMethod' },
@@ -297,11 +323,12 @@ export const managementOps = {
           methodType: i.methodType,
           labelEn: i.labelEn,
           labelUr: i.labelUr,
-          details: { accountTitle: i.accountTitle ?? undefined, displayId: i.displayId ?? undefined, qrImagePath },
+          details: { accountTitle: i.accountTitle ?? undefined, displayId: i.displayId ?? undefined, qrImagePath, ...providerSecrets(i, before?.details) },
           providerKey: i.methodType === 'provider' ? (i.providerKey ?? 'mock') : null,
           enabled: i.enabled,
         });
-        await writeAudit(tx, ctx, { action: 'payment_method.save', entityType: 'payment_method', entityId: r.id, before: before ?? null, after: r });
+        const scrub = <T extends { details: { sealedCredentials?: string } }>(x: T) => ({ ...x, details: { ...x.details, sealedCredentials: x.details.sealedCredentials ? '(set)' : undefined } });
+        await writeAudit(tx, ctx, { action: 'payment_method.save', entityType: 'payment_method', entityId: r.id, before: before ? scrub(before) : null, after: scrub(r) });
         return r;
       });
       // The config decides which methods are offered (D-29): keep it in step with the switch.

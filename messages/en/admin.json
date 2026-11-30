@@ -408,7 +408,26 @@
     "provider": "Online payment",
     "providerHint": "Demo provider only. Live providers need a merchant account and are added later.",
     "labelEn": "Name shown, English",
-    "labelUr": "Name shown, Urdu"
+    "labelUr": "Name shown, Urdu",
+    "providerWhich": "Provider",
+    "providers": {
+      "mock": "Demo (no real money)",
+      "jazzcash": "JazzCash",
+      "easypaisa": "Easypaisa"
+    },
+    "sandbox": "Test mode",
+    "sandboxHint": "Uses the provider's test system. Switch off only after a test payment worked.",
+    "fields": {
+      "merchantId": "Merchant ID",
+      "password": "Password",
+      "integritySalt": "Integrity salt",
+      "storeId": "Store ID",
+      "accountNumber": "Account number",
+      "username": "Username",
+      "hashKey": "Hash key"
+    },
+    "savedValue": "Saved: type only to change",
+    "unverified": "Built from the provider's published integration pattern but not yet tried with a real merchant account. Run a test payment in test mode before taking real money. A payment is marked paid only after the provider confirms it."
   },
   "ai": {
     "title": "Menu assistant",

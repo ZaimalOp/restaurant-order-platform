@@ -200,14 +200,14 @@ export type GuestState = Awaited<ReturnType<typeof guestState>>;
 
 async function payChoices(s: GuestScope, config: BranchConfig) {
   const saved = (await listPaymentMethods(s.ctx)).filter((m) => m.enabled);
-  const out: { type: string; id: string | null; en: string | null; ur: string | null; accountTitle?: string; displayId?: string; qrUrl?: string }[] = [];
+  const out: { type: string; id: string | null; en: string | null; ur: string | null; accountTitle?: string; displayId?: string; qrUrl?: string; provider?: string }[] = [];
   for (const m of config.payments.methods) {
     const row = saved.find((x) => (m.configId ? x.id === m.configId : x.methodType === m.type));
     if (m.type === 'static_qr') {
       if (!row || !s.flags['payments.static_qr'] || !row.details.qrImagePath) continue;
       out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr, accountTitle: row.details.accountTitle, displayId: row.details.displayId, qrUrl: await storage().signedUrl(row.details.qrImagePath, 600) });
     } else if (m.type === 'provider') {
-      if (row && s.flags['payments.provider']) out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr });
+      if (row && s.flags['payments.provider']) out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr, provider: row.providerKey ?? 'mock' });
     } else out.push({ type: m.type, id: row?.id ?? null, en: row?.labelEn ?? null, ur: row?.labelUr ?? null });
   }
   return out;

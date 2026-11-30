@@ -15,15 +15,45 @@ export interface ProviderEvent {
   currency: string;
   reference: string;
 }
+
+/** The restaurant's own merchant account at this provider (D-61): the platform never holds the money. */
+export interface MerchantAccount {
+  creds: Record<string, string>;
+  /** The provider's test system: no real money moves. */
+  sandbox: boolean;
+}
+
+export interface CreateInput {
+  billId: string;
+  amountPaisa: number;
+  currency: 'PKR';
+  reference: string;
+  /** Where the provider sends the guest back, and where it posts its notification. */
+  returnUrl: string;
+  notifyUrl: string;
+}
+
+/** What the guest's phone does next: show a QR, or post a form to the provider's own payment page. */
+export interface PaymentDisplay {
+  type: 'qr' | 'redirect' | 'instructions' | 'form';
+  qrPayload?: string;
+  url?: string;
+  text?: string;
+  fields?: Record<string, string>;
+}
+
 export interface PaymentProvider {
   key: string;
   capabilities: { dynamicQr: boolean; webhook: boolean; statusInquiry: boolean; refund: boolean };
-  createPayment(
-    ctx: TenantContext,
-    req: { billId: string; amountPaisa: number; currency: 'PKR'; reference: string; returnUrl?: string },
-  ): Promise<{ providerRef: string; display: { type: 'qr' | 'redirect' | 'instructions'; qrPayload?: string; url?: string; text?: string }; expiresAt?: Date }>;
-  verifyWebhook(headers: Headers, rawBody: string): Promise<{ valid: boolean; event?: ProviderEvent }>;
-  getStatus?(providerRef: string): Promise<'PENDING' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED'>;
+  /** Credential fields the owner fills in; secret ones are never shown again. */
+  fields: { key: string; secret: boolean }[];
+  /** Not yet tried against the provider's sandbox: the owner is told before switching it on. */
+  unverified?: boolean;
+  createPayment(ctx: TenantContext, req: CreateInput, account: MerchantAccount | null): Promise<{ providerRef: string; display: PaymentDisplay; expiresAt?: Date }>;
+  /** `accountFor` finds the merchant account behind a provider reference, so a notification is checked with that restaurant's keys. */
+  verifyWebhook(headers: Headers, rawBody: string, accountFor: (providerRef: string) => Promise<MerchantAccount | null>): Promise<{ valid: boolean; event?: ProviderEvent }>;
+  /** Server-to-server status check. Only an explicit success counts; anything unclear stays PENDING. */
+  getStatus?(providerRef: string, account: MerchantAccount | null): Promise<{ status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; amountPaisa?: number }>;
   refund?(providerRef: string, amountPaisa: number): Promise<{ ok: boolean; reference?: string }>;
 }
 
@@ -44,6 +74,7 @@ export const signMock = (rawBody: string): string => hmac(secret(), rawBody);
 export const mockProvider: PaymentProvider = {
   key: 'mock',
   capabilities: { dynamicQr: true, webhook: true, statusInquiry: false, refund: false },
+  fields: [],
   async createPayment(_ctx, req) {
     const providerRef = `mock_${randomToken(12)}`;
     return { providerRef, display: { type: 'qr', qrPayload: `DEMO-PAYMENT|${providerRef}|${req.amountPaisa}|${req.reference}` }, expiresAt: new Date(clock.now().getTime() + 15 * 60_000) };
@@ -62,3 +93,4 @@ export const mockProvider: PaymentProvider = {
 const registry = new Map<string, PaymentProvider>([[mockProvider.key, mockProvider]]);
 export const registerPaymentProvider = (p: PaymentProvider): void => void registry.set(p.key, p);
 export const paymentProvider = (key: string): PaymentProvider | undefined => registry.get(key);
+export const paymentProviders = (): PaymentProvider[] => [...registry.values()];

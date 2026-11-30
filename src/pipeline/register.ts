@@ -3,15 +3,17 @@ import { isForeignKeyViolation } from '@/core/db';
 import { log } from '@/core/logging';
 import { registerHandler } from '@/core/outbox';
 import { registerJob } from '@/core/outbox/jobs';
+import { clock } from '@/core/time';
 import type { BranchContext } from '@/core/tenant';
 import { deleteExpiredChats } from '@/modules/ai';
 import { branchesToRoll, rollupRecent } from '@/modules/analytics';
 import { pushToUsers } from '@/modules/notifications';
 import { getOrder } from '@/modules/ordering';
-import { getAttempt } from '@/modules/payments';
+import { getAttempt, pendingProviderAttempts } from '@/modules/payments';
 import { branchesWithOpenTasks, completeTaskTx, createTask, escalateBranch, getPresence, getRequest } from '@/modules/service';
 import { expireTrials } from '@/modules/platform';
 import { getVisit } from '@/modules/session';
+import { pollProviderAttempt } from './billing';
 import { backgroundContext } from './context';
 import { runMenuImport } from './import';
 import { earnStamp } from './loyalty';
@@ -145,6 +147,17 @@ export function registerPipeline(): void {
         if (ctx && (await alone('rollup', b, () => rollupRecent(ctx)))) n++;
       }
       return n;
+    },
+  });
+  // Payments that confirm themselves (D-61): ask the provider about each waiting online payment.
+  registerJob({
+    name: 'payment-status',
+    everySeconds: 30,
+    async run() {
+      const now = clock.now().getTime();
+      for (const a of await pendingProviderAttempts(new Date(now - 20_000), new Date(now - 6 * 3_600_000))) {
+        await alone('payment-status', a, () => pollProviderAttempt(a));
+      }
     },
   });
   registerJob({ name: 'trial-expiry', everySeconds: 3600, run: () => expireTrials() });

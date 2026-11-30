@@ -4,7 +4,7 @@ import { Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-import { Button, ErrorNote, Field, Input, PageHeader, Section, SkeletonList, TextField, Toggle } from '@/components/ui';
+import { Button, ErrorNote, Field, Input, PageHeader, Section, Select, SkeletonList, TextField, Toggle } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
@@ -198,14 +198,55 @@ function Provider({ settings }: { settings: Settings }) {
   const errText = useErrorText();
   const current = settings.methods.find((m) => m.methodType === 'provider');
   const save = useStaffCommand('payments.saveMethod', { invalidate: CHANGED });
+  const [key, setKey] = useState<string>(current?.providerKey ?? 'mock');
+  const [sandbox, setSandbox] = useState<boolean>(current?.details.sandbox ?? true);
+  const [enabled, setEnabled] = useState<boolean>(current?.enabled ?? false);
+  const [creds, setCreds] = useState<Record<string, string>>({});
+  const provider = settings.providers.find((p) => p.key === key);
+  const saved = current?.providerKey === key && current.hasCredentials;
   return (
     <Section title={t('provider')} hint={t('providerHint')}>
-      <Toggle
-        label={t('enabled')}
-        checked={current?.enabled ?? false}
-        disabled={save.isPending}
-        onChange={(enabled) => save.mutate({ id: current?.id, methodType: 'provider', labelEn: current?.labelEn ?? 'Pay online', labelUr: current?.labelUr ?? null, providerKey: 'mock', enabled }, { onSuccess: () => toast(tc('saved')), onError: (e) => toast(errText(e), 'error') })}
-      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('providerWhich')}>
+          {(p) => (
+            <Select {...p} value={key} onChange={(e) => (setKey(e.target.value), setCreds({}))}>
+              {settings.providers.map((x) => (
+                <option key={x.key} value={x.key}>
+                  {t(`providers.${x.key}` as never)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {provider?.fields.length ? <Toggle label={t('sandbox')} hint={t('sandboxHint')} checked={sandbox} onChange={setSandbox} /> : null}
+        {provider?.fields.map((f) => (
+          <TextField
+            key={f.key}
+            label={t(`fields.${f.key}` as never)}
+            type={f.secret ? 'password' : 'text'}
+            autoComplete="off"
+            dir="ltr"
+            placeholder={saved ? t('savedValue') : undefined}
+            value={creds[f.key] ?? ''}
+            onChange={(e) => setCreds({ ...creds, [f.key]: e.target.value })}
+          />
+        ))}
+      </div>
+      {provider?.unverified ? <p className="mt-3 rounded-xl bg-s-prep-soft px-4 py-3 text-sm text-s-prep">{t('unverified')}</p> : null}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <Toggle label={t('enabled')} checked={enabled} onChange={setEnabled} />
+        <Button
+          busy={save.isPending}
+          onClick={() =>
+            save.mutate(
+              { id: current?.id, methodType: 'provider', labelEn: current?.labelEn ?? 'Pay online', labelUr: current?.labelUr ?? null, providerKey: key as 'mock', credentials: creds, sandbox, enabled },
+              { onSuccess: () => (toast(tc('saved')), setCreds({})), onError: (e) => toast(errText(e), 'error') },
+            )
+          }
+        >
+          {tc('save')}
+        </Button>
+      </div>
     </Section>
   );
 }

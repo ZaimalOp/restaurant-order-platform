@@ -327,7 +327,7 @@ function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh:
     <div className="space-y-3">
       <p>{t('payOnlineHint')}</p>
       {qr ? <img src={qr} alt={t('payOnline')} className="mx-auto w-56 rounded-xl border border-line bg-white p-2" /> : null}
-      <p className="text-sm text-muted">{t('demoPayHint')}</p>
+      {m.provider === 'mock' ? <p className="text-sm text-muted">{t('demoPayHint')}</p> : null}
       {qr ? null : (
         <Button
           size="lg"
@@ -337,6 +337,17 @@ function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh:
             setBusy(true);
             try {
               const r = await guestCommand<ProviderStart>(token, 'startProvider', { methodConfigId: m.id, idempotencyKey: key });
+              const d = r.display as { type?: string; url?: string; fields?: Record<string, string>; qrPayload?: string };
+              if (d.type === 'form' && d.url && d.fields) {
+                // The provider's own page takes the payment; we never see card or wallet details (D-61).
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = d.url;
+                for (const [k, v] of Object.entries(d.fields)) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: k, value: v }));
+                document.body.append(form);
+                form.submit();
+                return;
+              }
               if (r.display.qrPayload) {
                 const QRCode = (await import('qrcode')).default;
                 setQr(await QRCode.toDataURL(r.display.qrPayload, { margin: 1, width: 320 }));

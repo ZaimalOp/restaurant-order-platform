@@ -60,6 +60,10 @@ export interface MethodDetails {
   accountTitle?: string;
   displayId?: string;
   qrImagePath?: string;
+  /** Provider methods (D-61): the restaurant's merchant credentials, sealed with AES-GCM. Never sent to a browser. */
+  sealedCredentials?: string;
+  /** Provider methods: use the provider's test system. */
+  sandbox?: boolean;
 }
 
 export const paymentMethodConfigs = pgTable(
