@@ -255,6 +255,12 @@ export async function pendingVisitsOlderThan(before: Date): Promise<{ id: string
     .limit(200);
 }
 
+/** The payment method the guest chose (D-67). */
+export async function setPayMethod(tx: Tx, ctx: TenantContext, visitId: string, method: string): Promise<void> {
+  const b = requireBranch(ctx);
+  await tx.update(tableSessions).set({ payMethod: method }).where(and(eq(tableSessions.orgId, b.orgId), eq(tableSessions.branchId, b.branchId), eq(tableSessions.id, visitId)));
+}
+
 /** Once per visit. Returns the new row, or null when this visit was rated already. */
 export async function addFeedback(tx: Tx, ctx: TenantContext, i: { visitId: string; rating: number; comment?: string | null }): Promise<{ id: string } | null> {
   const b = requireBranch(ctx);

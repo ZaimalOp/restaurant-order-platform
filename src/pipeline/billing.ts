@@ -14,7 +14,7 @@ import { giveBackReward, memberOfVisit, spendReward } from '@/modules/loyalty';
 import { activeOrderCount, allocateBillNumber } from '@/modules/ordering';
 import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, recordWebhook, refundsOfBill, type AttemptRow, type MerchantAccount, type ProviderEvent } from '@/modules/payments';
 import { completeTaskTx } from '@/modules/service';
-import { lockVisit, moveVisitStatus } from '@/modules/session';
+import { lockVisit, moveVisitStatus, setPayMethod } from '@/modules/session';
 import { backgroundContext } from './context';
 
 async function configOfVisit(tx: Tx, ctx: BranchContext, visitId: string): Promise<BranchConfig> {
@@ -111,6 +111,7 @@ export async function voidBill(ctx: BranchContext, billId: string, reason: strin
     const bill = await lockBill(tx, ctx, billId);
     if (bill.paidPaisa > 0) throw new AppError('CONFLICT', 'Refund the payments first');
     await cancelOpenAttempts(tx, ctx, billId, 'bill voided');
+    await endClaimTasks(tx, ctx, billId);
     await moveBill(tx, ctx, bill, 'VOIDED', { reason });
     const visit = await lockVisit(tx, ctx, bill.sessionId);
     if (visit.status === 'BILL_OPEN' || visit.status === 'PAID') {
@@ -123,12 +124,21 @@ export async function voidBill(ctx: BranchContext, billId: string, reason: strin
 }
 
 /** After a verified payment: bill status, visit PAID when nothing is left, receipt event. */
+/**
+ * A guest's "I've paid" that ended without the cashier's verdict (the bill was paid another way, voided, or the
+ * table closed) must not leave a "check this payment" task behind in the waiter app (D-66).
+ */
+export async function endClaimTasks(tx: Tx, ctx: BranchContext, billId: string): Promise<void> {
+  for (const a of await attemptsOfBill(ctx, billId, tx)) if (a.methodType === 'static_qr' && a.status !== 'CLAIMED') await completeTaskTx(tx, ctx, 'verify_payment', a.id, 'CANCELLED');
+}
+
 async function settle(tx: Tx, ctx: BranchContext, attempt: AttemptRow): Promise<BillRow> {
   const bill = await applyPaid(tx, ctx, attempt.billId, attempt.amountPaisa);
   if (bill.status === 'PAID') {
     const visit = await lockVisit(tx, ctx, bill.sessionId);
     if (visit.status === 'BILL_OPEN') await moveVisitStatus(tx, ctx, visit, 'PAID', { actor: ctx.actor.type === 'system' ? 'system' : 'staff' });
     await cancelOpenAttempts(tx, ctx, bill.id, 'bill paid');
+    await endClaimTasks(tx, ctx, bill.id);
   }
   await emit(tx, ctx, 'payment.succeeded', { attemptId: attempt.id, billId: bill.id });
   await signal(tx, ctx, ['payments', 'bills', 'tables'], 'payment', attempt.id);
@@ -353,6 +363,30 @@ export async function chooseMethod(ctx: BranchContext, billId: string, method: M
     const out = await setTaxBasis(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), method);
     if (out.differencePaisa !== 0) await signal(tx, ctx, 'bills', 'bill', billId);
     return out;
+  });
+}
+
+/**
+ * The guest changes how they will pay (D-67). An unpaid bill is re-priced for the new method's tax at once; a bill
+ * with a payment already made, or a QR/online payment waiting to be confirmed, keeps its method: the guest asks staff.
+ */
+export async function guestChooseMethod(ctx: BranchContext, visitId: string, method: MethodType): Promise<{ totalPaisa: number | null }> {
+  const { config } = await getConfig(ctx);
+  if (!config.payments.methods.some((m) => m.type === method)) throw new AppError('VALIDATION', 'This payment method is not offered');
+  return withTx(async (tx) => {
+    const bill = await liveBillOfVisit(ctx, visitId, tx);
+    if (bill) {
+      if (bill.paidPaisa > 0 || bill.status === 'PAID') throw new AppError('CONFLICT', 'Part of this bill is already paid');
+      if ((await attemptsOfBill(ctx, bill.id, tx)).some((a) => a.status === 'CLAIMED' || a.status === 'PENDING')) throw new AppError('CONFLICT', 'A payment is waiting to be confirmed');
+    }
+    await setPayMethod(tx, ctx, visitId, method);
+    let totalPaisa: number | null = null;
+    if (bill && (bill.status === 'DRAFT' || bill.status === 'ISSUED')) {
+      const locked = await lockBill(tx, ctx, bill.id);
+      totalPaisa = (await setTaxBasis(tx, ctx, locked, await configOfVisit(tx, ctx, bill.sessionId), method)).bill.totalPaisa;
+    }
+    await signal(tx, ctx, ['bills', 'tables'], 'visit', visitId);
+    return { totalPaisa };
   });
 }
 

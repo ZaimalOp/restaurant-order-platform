@@ -442,3 +442,83 @@ describe('stock: extras and single items (D-65)', () => {
     expect((await inv.stockOverview(await b.ctx())).items.find((i) => i.id === chicken.id)!.onHand).toBe(850);
   });
 });
+
+describe('"guest says they paid" tasks (D-66)', () => {
+  async function qrClaim() {
+    const { withTx } = await import('@/core/db');
+    const { savePaymentMethod } = await import('@/modules/config');
+    const { claimPayment } = await import('@/pipeline/billing');
+    const ctx = await b.ctx();
+    const qr = await withTx((tx) => savePaymentMethod(tx, ctx, { methodType: 'static_qr', labelEn: 'Raast', enabled: true, details: { accountTitle: 'Test', qrImagePath: 'x.png' } }));
+    await setConfig(b, { payments: { methods: [{ type: 'cash' }, { type: 'card_counter' }, { type: 'static_qr', configId: qr.id }] } });
+    const { visit, order } = await place([line(b, b.item.burger)]);
+    await serve(order.id);
+    const bill = await issueBill(await cashier(), visit.id, 'static_qr');
+    const attempt = await claimPayment((await guest()).ctx, { billId: bill.id, methodConfigId: qr.id, idempotencyKey: newKey() });
+    await drain();
+    expect((await waiterHome(await b.ctx('waiter'))).tasks.some((t) => t.type === 'verify_payment')).toBe(true);
+    return { visit, bill, attempt };
+  }
+
+  it('the bill paid another way removes the task', async () => {
+    const { bill } = await qrClaim();
+    await recordPayment(await cashier(), { billId: bill.id, method: 'cash', amountPaisa: bill.totalPaisa, idempotencyKey: newKey() });
+    expect((await waiterHome(await b.ctx('waiter'))).tasks.some((t) => t.type === 'verify_payment')).toBe(false);
+    expect((await liveTasks(await b.ctx())).some((t) => t.type === 'verify_payment')).toBe(false);
+  });
+
+  it('a stale task left from before is hidden even if its row is still open', async () => {
+    const { bill, attempt } = await qrClaim();
+    const { rawSql } = await import('@/core/db');
+    await rawSql()`update payment_attempts set status = 'CANCELLED' where id = ${attempt.id}`; // as old data had it
+    expect((await waiterHome(await b.ctx('waiter'))).tasks.some((t) => t.type === 'verify_payment')).toBe(false);
+    void bill;
+  });
+});
+
+describe('the guest chooses how to pay when asking for the bill (D-67)', () => {
+  async function taxByMethod() {
+    const { withTx } = await import('@/core/db');
+    const { saveTaxProfile } = await import('@/modules/config');
+    const ctx = await b.ctx();
+    const tax = await withTx((tx) => saveTaxProfile(tx, ctx, { name: 'Punjab (test)', rules: { ratesBps: { default: 1600, cash: 1600, card_counter: 800 }, inclusive: false, baseIncludesServiceCharge: false } }));
+    await setConfig(b, { billing: { taxProfileId: tax.id } });
+  }
+
+  it('card asked for → the cashier sees it and the bill carries 8 %; switching to cash re-prices to 16 %', async () => {
+    await taxByMethod();
+    const { visit, order } = await place([line(b, b.item.burger)]);
+    await serve(order.id);
+    const s = await guest();
+    const before = (await guestState(s)).payChoice!;
+    expect(before.methods.map((m) => [m.type, m.taxBps])).toEqual([
+      ['cash', 1600],
+      ['card_counter', 800],
+    ]);
+    const { requestBill } = await import('@/pipeline/visits');
+    await requestBill(s.ctx, visit.id, { withRequest: false, method: 'card_counter' });
+    const { visitDetail } = await import('@/pipeline/views');
+    expect((await visitDetail(await cashier(), visit.id)).visit.payMethod).toBe('card_counter');
+    const bill = await issueBill(await cashier(), visit.id, 'card_counter');
+    expect(bill.totalPaisa).toBe(96_100); // 8 % on top, rounded to the rupee
+    const state = await guestState(await guest());
+    expect(state.payChoice).toMatchObject({ chosen: 'card_counter', locked: false });
+    expect(state.payChoice!.methods.find((m) => m.type === 'cash')!.totalPaisa).toBe(103_200); // 16 %, rounded
+
+    const { guestChooseMethod } = await import('@/pipeline/billing');
+    expect(await guestChooseMethod((await guest()).ctx, visit.id, 'cash')).toEqual({ totalPaisa: 103_200 });
+    const { getBill } = await import('@/modules/billing');
+    expect(await getBill(await cashier(), bill.id)).toMatchObject({ taxBasisMethod: 'cash', totalPaisa: 103_200 });
+  });
+
+  it('no change once part is paid, and only offered methods', async () => {
+    await taxByMethod();
+    const { visit, order } = await place([line(b, b.item.burger)]);
+    await serve(order.id);
+    const { guestChooseMethod } = await import('@/pipeline/billing');
+    await expect(guestChooseMethod((await guest()).ctx, visit.id, 'provider')).rejects.toMatchObject({ code: 'VALIDATION' });
+    const bill = await issueBill(await cashier(), visit.id, 'cash');
+    await recordPayment(await cashier(), { billId: bill.id, method: 'cash', amountPaisa: 10_000, idempotencyKey: newKey() });
+    await expect(guestChooseMethod((await guest()).ctx, visit.id, 'card_counter')).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+});

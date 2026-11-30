@@ -7,12 +7,13 @@ import { emit } from '@/core/outbox';
 import { signal } from '@/core/realtime';
 import type { BranchContext } from '@/core/tenant';
 import { hasBillableItems, liveBillOfVisit } from '@/modules/billing';
-import { getConfig, getConfigVersion, type RequestType } from '@/modules/config';
+import { getConfig, getConfigVersion, type MethodType, type RequestType } from '@/modules/config';
 import { getTable, lockTable } from '@/modules/floor';
 import { handOffTickets } from '@/modules/kitchen';
 import { activeOrderCount, lockOrder, moveOrder, ordersOfVisit } from '@/modules/ordering';
 import { cancelRequestsOfVisit, completeRequestTx, completeTaskTx, insertRequest, moveTasksToTable, type RequestRow } from '@/modules/service';
-import { addFeedback, liveVisitAtTable, lockVisit, moveVisitStatus, openVisitTx, setGuestCount, setVisitTable, type VisitRow } from '@/modules/session';
+import { addFeedback, liveVisitAtTable, lockVisit, moveVisitStatus, openVisitTx, setGuestCount, setVisitTable, type VisitRow, setPayMethod } from '@/modules/session';
+import { endClaimTasks } from './billing';
 
 export async function openVisit(ctx: BranchContext, i: { tableId: string; guestCount?: number | null; notes?: string | null }): Promise<VisitRow> {
   const cfg = await getConfig(ctx);
@@ -68,10 +69,13 @@ export async function leaveFeedback(ctx: BranchContext, i: { visit: VisitRow; ra
 }
 
 /** Visit → BILL_REQUESTED (§8.3). Works with the service module off; the request row is an extra when it is on. */
-export async function requestBill(ctx: BranchContext, visitId: string, opts: { withRequest: boolean; guestId?: string | null; deviceHash?: string | null }): Promise<void> {
+export async function requestBill(ctx: BranchContext, visitId: string, opts: { withRequest: boolean; guestId?: string | null; deviceHash?: string | null; method?: MethodType | null }): Promise<void> {
   const { config } = await getConfig(ctx);
   if (ctx.actor.type === 'guest' && config.billing.billRequestBy === 'staff_only') throw new AppError('FORBIDDEN', 'Staff bring the bill here');
+  if (opts.method && !config.payments.methods.some((m) => m.type === opts.method)) throw new AppError('VALIDATION', 'This payment method is not offered');
   await withTx(async (tx) => {
+    // The guest says how they will pay, so the cashier makes the bill with the right tax (D-67).
+    if (opts.method) await setPayMethod(tx, ctx, visitId, opts.method);
     const visit = await lockVisit(tx, ctx, visitId);
     if (visit.status === 'BILL_REQUESTED' || visit.status === 'BILL_OPEN') return; // asked already
     await moveVisitStatus(tx, ctx, visit, 'BILL_REQUESTED');
@@ -126,6 +130,7 @@ export async function closeVisit(ctx: BranchContext, visitId: string, opts: { ov
     } else if (!opts.reason || opts.reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
     await moveVisitStatus(tx, ctx, visit, 'CLOSED', { reason: opts.reason });
     await cancelRequestsOfVisit(tx, ctx, visitId);
+    if (bill) await endClaimTasks(tx, ctx, bill.id);
     await writeAudit(tx, ctx, { action: opts.override ? 'visit.close_override' : 'visit.close', entityType: 'visit', entityId: visitId, reason: opts.reason, after: { active, unpaid } });
     await emit(tx, ctx, 'visit.closed', { visitId });
     await signal(tx, ctx, ['tables', 'bills', 'service'], 'visit', visitId);

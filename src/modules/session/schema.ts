@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, smallint, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, smallint, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 import { branchId, branchKey, createdAt, oneOf, orgId, pk, tenantKey, ts, updatedAt, version } from '@/core/db/columns';
@@ -29,6 +29,8 @@ export const tableSessions = pgTable(
     kind: text('kind').$type<'dine_in' | 'takeaway'>().notNull().default('dine_in'),
     pickupName: text('pickup_name'),
     pickupAt: ts('pickup_at'),
+    /** How the guest said they will pay (D-67): cash, card_counter, static_qr or provider. Sets the bill's tax. */
+    payMethod: text('pay_method'),
     lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
     version: version(),
     createdAt: createdAt(),
@@ -42,6 +44,7 @@ export const tableSessions = pgTable(
       .on(t.tableId)
       .where(sql`${t.status} not in ('CLOSED','CANCELLED') and ${t.kind} = 'dine_in'`),
     oneOf('table_sessions_kind_check', t.kind, ['dine_in', 'takeaway']),
+    check('table_sessions_pay_method_check', sql`${t.payMethod} is null or ${t.payMethod} in ('cash', 'card_counter', 'static_qr', 'provider')`),
     index('table_sessions_branch_status_idx').on(t.orgId, t.branchId, t.status),
     oneOf('table_sessions_status_check', t.status, VISIT_STATUSES),
     oneOf('table_sessions_opened_via_check', t.openedVia, ['guest', 'staff']),

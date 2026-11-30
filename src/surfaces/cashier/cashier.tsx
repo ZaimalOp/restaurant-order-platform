@@ -371,7 +371,9 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
-  const [method, setMethod] = useState<string>(d.bill?.taxBasisMethod ?? d.billing.methods[0]?.type ?? 'cash');
+  // The guest's own choice (D-67) is the starting point; the bill's method wins once there is a bill.
+  const [picked, setMethod] = useState<string | null>(null);
+  const method = d.bill?.taxBasisMethod ?? picked ?? d.visit.payMethod ?? d.billing.methods[0]?.type ?? 'cash';
   const prepare = useStaffCommand('bill.prepare', { invalidate: REFRESH });
   const issue = useStaffCommand('bill.issue', { invalidate: REFRESH });
   const choose = useStaffCommand('bill.chooseMethod', { invalidate: REFRESH });
@@ -389,6 +391,7 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
     return (
       <div className="space-y-4">
         <h2 className="text-lg font-bold">{t('bill')}</h2>
+        {d.visit.payMethod ? <p className="rounded-xl bg-brand-soft px-4 py-3 font-semibold text-brand-strong">{t('guestWillPay', { method: tc(`method.${d.visit.payMethod}`) })}</p> : null}
         {d.orders.some((o) => !['CANCELLED', 'REJECTED', 'PENDING_APPROVAL'].includes(o.status)) && canIssue ? (
           <Button size="lg" icon={ReceiptText} className="w-full" busy={prepare.isPending} onClick={() => prepare.mutate({ visitId: d.visit.id, method: method as M }, { onError: fail })}>
             {t('makeBill')}

@@ -64,6 +64,7 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
   const [busy, setBusy] = useState(false);
   // Keeps the thank-you (and the review link) on screen after the state stops asking for feedback.
   const [rated, setRated] = useState(false);
+  const [payBy, setPayBy] = useState<string | null>(state.payChoice?.chosen ?? null);
   const bill = state.bill;
   const fail = (e: unknown) => {
     const code = e instanceof GuestError ? e.code : 'INTERNAL';
@@ -76,23 +77,40 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
       <main className="px-4 pt-8">
         <EmptyState icon={requested ? Hourglass : ReceiptText} title={requested ? t('billRequested') : t('billNone')} hint={requested ? undefined : state.service.billByGuest ? t('billNoneHint') : t('billNoneStaff')}>
           {state.live && state.orders.length > 0 && state.service.billByGuest && !requested ? (
-            <Button
-              size="lg"
-              icon={ReceiptText}
-              busy={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await guestCommand(token, 'requestBill');
-                } catch (e) {
-                  fail(e);
-                }
-                await refresh();
-                setBusy(false);
-              }}
-            >
-              {t('requestBill')}
-            </Button>
+            <div className="w-full max-w-sm space-y-3 text-start">
+              {state.payChoice ? <PayChoice choice={state.payChoice} value={payBy} onChange={setPayBy} /> : null}
+              <Button
+                size="lg"
+                icon={ReceiptText}
+                className="w-full"
+                busy={busy}
+                disabled={Boolean(state.payChoice) && !payBy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await guestCommand(token, 'requestBill', { method: payBy });
+                  } catch (e) {
+                    fail(e);
+                  }
+                  await refresh();
+                  setBusy(false);
+                }}
+              >
+                {t('requestBill')}
+              </Button>
+            </div>
+          ) : requested && state.payChoice ? (
+            <div className="w-full max-w-sm text-start">
+              <PayChoice
+                choice={state.payChoice}
+                value={state.payChoice.chosen}
+                onChange={async (m) => {
+                  await guestCommand(token, 'chooseMethod', { method: m }).catch(fail);
+                  await refresh();
+                }}
+                changing
+              />
+            </div>
           ) : null}
         </EmptyState>
         {state.loyalty?.on && state.visit ? (
@@ -150,9 +168,25 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
               const active = method?.type === m.type && method.id === m.id;
               return (
                 <div key={`${m.type}-${m.id}`} className={cn('enter rounded-3xl border-2 bg-card transition-[border-color,box-shadow] duration-200', active ? 'border-brand shadow-lift-2' : 'border-line shadow-lift-1')}>
-                  <button type="button" aria-expanded={active} onClick={() => setMethod(active ? null : m)} className="press flex min-h-16 w-full items-center gap-3 px-4 text-start text-lg font-semibold">
+                  <button
+                    type="button"
+                    aria-expanded={active}
+                    onClick={async () => {
+                      setMethod(active ? null : m);
+                      // The guest's backup: switching method re-prices the bill for that method's tax (D-67).
+                      const choice = state.payChoice;
+                      if (!active && choice && !choice.locked && choice.chosen !== m.type) {
+                        await guestCommand(token, 'chooseMethod', { method: m.type }).catch(fail);
+                        await refresh();
+                      }
+                    }}
+                    className="press flex min-h-16 w-full items-center gap-3 px-4 text-start text-lg font-semibold"
+                  >
                     <Icon className="size-6 text-brand-strong" aria-hidden />
-                    <MethodName m={m} />
+                    <span className="flex-1">
+                      <MethodName m={m} />
+                      <MethodPrice choice={state.payChoice} type={m.type} />
+                    </span>
                   </button>
                   {active ? (
                     <div className="enter border-t border-line px-4 py-4">
@@ -432,4 +466,45 @@ async function share(url: string, title: string) {
     await navigator.clipboard?.writeText(url);
     toast(url, 'info');
   }
+}
+
+type Choice = NonNullable<State['payChoice']>;
+
+/** "How will you pay?" with each method's tax (D-67). The cashier makes the bill for the method chosen. */
+function PayChoice({ choice, value, onChange, changing }: { choice: Choice; value: string | null; onChange: (m: string) => void; changing?: boolean }) {
+  const t = useTranslations('guest');
+  const tc = useTranslations('common');
+  return (
+    <fieldset>
+      <legend className="mb-2 font-bold">{changing ? t('payingBy') : t('howWillYouPay')}</legend>
+      <div className="grid gap-2">
+        {choice.methods.map((m) => {
+          const Icon = ICON[m.type as keyof typeof ICON] ?? Banknote;
+          const on = value === m.type;
+          return (
+            <label key={m.type} className={cn('press flex min-h-14 items-center gap-3 rounded-2xl border-2 bg-card px-4', on ? 'border-brand shadow-lift-1' : 'border-line')}>
+              <input type="radio" name="pay-by" className="sr-only" checked={on} disabled={choice.locked} onChange={() => onChange(m.type)} />
+              <Icon className="size-5 text-brand-strong" aria-hidden />
+              <span className="flex-1 font-semibold">{tc(`method.${m.type}`)}</span>
+              {m.taxBps !== null ? <span className="text-sm text-muted">{t('taxRate', { pct: m.taxBps / 100 })}</span> : null}
+            </label>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-sm text-muted">{choice.locked ? t('payLocked') : t('payChoiceHint')}</p>
+    </fieldset>
+  );
+}
+
+/** Under a method on the bill: its tax and what this bill comes to with it. */
+function MethodPrice({ choice, type }: { choice: State['payChoice']; type: string }) {
+  const t = useTranslations('guest');
+  const locale = useLocale();
+  const m = choice?.methods.find((x) => x.type === type);
+  if (!m || (m.taxBps === null && m.totalPaisa === null)) return null;
+  return (
+    <span className="block text-sm font-normal text-muted">
+      {[m.taxBps !== null ? t('taxRate', { pct: m.taxBps / 100 }) : null, m.totalPaisa !== null ? formatPaisa(m.totalPaisa, locale) : null].filter(Boolean).join(' · ')}
+    </span>
+  );
 }

@@ -92,6 +92,13 @@
       "when": 1796027641358,
       "tag": "0012_stock_extras_tenancy",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796046545390,
+      "tag": "0013_pay_method",
+      "breakpoints": true
     }
   ]
 }

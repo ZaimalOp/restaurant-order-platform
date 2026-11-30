@@ -9,7 +9,7 @@ import { staffNames } from '@/modules/identity';
 import { boardTickets, openTickets, ticketsOfOrder, urgency } from '@/modules/kitchen';
 import { currentMenu, listStations, soldOutIds } from '@/modules/menu';
 import { isActiveOrder, ordersByIds, ordersInStatus, ordersOfVisit, ordersOfVisits, type OrderWithItems } from '@/modules/ordering';
-import { attemptsOfBill, methodTotals, openClaims, refundsOfBill } from '@/modules/payments';
+import { attemptsOfBill, methodTotals, openClaims, refundsOfBill, claimedAmong } from '@/modules/payments';
 import { getPresence, getSections, liveTasks, openRequests, requestsByIds, taskVisibleTo } from '@/modules/service';
 import { feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds, type VisitRow } from '@/modules/session';
 import { loyaltyOfVisit } from './loyalty';
@@ -137,6 +137,10 @@ export async function waiterHome(ctx: BranchContext) {
     ctx,
     tasks.filter((t) => t.type === 'check_table').map((t) => t.refId),
   );
+  const waitingClaims = await claimedAmong(
+    ctx,
+    tasks.filter((t) => t.type === 'verify_payment').map((t) => t.refId),
+  );
   const label = (id: string) => ({ table: labels.get(id)?.label ?? '', areaEn: labels.get(id)?.areaEn ?? '', areaUr: labels.get(id)?.areaUr ?? null });
   const mine = presence.find((p) => p.userId === me);
   const covered = new Set(tasks.filter((t) => t.type === 'service_request').map((t) => t.refId));
@@ -150,7 +154,7 @@ export async function waiterHome(ctx: BranchContext) {
     billingOn: flags['billing.enabled'],
     push: flags['service.web_push'],
     tasks: tasks
-      .filter((t) => (t.type === 'service_request' || t.type === 'verify_payment' || t.type === 'check_table') && taskVisibleTo(t, me, isManager, config.service.assignmentMode))
+      .filter((t) => (t.type === 'service_request' || (t.type === 'verify_payment' && waitingClaims.has(t.refId)) || t.type === 'check_table') && taskVisibleTo(t, me, isManager, config.service.assignmentMode))
       .map((t) => {
         const r = taskRequests.get(t.refId);
         const f = t.type === 'check_table' ? ratings.get(t.refId) : undefined;
@@ -227,6 +231,7 @@ export async function visitDetail(ctx: BranchContext, visitId: string) {
       openedVia: visit.openedVia,
       openedBy: visit.openedByUserId ? (names.get(visit.openedByUserId) ?? null) : null,
       takeaway: takeawayOf(visit),
+      payMethod: visit.payMethod,
     },
     guests,
     loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit.id) : null,
@@ -285,6 +290,7 @@ export async function cashierBoard(ctx: BranchContext) {
         tableId: t.id,
         label: t.label,
         takeaway: takeawayOf(v),
+        payMethod: v?.payMethod ?? null,
         areaId: t.areaId,
         visitId: v?.id ?? null,
         status: v?.status ?? null,
@@ -336,6 +342,10 @@ export async function floorView(ctx: BranchContext) {
   ]);
   const orderById = new Map(orders.map((o) => [o.id, o]));
   const visitTable = new Map(visits.map((v) => [v.id, v.tableId]));
+  const claimsWaiting = await claimedAmong(
+    ctx,
+    tasks.filter((t) => t.type === 'verify_payment').map((t) => t.refId),
+  );
   const overdue = tickets.filter((t) => urgency((now.getTime() - t.createdAt.getTime()) / 1000, config.kitchen.overdueAfterMinutes) === 'overdue');
   const overdueByTable = new Map<string, { ticketId: string; orderNumber: number; since: Date }[]>();
   for (const t of overdue) {
@@ -384,7 +394,7 @@ export async function floorView(ctx: BranchContext) {
       claims: claims.map((c) => ({ id: c.id, amountPaisa: c.amountPaisa, claimedAt: c.guestClaimedAt, tableId: visitTable.get(claimBill.get(c.billId)?.sessionId ?? '') ?? null })),
       idle: visits.filter((v) => now.getTime() - v.lastActivityAt.getTime() > idleAfter).map((v) => ({ visitId: v.id, tableId: v.tableId, since: v.lastActivityAt })),
     },
-    tasks: tasks.map((t) => ({ id: t.id, type: t.type, tableId: t.tableId, status: t.status, assignedTo: t.assignedTo, assignee: t.assignedTo ? (names.get(t.assignedTo) ?? null) : null, createdAt: t.createdAt })),
+    tasks: tasks.filter((t) => t.type !== 'verify_payment' || claimsWaiting.has(t.refId)).map((t) => ({ id: t.id, type: t.type, tableId: t.tableId, status: t.status, assignedTo: t.assignedTo, assignee: t.assignedTo ? (names.get(t.assignedTo) ?? null) : null, createdAt: t.createdAt })),
     staff: presence.map((p) => ({ ...p, areaIds: sections.filter((s) => s.userId === p.userId).map((s) => s.areaId) })),
   };
 }

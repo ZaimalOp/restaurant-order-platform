@@ -103,6 +103,22 @@ export async function taxFor(ctx: TenantContext, config: BranchConfig, method: M
   return { tax: { rateBps: rate, inclusive: p.rules.inclusive, baseIncludesServiceCharge: p.rules.baseIncludesServiceCharge }, profileId: id };
 }
 
+/** The total of this bill for each payment method, from the same calculation (D-67). */
+export async function totalsByMethod(ctx: TenantContext, bill: FullBill, config: BranchConfig, methods: MethodType[], conn: Conn = db()): Promise<Map<MethodType, number>> {
+  const base = bill.calcInput as CalcInput | null;
+  const out = new Map<MethodType, number>();
+  if (!base) return out;
+  for (const m of methods) out.set(m, calculateBill({ ...base, tax: (await taxFor(ctx, config, m, conn)).tax }).totalPaisa);
+  return out;
+}
+
+/** The tax rate each method would carry (basis points), for the guest's choice before the bill exists. */
+export async function taxRatesByMethod(ctx: TenantContext, config: BranchConfig, methods: MethodType[], conn: Conn = db()): Promise<Map<MethodType, number | null>> {
+  const out = new Map<MethodType, number | null>();
+  for (const m of methods) out.set(m, (await taxFor(ctx, config, m, conn)).tax?.rateBps ?? null);
+  return out;
+}
+
 function billableLines(orders: OrderWithItems[]) {
   return orders
     .filter((o) => isBillable(o.status))

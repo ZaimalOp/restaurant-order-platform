@@ -27,6 +27,16 @@ export async function getAttempt(ctx: TenantContext, id: string, conn: Conn = db
   );
 }
 
+/** Of these attempts, the ones still waiting for the cashier's verdict (D-66). */
+export async function claimedAmong(ctx: TenantContext, ids: string[], conn: Conn = db()): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await conn
+    .select({ id: paymentAttempts.id })
+    .from(paymentAttempts)
+    .where(and(eq(paymentAttempts.orgId, ctx.orgId), inArray(paymentAttempts.id, ids), eq(paymentAttempts.status, 'CLAIMED')));
+  return new Set(rows.map((r) => r.id));
+}
+
 export async function attemptsOfBill(ctx: TenantContext, billId: string, conn: Conn = db()): Promise<AttemptRow[]> {
   return conn
     .select()

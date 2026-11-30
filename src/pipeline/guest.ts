@@ -6,8 +6,8 @@ import { hmac, randomToken } from '@/core/ids';
 import { storage } from '@/core/storage';
 import { requireBranch, type BranchContext } from '@/core/tenant';
 import { clock } from '@/core/time';
-import { liveBillOfVisit, getBill, type FullBill } from '@/modules/billing';
-import { getConfig, getConfigVersion, listPaymentMethods, type BranchConfig } from '@/modules/config';
+import { liveBillOfVisit, getBill, type FullBill, taxRatesByMethod, totalsByMethod } from '@/modules/billing';
+import { getConfig, getConfigVersion, listPaymentMethods, type BranchConfig, type MethodType } from '@/modules/config';
 import { getTable, resolveQr, tableLabels, type TableRow } from '@/modules/floor';
 import { currentMenu, soldOutIds } from '@/modules/menu';
 import { guestMayCancel, ordersOfVisit, visitHasOrders, visitHasOrdersAtTable } from '@/modules/ordering';
@@ -141,7 +141,21 @@ export async function guestState(s: GuestScope) {
   const attempts = showBill ? await attemptsOfBill(ctx, bill.id) : [];
   const claim = [...attempts].reverse().find((a) => a.methodType === 'static_qr' && ['CLAIMED', 'REJECTED', 'SUCCEEDED'].includes(a.status));
   const methods = showBill && bill.status !== 'PAID' ? await payChoices(s, config) : [];
+  // How the guest will pay (D-67): each offered method with its tax, and on an unpaid bill its exact total.
+  const unpaid = !bill || (bill.status !== 'PAID' && bill.paidPaisa === 0);
+  const offered = flags['billing.enabled'] && visit && unpaid ? (methods.length ? methods : await payChoices(s, config)) : [];
+  const types = [...new Set(offered.map((m) => m.type as MethodType))];
+  const rates = types.length ? await taxRatesByMethod(ctx, config, types) : new Map();
+  const totals = types.length && showBill && bill ? await totalsByMethod(ctx, bill, config, types) : new Map();
+  const payChoice = types.length
+    ? {
+        chosen: (bill?.taxBasisMethod as MethodType | null) ?? (visit?.payMethod as MethodType | null) ?? null,
+        locked: attempts.some((a) => a.status === 'CLAIMED' || a.status === 'PENDING'),
+        methods: types.map((type) => ({ type, taxBps: rates.get(type) ?? null, totalPaisa: totals.get(type) ?? null })),
+      }
+    : null;
   return {
+    payChoice,
     restaurant: {
       name: s.org.name,
       color: s.org.brandColor,

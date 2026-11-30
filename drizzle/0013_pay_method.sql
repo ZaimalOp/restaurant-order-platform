@@ -1,0 +1,2 @@
+ALTER TABLE "table_sessions" ADD COLUMN "pay_method" text;--> statement-breakpoint
+ALTER TABLE "table_sessions" ADD CONSTRAINT "table_sessions_pay_method_check" CHECK ("table_sessions"."pay_method" is null or "table_sessions"."pay_method" in ('cash', 'card_counter', 'static_qr', 'provider'));

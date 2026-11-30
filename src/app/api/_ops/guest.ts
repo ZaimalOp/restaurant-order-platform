@@ -4,12 +4,12 @@ import { assertModule, assertOrgWritable } from '@/core/auth/authorize';
 import { AppError } from '@/core/errors';
 import { isEnabled, type FlagKey } from '@/core/flags';
 import { rateLimit } from '@/core/ratelimit';
-import { REQUEST_TYPES } from '@/modules/config';
+import { METHOD_TYPES, REQUEST_TYPES } from '@/modules/config';
 import { ask, rateAnswer } from '@/modules/ai';
 import { liveBillOfVisit } from '@/modules/billing';
 import { placeOrderSchema } from '@/modules/ordering';
 import { isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/session';
-import { claimPayment, startProviderPayment } from '@/pipeline/billing';
+import { claimPayment, guestChooseMethod, startProviderPayment } from '@/pipeline/billing';
 import { guestMenu, guestState, type GuestScope } from '@/pipeline/guest';
 import { joinLoyalty } from '@/pipeline/loyalty';
 import { guestCancelOrder, placeOrder } from '@/pipeline/orders';
@@ -79,11 +79,20 @@ export const guestOps = {
   requestBill: guestOp({
     kind: 'command',
     flag: 'billing.enabled',
-    input: none,
-    run: async (s) => {
+    input: z.object({ method: z.enum(METHOD_TYPES).nullish() }).optional(),
+    run: async (s, i) => {
       assertOrgWritable(s.ctx);
       await notBlocked(s);
-      await requestBill(s.ctx, liveVisit(s).id, { withRequest: await isEnabled(s.ctx, 'service.requests'), deviceHash: s.device });
+      await requestBill(s.ctx, liveVisit(s).id, { withRequest: await isEnabled(s.ctx, 'service.requests'), deviceHash: s.device, method: i?.method ?? null });
+    },
+  }),
+  chooseMethod: guestOp({
+    kind: 'command',
+    flag: 'billing.enabled',
+    input: z.object({ method: z.enum(METHOD_TYPES) }),
+    run: async (s, i) => {
+      await notBlocked(s);
+      return guestChooseMethod(s.ctx, liveVisit(s).id, i.method);
     },
   }),
   claimPayment: guestOp({
