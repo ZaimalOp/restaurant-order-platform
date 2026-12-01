@@ -17,11 +17,20 @@ test('one table, from scan to paid', async ({ browser, baseURL }) => {
   const owner = await staff(browser, base, 'owner', 'desktop');
 
   await owner.page.goto('/app/demo-cafe/gulberg/reports');
-  const ordersTile = owner.page.getByText('Orders', { exact: true }).first().locator('xpath=ancestor::*[contains(@class,"rounded-2xl")][1]').locator('p').nth(1);
+  const ordersTile = owner.page
+    .getByText('Orders', { exact: true })
+    .first()
+    .locator('xpath=ancestor::*[contains(@class,"rounded-2xl")][1]')
+    .locator('p')
+    .nth(1);
   await expect(ordersTile).toBeVisible();
   const before = Number(await ordersTile.innerText());
 
-  await Promise.all([kitchen.page.goto('/app/demo-cafe/gulberg/kitchen'), waiter.page.goto('/app/demo-cafe/gulberg/waiter'), cashier.page.goto('/app/demo-cafe/gulberg/cashier')]);
+  await Promise.all([
+    kitchen.page.goto('/app/demo-cafe/gulberg/kitchen'),
+    waiter.page.goto('/app/demo-cafe/gulberg/waiter'),
+    cashier.page.goto('/app/demo-cafe/gulberg/cashier'),
+  ]);
   await expect(kitchen.page.getByText('Live', { exact: true }).first()).toBeVisible();
 
   // Guest orders; nothing reaches the kitchen until staff approve.
@@ -82,21 +91,32 @@ test('one table, from scan to paid', async ({ browser, baseURL }) => {
   await waiter.page.getByRole('tab', { name: /To serve/ }).click();
   await waiter.page.getByRole('button', { name: 'Served' }).click();
 
-  // Bill: 240 + 850 + 280 = 1370, tax inclusive, 5% service charge = 68.50, rounded to Rs 1,439 (1438.50).
+  // Bill: 240 + 850 + 280 = 1370 (less in deal hours), 5% service charge, cash tax 16% added on top: 1370 × 1.21 = Rs 1,658.
   await g.page.getByRole('button', { name: 'Bill', exact: true }).click();
   // The guest says how they will pay (D-67), then asks.
   await g.page.getByRole('radio', { name: /^Cash/ }).check({ force: true });
   await g.page.getByRole('button', { name: 'Ask for the bill' }).click();
   await expect(cashier.page.getByText('Wants the bill')).toBeVisible();
-  await cashier.page.getByRole('button', { name: new RegExp(`^${table}\\b`) }).first().click();
+  await cashier.page
+    .getByRole('button', { name: new RegExp(`^${table}\\b`) })
+    .first()
+    .click();
   await cashier.page.getByRole('button', { name: 'Make bill' }).click();
   await cashier.page.getByRole('button', { name: 'Issue bill' }).click();
-  await expect(g.page.getByText('Rs 1,370').first()).toBeVisible();
-  await expect(g.page.getByText('Rs 1,439').first()).toBeVisible();
   await expect(g.page.getByText('Order summary — not a tax invoice').first()).toBeVisible();
+  // Timed deals (late-night chai) can lower line prices, so the expected total comes from the lines shown.
+  const lines = await g.page.getByRole('listitem').filter({ hasText: /\d+×/ }).allInnerTexts();
+  const sub = lines.reduce((n, t) => n + Number(/Rs\s*([\d,]+)\s*$/.exec(t.trim())?.[1].replace(/,/g, '') ?? NaN), 0);
+  expect(sub).toBeGreaterThan(1000);
+  await expect(g.page.getByText(`Rs ${sub.toLocaleString('en-US')}`).first()).toBeVisible();
+  await expect(g.page.getByText(`Rs ${Math.round(sub * 1.21).toLocaleString('en-US')}`).first()).toBeVisible();
 
   // Guest says paid: that alone never marks the bill paid.
-  await g.page.getByRole('radio', { name: /Our payment QR/ }).or(g.page.getByRole('button', { name: /Our payment QR/ })).first().click();
+  await g.page
+    .getByRole('radio', { name: /Our payment QR/ })
+    .or(g.page.getByRole('button', { name: /Our payment QR/ }))
+    .first()
+    .click();
   await g.page.getByLabel('Last 4 digits of the transaction ID').fill('4821');
   await g.page.getByRole('button', { name: "I've paid" }).click();
   await expect(g.page.getByText('Waiting for the cashier to confirm')).toBeVisible();

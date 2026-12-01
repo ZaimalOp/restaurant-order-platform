@@ -1,5 +1,13 @@
 /** Default permission matrix (Appendix B). Copied into `org_roles` when an org is created. Safe in the browser. */
-export const ROLE_KEYS = ['org_owner', 'org_admin', 'branch_manager', 'cashier', 'waiter', 'kitchen', 'kitchen_device'] as const;
+export const ROLE_KEYS = [
+  'org_owner',
+  'org_admin',
+  'branch_manager',
+  'cashier',
+  'waiter',
+  'kitchen',
+  'kitchen_device',
+] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
 export const PLATFORM_ROLES = ['platform_admin', 'platform_support'] as const;
 
@@ -52,6 +60,8 @@ export const PERMISSION_MATRIX = {
   'analytics.export': [O, A],
   'audit.view': [O, A],
   'ai.menu_import': [O, A, M],
+  /** Back office (D-68): expenses, suppliers, supplier bills, profit. */
+  'finance.manage': [O, A, M],
 } as const satisfies Record<string, readonly RoleKey[]>;
 
 export type Permission = keyof typeof PERMISSION_MATRIX;
@@ -64,7 +74,15 @@ export function defaultPermissions(role: RoleKey): Permission[] {
 /** Roles that act on every branch of the org. */
 export const ORG_WIDE_ROLES: readonly RoleKey[] = [O, A];
 
-const RANK: Record<RoleKey, number> = { org_owner: 5, org_admin: 4, branch_manager: 3, cashier: 2, waiter: 1, kitchen: 1, kitchen_device: 1 };
+const RANK: Record<RoleKey, number> = {
+  org_owner: 5,
+  org_admin: 4,
+  branch_manager: 3,
+  cashier: 2,
+  waiter: 1,
+  kitchen: 1,
+  kitchen_device: 1,
+};
 
 /** D-23: nobody can grant a role equal to or above their own (owners may add another owner or admin). */
 export function canGrantRole(granter: string, target: RoleKey): boolean {

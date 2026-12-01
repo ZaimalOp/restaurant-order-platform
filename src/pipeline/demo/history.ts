@@ -31,9 +31,25 @@ const HOURS = [3, 5, 5, 4, 5, 8, 8, 5, 4, 6, 7, 8, 11, 13, 12, 8, 4];
 
 /** What demo guests wrote. Demo restaurant only (rule 14). */
 const COMMENTS: Record<number, string[]> = {
-  5: ['Karak chai was perfect, as always.', 'Zinger was crispy and hot. Will come again.', 'Bohat acha khana, staff bhi bohat achay thay.', 'Ordering from the table was so easy.', 'Best nihari in Gulberg!', 'Quick service even on a busy night.'],
-  4: ['Good food, the fries could be crispier.', 'Nice place, a bit noisy on Friday night.', 'Biryani was tasty, slightly too spicy for my kids.', 'Khana acha tha, thora intezar karna para.'],
-  3: ['Food was fine but it took 30 minutes.', 'Burger was good, shake was too sweet.', 'AC was not working on the rooftop.'],
+  5: [
+    'Karak chai was perfect, as always.',
+    'Zinger was crispy and hot. Will come again.',
+    'Bohat acha khana, staff bhi bohat achay thay.',
+    'Ordering from the table was so easy.',
+    'Best nihari in Gulberg!',
+    'Quick service even on a busy night.',
+  ],
+  4: [
+    'Good food, the fries could be crispier.',
+    'Nice place, a bit noisy on Friday night.',
+    'Biryani was tasty, slightly too spicy for my kids.',
+    'Khana acha tha, thora intezar karna para.',
+  ],
+  3: [
+    'Food was fine but it took 30 minutes.',
+    'Burger was good, shake was too sweet.',
+    'AC was not working on the rooftop.',
+  ],
   2: ['Waited a long time for the bill.', 'Pasta was cold when it arrived.'],
 };
 
@@ -41,12 +57,16 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   assertDemo(ctx);
   const [menu, tables, { version, config }] = await Promise.all([currentMenu(ctx), listTables(ctx), getConfig(ctx)]);
   if (!menu || !tables.length) return { orders: 0 };
-  const waiters = [await memberWithRole(ctx.orgId, ctx.branchId, 'waiter', 0), await memberWithRole(ctx.orgId, ctx.branchId, 'waiter', 1)].filter((x) => x !== null);
+  const waiters = [
+    await memberWithRole(ctx.orgId, ctx.branchId, 'waiter', 0),
+    await memberWithRole(ctx.orgId, ctx.branchId, 'waiter', 1),
+  ].filter((x) => x !== null);
   const cashier = await memberWithRole(ctx.orgId, ctx.branchId, 'cashier');
   const today = businessDate(clock.now(), ctx.branch.businessDayStartsAt, ctx.branch.timezone);
   const rand = rng(parseInt(ctx.branchId.slice(0, 8), 16));
   const between = (a: number, b: number) => a + rand() * (b - a);
-  const weight = (i: SnapItem) => (i.tags.includes('bestseller') ? 4 : i.tags.includes('signature') ? 3 : i.tags.includes('chef_pick') ? 2 : 1);
+  const weight = (i: SnapItem) =>
+    i.tags.includes('bestseller') ? 4 : i.tags.includes('signature') ? 3 : i.tags.includes('chef_pick') ? 2 : 1;
   const pickItem = (hour: number): SnapItem => {
     const cats = new Map(menu.snapshot.categories.map((c) => [c.id, c]));
     const pool = menu.snapshot.items.filter((i) => {
@@ -76,7 +96,9 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   // Day 0 is today up to now, so "Today" is never empty in a pitch. Every visit is closed: tables stay free.
   for (let d = days; d >= 0; d--) {
     const date = addDays(today, -d);
-    const opening = new Date(businessDayStart(date, ctx.branch.businessDayStartsAt, ctx.branch.timezone).getTime() + 3 * 3_600_000);
+    const opening = new Date(
+      businessDayStart(date, ctx.branch.businessDayStartsAt, ctx.branch.timezone).getTime() + 3 * 3_600_000,
+    );
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
     const busy = weekday === 5 || weekday === 6 ? 1.45 : weekday === 0 ? 1.3 : 1;
     const visits = Math.round(tables.length * between(1.5, 2) * busy);
@@ -97,7 +119,15 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
       const hour = 8 + Math.floor(start / 3600);
       const rounds = rand() < 0.55 ? 1 : rand() < 0.75 ? 2 : 3;
       const evening = hour >= 18 && hour <= 22;
-      const lines: { id: string; unitPaisa: number; quantity: number; order: string; item: string; name: string; nameUr: string | null }[] = [];
+      const lines: {
+        id: string;
+        unitPaisa: number;
+        quantity: number;
+        order: string;
+        item: string;
+        name: string;
+        nameUr: string | null;
+      }[] = [];
       let t = opened;
       let last = opened;
       for (let r = 0; r < rounds; r++) {
@@ -113,17 +143,61 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
           const unit = v?.pricePaisa ?? item.pricePaisa;
           const id = randomUUID();
           total += unit * quantity;
-          I.push({ id, org_id: ctx.orgId, order_id: orderId, menu_item_id: item.id, variant_id: v?.id ?? null, name_en: item.nameEn, name_ur: item.nameUr, variant_name_en: v?.nameEn ?? null, unit_price_paisa: unit, quantity, station_id: item.stationId, sort_order: k });
-          if (!cancelled) lines.push({ id, unitPaisa: unit, quantity, order: orderId, item: id, name: v ? `${item.nameEn} · ${v.nameEn}` : item.nameEn, nameUr: item.nameUr });
+          I.push({
+            id,
+            org_id: ctx.orgId,
+            order_id: orderId,
+            menu_item_id: item.id,
+            variant_id: v?.id ?? null,
+            name_en: item.nameEn,
+            name_ur: item.nameUr,
+            variant_name_en: v?.nameEn ?? null,
+            unit_price_paisa: unit,
+            quantity,
+            station_id: item.stationId,
+            sort_order: k,
+          });
+          if (!cancelled)
+            lines.push({
+              id,
+              unitPaisa: unit,
+              quantity,
+              order: orderId,
+              item: id,
+              name: v ? `${item.nameEn} · ${v.nameEn}` : item.nameEn,
+              nameUr: item.nameUr,
+            });
         }
         const accept = between(20, evening ? 140 : 80);
         const cook = between(360, evening ? 1300 : 900);
         const serve = between(30, evening ? 200 : 120);
         const served = at(t, accept + cook + serve);
         O.push({
-          ...base, id: orderId, session_id: visitId, table_id: table.id, order_number: ++orderNo, business_date: date, source: qr ? 'guest_qr' : 'staff', placed_by_user_id: qr ? null : (waiters[0]?.userId ?? null),
-          status: cancelled ? 'CANCELLED' : 'SERVED', cancel_reason: cancelled ? ['Guest changed their mind', 'Item ran out', 'Wrong table'][Math.floor(rand() * 3)] : null, menu_version_id: menu.versionId, config_version: version,
-          idempotency_key: orderId, items_total_paisa: total, is_first: r === 0, submitted_at: t, accepted_at: cancelled ? null : at(t, accept), preparing_at: cancelled ? null : at(t, accept + 20), ready_at: cancelled ? null : at(t, accept + cook), served_at: cancelled ? null : served, cancelled_at: cancelled ? at(t, 90) : null, created_at: t, updated_at: served,
+          ...base,
+          id: orderId,
+          session_id: visitId,
+          table_id: table.id,
+          order_number: ++orderNo,
+          business_date: date,
+          source: qr ? 'guest_qr' : 'staff',
+          placed_by_user_id: qr ? null : (waiters[0]?.userId ?? null),
+          status: cancelled ? 'CANCELLED' : 'SERVED',
+          cancel_reason: cancelled
+            ? ['Guest changed their mind', 'Item ran out', 'Wrong table'][Math.floor(rand() * 3)]
+            : null,
+          menu_version_id: menu.versionId,
+          config_version: version,
+          idempotency_key: orderId,
+          items_total_paisa: total,
+          is_first: r === 0,
+          submitted_at: t,
+          accepted_at: cancelled ? null : at(t, accept),
+          preparing_at: cancelled ? null : at(t, accept + 20),
+          ready_at: cancelled ? null : at(t, accept + cook),
+          served_at: cancelled ? null : served,
+          cancelled_at: cancelled ? at(t, 90) : null,
+          created_at: t,
+          updated_at: served,
         });
         last = served;
         t = at(served, between(400, 1500));
@@ -133,8 +207,29 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         const ack = at(asked, between(15, evening ? 160 : 75));
         const rid = randomUUID();
         const who = waiters.length ? waiters[Math.floor(rand() * waiters.length)]!.userId : null;
-        R.push({ ...base, id: rid, session_id: visitId, table_id: table.id, type: ['call_waiter', 'water', 'cutlery', 'napkins'][Math.floor(rand() * 4)], status: 'completed', created_at: asked, acknowledged_at: ack, completed_at: at(ack, between(60, 240)) });
-        T.push({ ...base, type: 'service_request', ref_type: 'service_request', ref_id: rid, table_id: table.id, status: 'COMPLETED', assigned_to: who, accepted_at: ack, completed_at: at(ack, 120), created_at: asked });
+        R.push({
+          ...base,
+          id: rid,
+          session_id: visitId,
+          table_id: table.id,
+          type: ['call_waiter', 'water', 'cutlery', 'napkins'][Math.floor(rand() * 4)],
+          status: 'completed',
+          created_at: asked,
+          acknowledged_at: ack,
+          completed_at: at(ack, between(60, 240)),
+        });
+        T.push({
+          ...base,
+          type: 'service_request',
+          ref_type: 'service_request',
+          ref_id: rid,
+          table_id: table.id,
+          status: 'COMPLETED',
+          assigned_to: who,
+          accepted_at: ack,
+          completed_at: at(ack, 120),
+          created_at: asked,
+        });
       }
       const askedBill = at(last, between(300, 1800));
       const issued = at(askedBill, between(60, evening ? 300 : 180));
@@ -145,7 +240,21 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         ({ orderNo, billNo } = mark);
         continue;
       }
-      V.push({ ...base, id: visitId, table_id: table.id, status: 'CLOSED', opened_via: 'guest', config_version: version, guest_count: 1 + Math.floor(rand() * 5), bill_requested_at: askedBill, paid_at: paid, closed_at: closed, last_activity_at: closed, created_at: opened, updated_at: closed });
+      V.push({
+        ...base,
+        id: visitId,
+        table_id: table.id,
+        status: 'CLOSED',
+        opened_via: 'guest',
+        config_version: version,
+        guest_count: 1 + Math.floor(rand() * 5),
+        bill_requested_at: askedBill,
+        paid_at: paid,
+        closed_at: closed,
+        last_activity_at: closed,
+        created_at: opened,
+        updated_at: closed,
+      });
       if (!lines.length) continue;
       const billId = randomUUID();
       const m = rand();
@@ -154,13 +263,62 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         lines: lines.map((l) => ({ id: l.id, unitPaisa: l.unitPaisa, quantity: l.quantity })),
         adjustments: rand() < 0.06 ? [{ type: 'discount_percent' as const, value: 1000 }] : [],
         serviceChargeBps: config.billing.serviceCharge.enabled ? config.billing.serviceCharge.rateBps : 0,
-        tax: { rateBps: method === 'cash' ? 1600 : 800, inclusive: true, baseIncludesServiceCharge: false },
+        tax: { rateBps: method === 'cash' ? 1600 : 800, inclusive: false, baseIncludesServiceCharge: false },
         rounding: config.billing.rounding,
       };
       const r = calculateBill(input);
-      B.push({ ...base, id: billId, session_id: visitId, bill_number: ++billNo, business_date: date, status: 'PAID', mode: 'internal', subtotal_paisa: r.subtotalPaisa, discount_paisa: r.discountPaisa, service_charge_paisa: r.serviceChargePaisa, tax_paisa: r.taxPaisa, rounding_paisa: r.roundingPaisa, total_paisa: r.totalPaisa, paid_paisa: r.totalPaisa, tax_basis_method: method, calc_input: JSON.stringify({ ...input, taxIsIncluded: true }), receipt_token: randomToken(24), issued_at: issued, issued_by: cashier?.userId ?? null, paid_at: paid, created_at: issued, updated_at: paid });
-      lines.forEach((l, k) => L.push({ org_id: ctx.orgId, bill_id: billId, order_id: l.order, order_item_id: l.item, description_en: l.name, description_ur: l.nameUr, quantity: l.quantity, unit_price_paisa: l.unitPaisa, line_total_paisa: l.unitPaisa * l.quantity, sort_order: k }));
-      if (r.totalPaisa > 0) P.push({ ...base, bill_id: billId, method_type: method, amount_paisa: r.totalPaisa, status: 'SUCCEEDED', verified_by: cashier?.userId ?? null, verified_at: paid, verification_source: 'staff', idempotency_key: billId, created_at: issued, updated_at: paid });
+      B.push({
+        ...base,
+        id: billId,
+        session_id: visitId,
+        bill_number: ++billNo,
+        business_date: date,
+        status: 'PAID',
+        mode: 'internal',
+        subtotal_paisa: r.subtotalPaisa,
+        discount_paisa: r.discountPaisa,
+        service_charge_paisa: r.serviceChargePaisa,
+        tax_paisa: r.taxPaisa,
+        rounding_paisa: r.roundingPaisa,
+        total_paisa: r.totalPaisa,
+        paid_paisa: r.totalPaisa,
+        tax_basis_method: method,
+        calc_input: JSON.stringify({ ...input, taxIsIncluded: r.taxIsIncluded }),
+        receipt_token: randomToken(24),
+        issued_at: issued,
+        issued_by: cashier?.userId ?? null,
+        paid_at: paid,
+        created_at: issued,
+        updated_at: paid,
+      });
+      lines.forEach((l, k) =>
+        L.push({
+          org_id: ctx.orgId,
+          bill_id: billId,
+          order_id: l.order,
+          order_item_id: l.item,
+          description_en: l.name,
+          description_ur: l.nameUr,
+          quantity: l.quantity,
+          unit_price_paisa: l.unitPaisa,
+          line_total_paisa: l.unitPaisa * l.quantity,
+          sort_order: k,
+        }),
+      );
+      if (r.totalPaisa > 0)
+        P.push({
+          ...base,
+          bill_id: billId,
+          method_type: method,
+          amount_paisa: r.totalPaisa,
+          status: 'SUCCEEDED',
+          verified_by: cashier?.userId ?? null,
+          verified_at: paid,
+          verification_source: 'staff',
+          idempotency_key: billId,
+          created_at: issued,
+          updated_at: paid,
+        });
       if (rand() < 0.3) {
         const rating = rand() < 0.62 ? 5 : rand() < 0.65 ? 4 : rand() < 0.75 ? 3 : 2;
         const said = rand() < 0.45 ? COMMENTS[rating][Math.floor(rand() * COMMENTS[rating].length)] : null;
@@ -172,7 +330,8 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
 
   const sql = rawSql();
   const insert = async (table: string, rows: Record<string, unknown>[]) => {
-    for (let k = 0; k < rows.length; k += 400) await sql`insert into ${sql(table)} ${sql(rows.slice(k, k + 400) as never)}`;
+    for (let k = 0; k < rows.length; k += 400)
+      await sql`insert into ${sql(table)} ${sql(rows.slice(k, k + 400) as never)}`;
   };
   await insert('table_sessions', V);
   await insert('orders', O);

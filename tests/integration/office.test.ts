@@ -1,0 +1,257 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { addDays, businessDate, clock } from '@/core/time';
+import { profit } from '@/modules/analytics';
+import {
+  addExpense,
+  budgetUsedBps,
+  dueDates,
+  expenseCategoryList,
+  listExpenses,
+  postDueRecurring,
+  saveRecurring,
+  updateExpense,
+  voidExpense,
+} from '@/modules/expenses';
+import * as inv from '@/modules/inventory';
+import { toReorder, runningBalance } from '@/modules/inventory';
+import { issueBill, recordPayment } from '@/pipeline/billing';
+import { resolveGuest } from '@/pipeline/guest';
+import { ticketsOfOrder } from '@/modules/kitchen';
+import { ticketAction } from '@/pipeline/kitchen';
+import { placeOrder } from '@/pipeline/orders';
+import { markServed } from '@/pipeline/visits';
+import { drain, line, makeOrg, newKey, setConfig, type TestBranch } from '../fixtures/tenants';
+
+/** The back office (D-68): expenses, monthly bills, suppliers and their bills, counts, and profit. */
+let b: TestBranch;
+beforeEach(async () => {
+  b = (await makeOrg({ oneBranch: true, config: { session: { opening: 'guest_auto' } } })).one;
+});
+const owner = () => b.ctx();
+const todayOf = async () => {
+  const c = await owner();
+  return businessDate(clock.now(), c.branch.businessDayStartsAt, c.branch.timezone);
+};
+
+describe('expenses (D-68)', () => {
+  it('categories start from the presets; an expense is recorded once per key; a voided one leaves the totals', async () => {
+    const ctx = await owner();
+    const cats = await expenseCategoryList(ctx);
+    expect(cats.map((c) => c.presetKey)).toContain('rent');
+    expect((await expenseCategoryList(ctx)).length).toBe(cats.length); // no second copy
+    const rent = cats.find((c) => c.presetKey === 'rent')!;
+    const today = await todayOf();
+    const key = newKey();
+    const a = await addExpense(ctx, {
+      categoryId: rent.id,
+      amountPaisa: 25_000_000,
+      spentOn: today,
+      payWay: 'bank',
+      idempotencyKey: key,
+    });
+    const again = await addExpense(ctx, {
+      categoryId: rent.id,
+      amountPaisa: 25_000_000,
+      spentOn: today,
+      payWay: 'bank',
+      idempotencyKey: key,
+    });
+    expect(again.id).toBe(a.id);
+    expect((await listExpenses(ctx, today, today)).length).toBe(1);
+    await updateExpense(ctx, a.id, { categoryId: rent.id, amountPaisa: 24_000_000, spentOn: today, payWay: 'cash' });
+    expect((await profit(ctx, today, today)).totals.expensesPaisa).toBe(24_000_000);
+    await voidExpense(ctx, a.id, 'Entered twice');
+    expect((await profit(ctx, today, today)).totals.expensesPaisa).toBe(0);
+    await expect(voidExpense(ctx, a.id, 'again')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      addExpense(ctx, {
+        categoryId: rent.id,
+        amountPaisa: 100,
+        spentOn: addDays(today, 2),
+        payWay: 'cash',
+        idempotencyKey: newKey(),
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('a monthly bill posts on its day, this month and last, never before it starts, and only once', async () => {
+    expect(dueDates({ dayOfMonth: 5, startsOn: '2026-10-01' }, '2026-11-03')).toEqual(['2026-10-05']);
+    expect(dueDates({ dayOfMonth: 1, startsOn: '2026-11-02' }, '2026-12-02')).toEqual(['2026-12-01']);
+    expect(dueDates({ dayOfMonth: 1, startsOn: '2027-01-01' }, '2026-12-02')).toEqual([]);
+    const ctx = await owner();
+    const salaries = (await expenseCategoryList(ctx)).find((c) => c.presetKey === 'salaries')!;
+    const today = await todayOf();
+    await saveRecurring(ctx, {
+      categoryId: salaries.id,
+      amountPaisa: 50_000_000,
+      dayOfMonth: 1,
+      payWay: 'bank',
+      startsOn: addDays(today, -70),
+      active: true,
+    });
+    const first = await postDueRecurring(ctx);
+    expect(first).toBe(2);
+    expect(await postDueRecurring(ctx)).toBe(0);
+    expect(budgetUsedBps(5_000, 10_000)).toBe(5_000);
+  });
+});
+
+describe('suppliers and their bills (D-68)', () => {
+  async function setup() {
+    await setConfig(b, { inventory: { enabled: true } });
+    const ctx = await owner();
+    const chicken = await inv.saveStockItem(ctx, {
+      nameEn: 'Chicken',
+      unit: 'g',
+      costPer1000Paisa: 90_000,
+      lowAt: 2_000,
+    });
+    const supplier = await inv.saveSupplier(ctx, { name: 'Bilal Poultry', phone: '03001234567' });
+    return { ctx, chicken, supplier };
+  }
+  const level = async (id: string) => (await inv.stockOverview(await owner())).items.find((i) => i.id === id)!;
+
+  it('a bill brings stock in at its cost; what was not paid is owed until a payment; the server adds it up', async () => {
+    const { ctx, chicken, supplier } = await setup();
+    const today = await todayOf();
+    const key = newKey();
+    const bill = await inv.addPurchase(ctx, {
+      supplierId: supplier.id,
+      billNo: '881',
+      purchasedOn: today,
+      lines: [{ stockItemId: chicken.id, quantity: 10_000, costPaisa: 1_000_000 }],
+      paidPaisa: 400_000,
+      payWay: 'cash',
+      idempotencyKey: key,
+    });
+    expect(bill.totalPaisa).toBe(1_000_000);
+    expect(
+      (
+        await inv.addPurchase(ctx, {
+          supplierId: supplier.id,
+          purchasedOn: today,
+          lines: [{ stockItemId: chicken.id, quantity: 10_000, costPaisa: 1_000_000 }],
+          paidPaisa: 0,
+          idempotencyKey: key,
+        })
+      ).id,
+    ).toBe(bill.id);
+    expect((await level(chicken.id)).onHand).toBe(10_000);
+    expect((await level(chicken.id)).costPer1000Paisa).toBe(100_000); // Rs 10,000 for 10 kg
+    expect((await level(chicken.id)).supplierId).toBe(supplier.id); // became its usual supplier
+    expect((await inv.supplierBalances(ctx)).get(supplier.id)?.owedPaisa).toBe(600_000);
+    await inv.addSupplierPayment(ctx, {
+      supplierId: supplier.id,
+      amountPaisa: 500_000,
+      paidOn: today,
+      payWay: 'bank',
+      idempotencyKey: newKey(),
+    });
+    const statement = await inv.supplierStatement(ctx, supplier.id);
+    expect(statement.map((e) => e.balancePaisa)).toEqual([600_000, 100_000]);
+    // Without a supplier, a bill is paid in full; paying more than the bill is refused.
+    await expect(
+      inv.addPurchase(ctx, {
+        supplierId: supplier.id,
+        purchasedOn: today,
+        lines: [{ stockItemId: chicken.id, quantity: 1, costPaisa: 100 }],
+        paidPaisa: 200,
+        idempotencyKey: newKey(),
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    const cash = await inv.addPurchase(ctx, {
+      supplierId: null,
+      purchasedOn: today,
+      lines: [{ stockItemId: chicken.id, quantity: 1_000, costPaisa: 100_000 }],
+      paidPaisa: 0,
+      idempotencyKey: newKey(),
+    });
+    expect((await inv.listPurchases(ctx, today, today)).find((p) => p.id === cash.id)?.paidPaisa).toBe(100_000);
+  });
+
+  it('voiding a bill takes its stock back out and stops it counting towards what is owed', async () => {
+    const { ctx, chicken, supplier } = await setup();
+    const today = await todayOf();
+    const bill = await inv.addPurchase(ctx, {
+      supplierId: supplier.id,
+      purchasedOn: today,
+      lines: [{ stockItemId: chicken.id, quantity: 5_000, costPaisa: 500_000 }],
+      paidPaisa: 0,
+      idempotencyKey: newKey(),
+    });
+    await inv.voidPurchase(ctx, bill.id, 'Wrong supplier');
+    expect((await level(chicken.id)).onHand).toBe(0);
+    expect((await inv.supplierBalances(ctx)).get(supplier.id)?.owedPaisa ?? 0).toBe(0);
+    await expect(inv.voidPurchase(ctx, bill.id, 'again')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await profit(ctx, today, today)).totals.boughtPaisa).toBe(0);
+  });
+
+  it('a full count reports what went missing at cost; waste keeps its reason; the reorder list fills back to the level', async () => {
+    const { ctx, chicken } = await setup();
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'count', quantity: 5_000 });
+    const today = await todayOf();
+    const before = (await profit(ctx, today, today)).totals.countLossPaisa;
+    const [change] = await inv.countStock(ctx, [{ stockItemId: chicken.id, counted: 4_000 }], 'Night count');
+    expect(change).toMatchObject({ delta: -1_000, valuePaisa: -90_000 });
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'waste', quantity: 500, reason: 'expired' });
+    const p = await profit(ctx, today, today);
+    expect(p.totals.countLossPaisa - before).toBe(90_000);
+    expect(p.waste).toEqual([{ reason: 'expired', costPaisa: 45_000 }]);
+    const ledger = await inv.stockLedger(ctx, {
+      from: new Date(Date.now() - 3_600_000),
+      to: new Date(Date.now() + 3_600_000),
+      kinds: ['waste'],
+    });
+    expect(ledger.map((m) => m.reason)).toEqual(['expired']);
+    expect(toReorder(3_500, 10_000, 2_000)).toBe(6_500);
+    expect(toReorder(3_500, 0, 2_000)).toBe(500);
+    expect(toReorder(3_500, 0, 0)).toBe(0);
+    expect(runningBalance([{ owedPaisa: 5 }, { owedPaisa: -3 }]).map((x) => x.balancePaisa)).toEqual([5, 2]);
+  });
+});
+
+describe('profit (D-68)', () => {
+  it('sales leave out tax; stock used comes from the recipes; expenses come off; net = sales − used − expenses', async () => {
+    await setConfig(b, { inventory: { enabled: true } });
+    const ctx = await owner();
+    const chicken = await inv.saveStockItem(ctx, { nameEn: 'Chicken', unit: 'g', costPer1000Paisa: 100_000 });
+    await inv.saveRecipe(ctx, b.item.burger, [{ variantId: null, stockItemId: chicken.id, quantity: 200 }]);
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'count', quantity: 10_000 });
+    const s = await resolveGuest(b.tokens[0], 'p0');
+    const { visit, order } = await placeOrder(s.ctx, {
+      tableId: s.table.id,
+      input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 2)] },
+      source: 'guest_qr',
+      device: { hash: s.device, locale: 'en' },
+    });
+    await drain();
+    const k = await b.ctx('kitchen');
+    for (const t of await ticketsOfOrder(k, order.id))
+      for (const a of ['acknowledge', 'start', 'ready'] as const) await ticketAction(k, t.id, a);
+    await markServed(await b.ctx('waiter'), order.id);
+    const cashier = await b.ctx('cashier');
+    const bill = await issueBill(cashier, visit.id, 'cash');
+    await recordPayment(cashier, {
+      billId: bill.id,
+      method: 'cash',
+      amountPaisa: bill.totalPaisa,
+      idempotencyKey: newKey(),
+    });
+    const today = await todayOf();
+    const other = (await expenseCategoryList(ctx)).find((c) => c.presetKey === 'other')!;
+    await addExpense(ctx, {
+      categoryId: other.id,
+      amountPaisa: 10_000,
+      spentOn: today,
+      payWay: 'cash',
+      idempotencyKey: newKey(),
+    });
+    const p = await profit(ctx, today, today);
+    expect(p.totals.salesPaisa).toBe(bill.totalPaisa - bill.taxPaisa);
+    expect(p.totals.saleUsePaisa).toBe(40_000); // 400 g at Rs 1,000/kg
+    expect(p.totals.netProfitPaisa).toBe(p.totals.salesPaisa - p.totals.stockUsedPaisa - 10_000);
+    expect(p.days.find((d) => d.date === today)?.salesPaisa).toBe(p.totals.salesPaisa);
+    expect(p.categories.find((c) => c.id === other.id)?.totalPaisa).toBe(10_000);
+  });
+});

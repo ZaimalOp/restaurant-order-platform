@@ -4,8 +4,28 @@
  */
 const R = process.env.BOUNDARY_ROOT || 'src';
 // §3.4 read order with `platform` added on the left (D-10).
-const ORDER = ['platform', 'identity', 'config', 'menu', 'floor', 'session', 'ordering', 'kitchen', 'service', 'billing', 'payments'];
-const EXTRA = { ai: ['platform', 'config', 'menu'], loyalty: ['platform', 'config'], inventory: ['platform', 'config'], analytics: ORDER.concat(['ai', 'loyalty', 'inventory']), audit: [], notifications: [] };
+const ORDER = [
+  'platform',
+  'identity',
+  'config',
+  'menu',
+  'floor',
+  'session',
+  'ordering',
+  'kitchen',
+  'service',
+  'billing',
+  'payments',
+];
+const EXTRA = {
+  ai: ['platform', 'config', 'menu'],
+  loyalty: ['platform', 'config'],
+  inventory: ['platform', 'config'],
+  expenses: ['platform', 'config'],
+  analytics: ORDER.concat(['ai', 'loyalty', 'inventory', 'expenses']),
+  audit: [],
+  notifications: [],
+};
 const readable = (m) => (m in EXTRA ? EXTRA[m] : ORDER.slice(0, ORDER.indexOf(m)));
 
 const orderRules = [...ORDER, ...Object.keys(EXTRA)].map((m) => ({
@@ -26,7 +46,10 @@ module.exports = {
       comment: 'Other code imports a module only through index.ts (server) or client.ts (browser-safe).',
       severity: 'error',
       from: { path: `^${R}/modules/([^/]+)/` },
-      to: { path: `^${R}/modules/([^/]+)/`, pathNot: [`^${R}/modules/$1/`, `^${R}/modules/[^/]+/(index|client)[.]ts$`] },
+      to: {
+        path: `^${R}/modules/([^/]+)/`,
+        pathNot: [`^${R}/modules/$1/`, `^${R}/modules/[^/]+/(index|client)[.]ts$`],
+      },
     },
     {
       name: 'outside-public-api-only',
@@ -35,15 +58,33 @@ module.exports = {
       to: { path: `^${R}/modules/[^/]+/`, pathNot: `^${R}/modules/[^/]+/(index|client)[.]ts$` },
     },
     ...orderRules,
-    { name: 'core-imports-no-module', severity: 'error', from: { path: `^${R}/core/` }, to: { path: `^${R}/(modules|pipeline|app|surfaces|components|bootstrap)` } },
-    { name: 'modules-never-import-pipeline', severity: 'error', from: { path: `^${R}/modules/` }, to: { path: `^${R}/(pipeline|app|surfaces|bootstrap)` } },
-    { name: 'pipeline-never-imports-app', severity: 'error', from: { path: `^${R}/pipeline/` }, to: { path: `^${R}/(app|surfaces|components)` } },
+    {
+      name: 'core-imports-no-module',
+      severity: 'error',
+      from: { path: `^${R}/core/` },
+      to: { path: `^${R}/(modules|pipeline|app|surfaces|components|bootstrap)` },
+    },
+    {
+      name: 'modules-never-import-pipeline',
+      severity: 'error',
+      from: { path: `^${R}/modules/` },
+      to: { path: `^${R}/(pipeline|app|surfaces|bootstrap)` },
+    },
+    {
+      name: 'pipeline-never-imports-app',
+      severity: 'error',
+      from: { path: `^${R}/pipeline/` },
+      to: { path: `^${R}/(app|surfaces|components)` },
+    },
     {
       name: 'surfaces-stay-in-the-browser',
       comment: 'Client screens use client.ts entry points, core/client and components only.',
       severity: 'error',
       from: { path: `^${R}/(surfaces|components)/` },
-      to: { path: [`^${R}/modules/[^/]+/index[.]ts$`, `^${R}/(pipeline|bootstrap)`, SERVER_CORE], dependencyTypesNot: ['type-only'] },
+      to: {
+        path: [`^${R}/modules/[^/]+/index[.]ts$`, `^${R}/(pipeline|bootstrap)`, SERVER_CORE],
+        dependencyTypesNot: ['type-only'],
+      },
     },
     {
       name: 'guest-has-no-staff-code',
@@ -55,9 +96,17 @@ module.exports = {
       name: 'client-entry-has-no-server-code',
       severity: 'error',
       from: { path: `^${R}/modules/[^/]+/client[.]ts$` },
-      to: { path: [SERVER_CORE, `^${R}/modules/[^/]+/(repo|service|schema|handlers)[.]ts$`], dependencyTypesNot: ['type-only'] },
+      to: {
+        path: [SERVER_CORE, `^${R}/modules/[^/]+/(repo|service|schema|handlers)[.]ts$`],
+        dependencyTypesNot: ['type-only'],
+      },
     },
-    { name: 'no-circular', severity: 'error', from: {}, to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } } },
+    {
+      name: 'no-circular',
+      severity: 'error',
+      from: {},
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

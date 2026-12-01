@@ -29,7 +29,10 @@ test('a price change reaches guests only after publishing', async ({ browser, ba
   noErrors(m, g);
 });
 
-test('sold out in the kitchen shows on the phone at once, and an order for it is refused', async ({ browser, baseURL }) => {
+test('sold out in the kitchen shows on the phone at once, and an order for it is refused', async ({
+  browser,
+  baseURL,
+}) => {
   const k = await staff(browser, baseURL!, 'gulberg.kitchen', 'tablet');
   const g = await guest(browser, baseURL!, 'gulberg', '8');
   await addItem(g.page, 'Chicken Alfredo');
@@ -41,11 +44,16 @@ test('sold out in the kitchen shows on the phone at once, and an order for it is
   await g.page.getByRole('button', { name: 'Place order' }).click();
   await expect(g.page.getByRole('dialog').getByText('Sold out now')).toBeVisible();
   await k.page.getByRole('dialog').getByRole('switch', { name: 'Chicken Alfredo' }).click();
-  await expect(g.page.getByRole('button', { name: /^Chicken Alfredo/, includeHidden: true })).not.toContainText('Sold out');
+  await expect(g.page.getByRole('button', { name: /^Chicken Alfredo/, includeHidden: true })).not.toContainText(
+    'Sold out',
+  );
   noErrors(k, g);
 });
 
-test('kitchen removes an unavailable item; staff take an order; cash with change closes the table', async ({ browser, baseURL }) => {
+test('kitchen removes an unavailable item; staff take an order; cash with change closes the table', async ({
+  browser,
+  baseURL,
+}) => {
   const w = await staff(browser, baseURL!, 'gulberg.waiter2', 'phone');
   const k = await staff(browser, baseURL!, 'gulberg.kitchen', 'tablet');
   const c = await staff(browser, baseURL!, 'gulberg.cashier');
@@ -56,7 +64,10 @@ test('kitchen removes an unavailable item; staff take an order; cash with change
   await w.page.getByRole('button', { name: 'Take order' }).click();
   const pad = w.page.getByRole('dialog', { name: /Order for table R2/ });
   for (const name of ['Club Sandwich', 'Karak Chai']) {
-    await pad.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await pad
+      .getByRole('button', { name: new RegExp(`^${name}`) })
+      .first()
+      .click();
     await w.page.getByRole('dialog').last().getByRole('button', { name: /^Add/ }).click();
   }
   await pad.getByRole('button', { name: 'Send to kitchen' }).click();
@@ -65,7 +76,10 @@ test('kitchen removes an unavailable item; staff take an order; cash with change
   await k.page.goto('/app/demo-cafe/gulberg/kitchen');
   const ticket = k.page.getByRole('article', { name: /Table R2$/ }).filter({ hasText: 'Club Sandwich' });
   await ticket.getByRole('button', { name: /More for order/ }).click();
-  await k.page.getByRole('dialog').getByRole('button', { name: /Club Sandwich/ }).click();
+  await k.page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Club Sandwich/ })
+    .click();
   const confirm = k.page.getByRole('dialog').last();
   await confirm.getByRole('switch', { name: 'Also mark it as sold out' }).click();
   await confirm.getByRole('button', { name: 'Out of stock' }).click();
@@ -87,15 +101,30 @@ test('kitchen removes an unavailable item; staff take an order; cash with change
   await c.page.getByRole('dialog').getByLabel('Percent').last().fill('50');
   await c.page.getByRole('dialog').getByLabel('Reason').fill('Regular guest');
   await c.page.getByRole('dialog').getByRole('button', { name: 'Add discount' }).click();
-  await expect(c.page.getByRole('status').or(c.page.getByRole('alert')).filter({ hasText: /limit|allowed/i }).first()).toBeVisible();
+  await expect(
+    c.page
+      .getByRole('status')
+      .or(c.page.getByRole('alert'))
+      .filter({ hasText: /limit|allowed/i })
+      .first(),
+  ).toBeVisible();
   await c.page.getByRole('dialog').getByLabel('Percent').last().fill('10');
   await c.page.getByRole('dialog').getByRole('button', { name: 'Add discount' }).click();
   await expect(c.page.getByText('Discount 10%')).toBeVisible();
   await c.page.getByRole('button', { name: 'Issue bill' }).click();
-  // 240 - 24 = 216, service 10.80, rounded 227.
-  await expect(c.page.getByText('Rs 227').first()).toBeVisible();
+  // 240 - 24 = 216, service 10.80, cash tax 16% on top 34.56: 261.36, rounded 261. In late-night deal hours the
+  // chai costs less, so the total is worked out from the subtotal shown.
+  const subText = await c.page
+    .getByRole('term')
+    .filter({ hasText: /^Items$/ })
+    .first()
+    .locator('xpath=following-sibling::dd[1]')
+    .innerText();
+  const sub = Number(/([\d,]+)/.exec(subText)![1].replace(/,/g, ''));
+  const total = Math.round(sub * 0.9 * 1.21);
+  await expect(c.page.getByText(`Rs ${total}`).first()).toBeVisible();
   await c.page.getByLabel('Cash given').fill('500');
-  await expect(c.page.getByText('Rs 273')).toBeVisible();
+  await expect(c.page.getByText(`Rs ${500 - total}`)).toBeVisible();
   await c.page.getByRole('button', { name: 'Record payment' }).click();
   await expect(c.page.getByText('Payment recorded')).toBeVisible();
   await c.page.getByRole('button', { name: 'Close table' }).click();
@@ -113,13 +142,25 @@ test('kitchen tickets print: by hand, as a marked reprint, and on arrival', asyn
     expect(res.ok(), `${op} ${res.status()}`).toBeTruthy();
     return ((await res.json()) as { data: Record<string, unknown> }).data;
   };
-  const settings = (await (await m.ctx.request.get(`${api}/settings.get`)).json()) as { data: { config: { kitchen: Record<string, unknown> } } };
+  const settings = (await (await m.ctx.request.get(`${api}/settings.get`)).json()) as {
+    data: { config: { kitchen: Record<string, unknown> } };
+  };
   const kitchenConfig = settings.data.config.kitchen;
-  const menu = (await (await w.ctx.request.get(`${api}/menu.current`)).json()) as { data: { menu: { items: { id: string; nameEn: string; pricePaisa: number }[] } } };
-  const tables = (await (await m.ctx.request.get(`${api}/tables.list`)).json()) as { data: { tables: { id: string; label: string }[] } };
+  const menu = (await (await w.ctx.request.get(`${api}/menu.current`)).json()) as {
+    data: { menu: { items: { id: string; nameEn: string; pricePaisa: number }[] } };
+  };
+  const tables = (await (await m.ctx.request.get(`${api}/tables.list`)).json()) as {
+    data: { tables: { id: string; label: string }[] };
+  };
   const biryani = menu.data.menu.items.find((i) => i.nameEn === 'Chicken Biryani')!;
   const table = tables.data.tables.find((t) => t.label === 'R3')!;
-  const order = () => post(w, 'order.create', { tableId: table.id, idempotencyKey: `print-${Date.now()}-${Math.round(Math.random() * 1e6)}`, lines: [{ itemId: biryani.id, quantity: 2, optionIds: [], seenUnitPaisa: biryani.pricePaisa, note: 'no raita' }], note: null });
+  const order = () =>
+    post(w, 'order.create', {
+      tableId: table.id,
+      idempotencyKey: `print-${Date.now()}-${Math.round(Math.random() * 1e6)}`,
+      lines: [{ itemId: biryani.id, quantity: 2, optionIds: [], seenUnitPaisa: biryani.pricePaisa, note: 'no raita' }],
+      note: null,
+    });
 
   // The real print dialog cannot open in a test: record what the hidden frame would have printed.
   await k.ctx.addInitScript(() => {
@@ -130,13 +171,19 @@ test('kitchen tickets print: by hand, as a marked reprint, and on arrival', asyn
   });
   const printed = () => k.page.evaluate(() => (window as unknown as { __printed?: string[] }).__printed ?? []);
 
-  await post(m, 'settings.save', { section: 'kitchen', value: { ...kitchenConfig, print: { enabled: true, autoPrintOnSubmit: false, paperWidthMm: 80 } } });
+  await post(m, 'settings.save', {
+    section: 'kitchen',
+    value: { ...kitchenConfig, print: { enabled: true, autoPrintOnSubmit: false, paperWidthMm: 80 } },
+  });
   await order();
   await k.page.goto('/app/demo-cafe/gulberg/kitchen');
   const ticket = k.page.getByRole('article', { name: /Table R3$/ }).first();
   for (let n = 1; n <= 2; n++) {
     await ticket.getByRole('button', { name: /More for order/ }).click();
-    await k.page.getByRole('dialog').getByRole('button', { name: /Print ticket/ }).click();
+    await k.page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Print ticket/ })
+      .click();
     await expect.poll(async () => (await printed()).length).toBe(n);
     await expect(k.page.getByRole('dialog')).toBeHidden();
   }
@@ -147,7 +194,10 @@ test('kitchen tickets print: by hand, as a marked reprint, and on arrival', asyn
   expect(first).not.toContain('REPRINT');
   expect(second).toContain('REPRINT');
 
-  await post(m, 'settings.save', { section: 'kitchen', value: { ...kitchenConfig, print: { enabled: true, autoPrintOnSubmit: true, paperWidthMm: 58 } } });
+  await post(m, 'settings.save', {
+    section: 'kitchen',
+    value: { ...kitchenConfig, print: { enabled: true, autoPrintOnSubmit: true, paperWidthMm: 58 } },
+  });
   await k.page.reload();
   await expect(k.page.getByRole('article', { name: /Table R3$/ }).first()).toBeVisible();
   await k.page.waitForTimeout(1500);
@@ -161,8 +211,14 @@ test('kitchen tickets print: by hand, as a marked reprint, and on arrival', asyn
 test('guest in Urdu: right to left, item names in Urdu, order goes through', async ({ browser, baseURL }) => {
   const g = await guest(browser, baseURL!, 'dha', '3', 'ur');
   await expect(g.page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await g.page.getByRole('button', { name: /^کڑک چائے/ }).first().click();
-  await g.page.getByRole('dialog').getByRole('button', { name: /^ڈالیں/ }).click();
+  await g.page
+    .getByRole('button', { name: /^کڑک چائے/ })
+    .first()
+    .click();
+  await g.page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^ڈالیں/ })
+    .click();
   await g.page.getByRole('button', { name: /ٹوکری دیکھیں/ }).click();
   await g.page.getByRole('dialog').getByRole('button', { name: 'آرڈر کریں' }).click();
   await expect(g.page.getByText(/آرڈر .*\d/).first()).toBeVisible();
@@ -206,7 +262,8 @@ test('people see only their own screens', async ({ browser, baseURL }) => {
   const w = await staff(browser, baseURL!, 'gulberg.waiter1');
   await w.page.goto('/app/demo-cafe/gulberg/cashier');
   await expect(w.page.getByText('You do not have access to this screen')).toBeVisible();
-  for (const op of ['platform.orgs', 'platform.dashboard', 'platform.me']) expect((await w.ctx.request.get(`/api/platform/${op}`)).status(), op).toBe(404);
+  for (const op of ['platform.orgs', 'platform.dashboard', 'platform.me'])
+    expect((await w.ctx.request.get(`/api/platform/${op}`)).status(), op).toBe(404);
   for (const path of ['/app/demo-cafe/dha/waiter', '/platform', '/app/no-such-place/x/kitchen']) {
     await w.page.goto(path);
     await expect(w.page.getByText('This page does not exist')).toBeVisible();
@@ -233,7 +290,10 @@ test('lost connection is shown to the guest, and the page recovers', async ({ br
 test('founder: wizard creates a restaurant that goes live', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
   await setLang(ctx, baseURL!, 'en');
-  const res = await ctx.request.post('/api/auth/login', { data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD }, headers: { origin: baseURL! } });
+  const res = await ctx.request.post('/api/auth/login', {
+    data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD },
+    headers: { origin: baseURL! },
+  });
   expect(res.ok()).toBeTruthy();
   const p = await ctx.newPage();
   await p.goto('/platform/create');
@@ -268,7 +328,10 @@ test('founder: wizard creates a restaurant that goes live', async ({ browser, ba
 
   // The new owner can log in, and sees nothing of the demo restaurant.
   const ownerCtx = await browser.newContext({ baseURL });
-  const login = await ownerCtx.request.post('/api/auth/login', { data: { email: 'owner.test@example.local', password: 'a-long-test-password' }, headers: { origin: baseURL! } });
+  const login = await ownerCtx.request.post('/api/auth/login', {
+    data: { email: 'owner.test@example.local', password: 'a-long-test-password' },
+    headers: { origin: baseURL! },
+  });
   expect(login.ok()).toBeTruthy();
   const op = await ownerCtx.newPage();
   await op.goto('/app');
@@ -323,4 +386,39 @@ test('marketing pages are static, bilingual and honest', async ({ page }) => {
   await expect(page.getByText('Draft for legal review')).toBeVisible();
   await page.goto('/no-such-page');
   await expect(page.getByText('This page does not exist')).toBeVisible();
+});
+
+test('the owner records an expense and a supplier bill, and the back office adds them up', async ({
+  browser,
+  baseURL,
+}) => {
+  const o = await staff(browser, baseURL!, 'owner');
+  const base = '/app/demo-cafe/gulberg/office';
+  await o.page.goto(`${base}/expenses`);
+  await o.page.getByRole('button', { name: 'Add expense' }).first().click();
+  const d = o.page.getByRole('dialog');
+  await d.getByLabel('Category').selectOption({ label: 'Repairs and maintenance' });
+  await d.getByLabel('Amount').fill('4321');
+  await d.getByLabel('Paid to').fill('E2E plumber');
+  await d.getByRole('button', { name: 'Save' }).click();
+  await expect(o.page.getByRole('cell', { name: 'E2E plumber' })).toBeVisible();
+  await expect(o.page.getByText('Rs 4,321').first()).toBeVisible();
+
+  // A delivery on credit: stock goes up and the supplier is owed the rest.
+  await o.page.goto(`${base}/bills`);
+  await o.page.getByRole('button', { name: 'New supplier bill' }).first().click();
+  const bill = o.page.getByRole('dialog');
+  await bill.getByLabel('Supplier').selectOption({ label: 'Bilal Poultry' });
+  await bill.getByLabel('Item').selectOption({ label: 'Chicken thigh' });
+  await bill.getByLabel(/^Quantity/).fill('5');
+  await bill.getByLabel('Cost of this line').fill('5000');
+  await bill.getByLabel('Paid now').fill('2000');
+  await bill.getByRole('button', { name: /Save bill/ }).click();
+  await expect(o.page.getByText('Bill saved. Stock is updated.')).toBeVisible();
+  await expect(o.page.getByText('Owe Rs 3,000').first()).toBeVisible();
+
+  await o.page.goto(`${base}/overview`);
+  await expect(o.page.getByRole('heading', { name: 'Profit and loss' })).toBeVisible();
+  await expect(o.page.getByText('Net profit').first()).toBeVisible();
+  noErrors(o);
 });

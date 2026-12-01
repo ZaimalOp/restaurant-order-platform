@@ -1,3 +1,4 @@
 export * from './client';
 export * from './service';
-export { STOCK_MOVES, STOCK_UNITS } from './schema';
+export * from './purchasing';
+export { STOCK_MOVES, STOCK_UNITS, SUPPLIER_PAY_WAYS, WASTE_REASONS } from './schema';

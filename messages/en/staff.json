@@ -14,7 +14,16 @@
   "noRestaurants": "Your account is not linked to a restaurant yet. Ask your manager.",
   "chooseBranch": "Choose a branch",
   "branch": "Branch",
-  "nav": { "kitchen": "Kitchen", "waiter": "Waiter", "cashier": "Cashier", "floor": "Floor", "admin": "Branch", "orgAdmin": "Restaurant", "reports": "Reports" },
+  "nav": {
+    "kitchen": "Kitchen",
+    "waiter": "Waiter",
+    "cashier": "Cashier",
+    "floor": "Floor",
+    "admin": "Branch",
+    "orgAdmin": "Restaurant",
+    "reports": "Reports",
+    "office": "Back office"
+  },
   "live": "Live",
   "reconnecting": "Reconnecting",
   "polling": "Live updates paused — refreshing every 5 s",

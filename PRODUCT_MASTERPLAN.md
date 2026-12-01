@@ -1470,6 +1470,7 @@ Legend: ● = granted. Org owner and org admin act on all branches; other roles 
 | `analytics.export` | ● | ● | | | | | |
 | `audit.view` | ● | ● | | | | | |
 | `ai.menu_import` | ● | ● | ● | | | | |
+| `finance.manage` | ● | ● | ● | | | | |
 
 ---
 

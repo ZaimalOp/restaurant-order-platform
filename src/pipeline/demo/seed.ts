@@ -11,7 +11,16 @@ import { requireBranch, type BranchContext, type TenantContext } from '@/core/te
 import { saveFaqTx } from '@/modules/ai';
 import { createTableTx, ensureTakeawayPoint, saveAreaTx } from '@/modules/floor';
 import { memberWithRole, provisionStaff, seedRoles } from '@/modules/identity';
-import { saveCategoryTx, saveDealTx, saveGroupTx, saveItemTx, saveOverrideTx, saveStationTx, setPairingsTx, setRouteTx } from '@/modules/menu';
+import {
+  saveCategoryTx,
+  saveDealTx,
+  saveGroupTx,
+  saveItemTx,
+  saveOverrideTx,
+  saveStationTx,
+  setPairingsTx,
+  setRouteTx,
+} from '@/modules/menu';
 import { savePaymentMethod, saveTaxProfile } from '@/modules/config';
 import { setPresence } from '@/modules/service';
 import { findOrg, findOrgBySlug, insertBranch, insertOrg, toBranchRef, updateBranding } from '@/modules/platform';
@@ -21,6 +30,7 @@ import { patchBranchConfig, publishMenu } from '../setup';
 import { writeArt, writeDemoPaymentQr, writeLogo } from './art';
 import { DEALS, FAQ, GROUPS, MENU, PAIRS, RECIPES, STOCK } from './data';
 import { seedHistory } from './history';
+import { seedBackOffice } from './office';
 
 export const DEMO_SLUG = 'demo-cafe';
 export const DEMO_BRANCHES = ['gulberg', 'dha'] as const;
@@ -31,8 +41,13 @@ export function demoId(key: string): string {
   const h = createHash('sha256').update(`demo:${key}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-export const demoQrToken = (branch: string, table: string): string => `demo${hmac(env().GUEST_COOKIE_SECRET, `demo-qr:${branch}:${table}`).slice(0, 24)}`;
-export const demoPassword = (): string => `demo-${hmac(env().GUEST_COOKIE_SECRET, 'demo-password').replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase()}`;
+export const demoQrToken = (branch: string, table: string): string =>
+  `demo${hmac(env().GUEST_COOKIE_SECRET, `demo-qr:${branch}:${table}`).slice(0, 24)}`;
+export const demoPassword = (): string =>
+  `demo-${hmac(env().GUEST_COOKIE_SECRET, 'demo-password')
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(0, 8)
+    .toLowerCase()}`;
 
 const ORG_ID = demoId('org');
 
@@ -82,22 +97,65 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
   await wipeDemo();
   await ensureLogins();
   const art = new Map<string, string>();
-  for (const c of MENU) for (const it of c.items) art.set(it.key, (it.photo ? art.get(it.photo) : undefined) ?? (await writeArt(ORG_ID, it.key, ...it.art)));
+  for (const c of MENU)
+    for (const it of c.items)
+      art.set(it.key, (it.photo ? art.get(it.photo) : undefined) ?? (await writeArt(ORG_ID, it.key, ...it.art)));
   const logo = await writeLogo(ORG_ID);
-  const payQr = await writeDemoPaymentQr(ORG_ID, await QRCode.toDataURL('DEMO - DO NOT PAY', { width: 640, margin: 1 }));
+  const payQr = await writeDemoPaymentQr(
+    ORG_ID,
+    await QRCode.toDataURL('DEMO - DO NOT PAY', { width: 640, margin: 1 }),
+  );
 
   const items = new Map<string, string>();
   await withTx(async (tx) => {
-    const org = await insertOrg(tx, { id: ORG_ID, slug: DEMO_SLUG, name: 'Demo Café', planCode: 'demo', isDemo: true, status: 'active', brandColor: '#0b6e6e' });
+    const org = await insertOrg(tx, {
+      id: ORG_ID,
+      slug: DEMO_SLUG,
+      name: 'Demo Café',
+      planCode: 'demo',
+      isDemo: true,
+      status: 'active',
+      brandColor: '#0b6e6e',
+    });
     await seedRoles(tx, org.id);
-    const ctx: TenantContext = { orgId: org.id, org: { id: org.id, slug: org.slug, name: org.name, status: org.status, isDemo: true }, branchId: null, branch: null, actor: { type: 'platform', ...FOUNDER }, permissions: new Set(), requestId: 'seed', cache: new Map() };
+    const ctx: TenantContext = {
+      orgId: org.id,
+      org: { id: org.id, slug: org.slug, name: org.name, status: org.status, isDemo: true },
+      branchId: null,
+      branch: null,
+      actor: { type: 'platform', ...FOUNDER },
+      permissions: new Set(),
+      requestId: 'seed',
+      cache: new Map(),
+    };
     await updateBranding(tx, ctx, { logoPath: logo });
 
     const categories = new Map<string, string>();
-    for (const [n, c] of MENU.entries()) categories.set(c.key, (await saveCategoryTx(tx, ctx, { nameEn: c.en, nameUr: c.ur, sortOrder: n, schedule: c.schedule ?? null })).id);
+    for (const [n, c] of MENU.entries())
+      categories.set(
+        c.key,
+        (await saveCategoryTx(tx, ctx, { nameEn: c.en, nameUr: c.ur, sortOrder: n, schedule: c.schedule ?? null })).id,
+      );
     const groups = new Map<string, string>();
     for (const g of GROUPS) {
-      const row = await saveGroupTx(tx, ctx, { nameEn: g.en, nameUr: g.ur, minSelect: g.min, maxSelect: g.max, required: g.required, options: g.options.map(([en, ur, price, isDefault]) => ({ nameEn: en, nameUr: ur, priceDeltaPaisa: price * 100, isDefault })) }, new Date());
+      const row = await saveGroupTx(
+        tx,
+        ctx,
+        {
+          nameEn: g.en,
+          nameUr: g.ur,
+          minSelect: g.min,
+          maxSelect: g.max,
+          required: g.required,
+          options: g.options.map(([en, ur, price, isDefault]) => ({
+            nameEn: en,
+            nameUr: ur,
+            priceDeltaPaisa: price * 100,
+            isDefault,
+          })),
+        },
+        new Date(),
+      );
       groups.set(g.key, row.id);
     }
     let sort = 0;
@@ -123,7 +181,12 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
             aliases: it.aliases ?? [],
             prepMinutesEstimate: it.prep ?? null,
             sortOrder: sort++,
-            variants: (it.sizes ?? []).map(([en, ur, price], n) => ({ nameEn: en, nameUr: ur, pricePaisa: price * 100, isDefault: n === 0 })),
+            variants: (it.sizes ?? []).map(([en, ur, price], n) => ({
+              nameEn: en,
+              nameUr: ur,
+              pricePaisa: price * 100,
+              isDefault: n === 0,
+            })),
             modifierGroupIds: (it.groups ?? []).map((g) => groups.get(g)!),
           },
           new Date(),
@@ -131,14 +194,32 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         items.set(it.key, row.id);
       }
     }
-    for (const [key, pairs] of Object.entries(PAIRS)) await setPairingsTx(tx, ctx, items.get(key)!, pairs.map((p) => items.get(p)!));
+    for (const [key, pairs] of Object.entries(PAIRS))
+      await setPairingsTx(
+        tx,
+        ctx,
+        items.get(key)!,
+        pairs.map((p) => items.get(p)!),
+      );
     for (const x of DEALS) {
-      await saveDealTx(tx, ctx, { nameEn: x.en, nameUr: x.ur, rateBps: x.rateBps, days: x.days, fromTime: x.from, toTime: x.to, active: true, itemIds: x.items.map((k) => items.get(k)!), categoryIds: x.categories.map((k) => categories.get(k)!) });
+      await saveDealTx(tx, ctx, {
+        nameEn: x.en,
+        nameUr: x.ur,
+        rateBps: x.rateBps,
+        days: x.days,
+        fromTime: x.from,
+        toTime: x.to,
+        active: true,
+        itemIds: x.items.map((k) => items.get(k)!),
+        categoryIds: x.categories.map((k) => categories.get(k)!),
+      });
     }
 
     for (const b of DEMO_BRANCHES) {
       const config = applyPatch(DEFAULT_BRANCH_CONFIG, {
-        hours: Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, [{ open: '08:00', close: '01:00' }]])) as never,
+        hours: Object.fromEntries(
+          ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, [{ open: '08:00', close: '01:00' }]]),
+        ) as never,
         billing: { serviceCharge: { enabled: true, rateBps: 500, labelEn: 'Service charge', labelUr: 'سروس چارج' } },
         service: { assignmentMode: 'broadcast' },
         // A real restaurant pastes its own Google review link; the demo points at Google's help pages instead (D-57).
@@ -147,47 +228,150 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         takeaway: { enabled: true, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
         inventory: { enabled: true, autoSoldOut: true },
       });
-      const branch = await insertBranch(tx, { id: demoId(`branch:${b}`), orgId: org.id, slug: b, name: b === 'gulberg' ? 'Gulberg' : 'DHA', address: b === 'gulberg' ? 'Main Boulevard, Gulberg III, Lahore' : 'Phase 6, DHA, Lahore' });
-      const bctx: BranchContext = requireBranch({ ...ctx, branchId: branch.id, branch: toBranchRef(branch), cache: new Map() });
+      const branch = await insertBranch(tx, {
+        id: demoId(`branch:${b}`),
+        orgId: org.id,
+        slug: b,
+        name: b === 'gulberg' ? 'Gulberg' : 'DHA',
+        address: b === 'gulberg' ? 'Main Boulevard, Gulberg III, Lahore' : 'Phase 6, DHA, Lahore',
+      });
+      const bctx: BranchContext = requireBranch({
+        ...ctx,
+        branchId: branch.id,
+        branch: toBranchRef(branch),
+        cache: new Map(),
+      });
       await createDefaultConfig(tx, bctx, config);
       const kitchen = await saveStationTx(tx, bctx, { name: 'Kitchen', isDefault: true, sortOrder: 0 });
       const bar = await saveStationTx(tx, bctx, { name: 'Beverages', sortOrder: 1 });
-      for (const c of MENU) await setRouteTx(tx, bctx, { categoryId: categories.get(c.key)!, stationId: c.station === 'Kitchen' ? kitchen.id : bar.id });
-      const areas = b === 'gulberg' ? [{ en: 'Ground floor', ur: 'گراؤنڈ فلور', prefix: '', count: 8 }, { en: 'Rooftop', ur: 'چھت', prefix: 'R', count: 6 }] : [{ en: 'Main hall', ur: 'مین ہال', prefix: '', count: 10 }];
+      for (const c of MENU)
+        await setRouteTx(tx, bctx, {
+          categoryId: categories.get(c.key)!,
+          stationId: c.station === 'Kitchen' ? kitchen.id : bar.id,
+        });
+      const areas =
+        b === 'gulberg'
+          ? [
+              { en: 'Ground floor', ur: 'گراؤنڈ فلور', prefix: '', count: 8 },
+              { en: 'Rooftop', ur: 'چھت', prefix: 'R', count: 6 },
+            ]
+          : [{ en: 'Main hall', ur: 'مین ہال', prefix: '', count: 10 }];
       let k = 0;
       for (const [n, a] of areas.entries()) {
         const area = await saveAreaTx(tx, bctx, { nameEn: a.en, nameUr: a.ur, sortOrder: n });
         for (let x = 1; x <= a.count; x++) {
           const label = `${a.prefix}${x}`;
-          await createTableTx(tx, bctx, { id: demoId(`table:${b}:${label}`), areaId: area.id, label, seats: a.prefix ? 4 : x % 3 === 0 ? 6 : 4, sortOrder: k++, token: demoQrToken(b, label) });
+          await createTableTx(tx, bctx, {
+            id: demoId(`table:${b}:${label}`),
+            areaId: area.id,
+            label,
+            seats: a.prefix ? 4 : x % 3 === 0 ? 6 : 4,
+            sortOrder: k++,
+            token: demoQrToken(b, label),
+          });
         }
       }
     }
-    for (const p of DEMO_STAFF) await provisionStaff(tx, org.id, { displayName: p.name, roleKey: p.role, branchId: p.branch ? demoId(`branch:${p.branch}`) : null, email: emailOf(p), username: p.username, password: demoPassword(), pin: p.role === 'cashier' || p.role === 'branch_manager' ? '1234' : null }, null);
-    for (const f of FAQ) await saveFaqTx(tx, ctx, { questionEn: f.q, answerEn: f.a, questionUr: f.qUr, answerUr: f.aUr, tags: f.tags });
+    for (const p of DEMO_STAFF)
+      await provisionStaff(
+        tx,
+        org.id,
+        {
+          displayName: p.name,
+          roleKey: p.role,
+          branchId: p.branch ? demoId(`branch:${p.branch}`) : null,
+          email: emailOf(p),
+          username: p.username,
+          password: demoPassword(),
+          pin: p.role === 'cashier' || p.role === 'branch_manager' ? '1234' : null,
+        },
+        null,
+      );
+    for (const f of FAQ)
+      await saveFaqTx(tx, ctx, { questionEn: f.q, answerEn: f.a, questionUr: f.qUr, answerUr: f.aUr, tags: f.tags });
   });
 
   const stockIds = new Map<string, string>();
   for (const b of DEMO_BRANCHES) {
     const ctx = requireBranch(await platformContext(FOUNDER, ORG_ID, demoId(`branch:${b}`), { requestId: 'seed' }));
     const { qr, provider, tax } = await withTx(async (tx) => ({
-      qr: await savePaymentMethod(tx, ctx, { methodType: 'static_qr', labelEn: 'Our payment QR', labelUr: 'ہمارا ادائیگی QR', enabled: true, details: { accountTitle: 'DEMO CAFÉ — DO NOT PAY', displayId: 'DEMO', qrImagePath: payQr }, sortOrder: 2 }),
-      provider: await savePaymentMethod(tx, ctx, { methodType: 'provider', labelEn: 'Pay online (demo)', labelUr: 'آن لائن ادائیگی (ڈیمو)', providerKey: 'mock', enabled: true, sortOrder: 3 }),
-      tax: await saveTaxProfile(tx, ctx, { name: 'Sales tax (demo rates)', rules: { ratesBps: { default: 1600, card_counter: 800, static_qr: 800, provider: 800 }, inclusive: true, baseIncludesServiceCharge: false } }),
+      qr: await savePaymentMethod(tx, ctx, {
+        methodType: 'static_qr',
+        labelEn: 'Our payment QR',
+        labelUr: 'ہمارا ادائیگی QR',
+        enabled: true,
+        details: { accountTitle: 'DEMO CAFÉ — DO NOT PAY', displayId: 'DEMO', qrImagePath: payQr },
+        sortOrder: 2,
+      }),
+      provider: await savePaymentMethod(tx, ctx, {
+        methodType: 'provider',
+        labelEn: 'Pay online (demo)',
+        labelUr: 'آن لائن ادائیگی (ڈیمو)',
+        providerKey: 'mock',
+        enabled: true,
+        sortOrder: 3,
+      }),
+      tax: await saveTaxProfile(tx, ctx, {
+        name: 'Sales tax (demo rates)',
+        rules: {
+          ratesBps: { default: 1600, card_counter: 800, static_qr: 800, provider: 800 },
+          inclusive: false,
+          baseIncludesServiceCharge: false,
+        },
+      }),
     }));
     // Stock (D-62): ingredients and recipes once for the restaurant, a count in every branch.
     const inv = await import('@/modules/inventory');
     if (!stockIds.size) {
-      for (const x of STOCK) stockIds.set(x.key, (await inv.saveStockItem(ctx, { nameEn: x.en, nameUr: x.ur, unit: x.unit, costPer1000Paisa: x.cost * 100, lowAt: x.lowAt })).id);
-      for (const [dish, lines] of Object.entries(RECIPES)) await inv.saveRecipe(ctx, items.get(dish)!, lines.map(([k, q]) => ({ variantId: null, stockItemId: stockIds.get(k)!, quantity: q })));
+      for (const x of STOCK)
+        stockIds.set(
+          x.key,
+          (
+            await inv.saveStockItem(ctx, {
+              nameEn: x.en,
+              nameUr: x.ur,
+              unit: x.unit,
+              costPer1000Paisa: x.cost * 100,
+              lowAt: x.lowAt,
+            })
+          ).id,
+        );
+      for (const [dish, lines] of Object.entries(RECIPES))
+        await inv.saveRecipe(
+          ctx,
+          items.get(dish)!,
+          lines.map(([k, q]) => ({ variantId: null, stockItemId: stockIds.get(k)!, quantity: q })),
+        );
     }
     for (const x of STOCK) {
-      await inv.saveStockItem(ctx, { id: stockIds.get(x.key)!, nameEn: x.en, nameUr: x.ur, unit: x.unit, costPer1000Paisa: x.cost * 100, lowAt: x.lowAt });
-      await inv.moveStock(ctx, { stockItemId: stockIds.get(x.key)!, kind: 'count', quantity: x.onHand, note: 'Opening count' });
+      await inv.saveStockItem(ctx, {
+        id: stockIds.get(x.key)!,
+        nameEn: x.en,
+        nameUr: x.ur,
+        unit: x.unit,
+        costPer1000Paisa: x.cost * 100,
+        lowAt: x.lowAt,
+      });
+      await inv.moveStock(ctx, {
+        stockItemId: stockIds.get(x.key)!,
+        kind: 'count',
+        quantity: x.onHand,
+        note: 'Opening count',
+      });
     }
     // A takeaway counter with a fixed link, so the pitch can show it (D-60).
     await ensureTakeawayPoint(ctx, { tableId: demoId(`table:${b}:takeaway`), token: demoQrToken(b, 'takeaway') });
-    await patchBranchConfig(ctx, { payments: { methods: [{ type: 'cash' }, { type: 'card_counter' }, { type: 'static_qr', configId: qr.id }, ...(b === 'gulberg' ? [{ type: 'provider' as const, configId: provider.id }] : [])] }, billing: { taxProfileId: tax.id } });
+    await patchBranchConfig(ctx, {
+      payments: {
+        methods: [
+          { type: 'cash' },
+          { type: 'card_counter' },
+          { type: 'static_qr', configId: qr.id },
+          ...(b === 'gulberg' ? [{ type: 'provider' as const, configId: provider.id }] : []),
+        ],
+      },
+      billing: { taxProfileId: tax.id },
+    });
     // DHA shows that a branch can differ: one price and one hidden item.
     if (b === 'dha') {
       await withTx(async (tx) => {
@@ -195,13 +379,26 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
         await saveOverrideTx(tx, ctx, { itemId: items.get('nihari')!, pricePaisa: null, hidden: true });
       });
     }
-    await publishMenu(requireBranch(await platformContext(FOUNDER, ORG_ID, demoId(`branch:${b}`), { requestId: 'seed' })));
-    if (opts.history !== false) await seedHistory(ctx, opts.historyDays ?? 30);
+    await publishMenu(
+      requireBranch(await platformContext(FOUNDER, ORG_ID, demoId(`branch:${b}`), { requestId: 'seed' })),
+    );
+    if (opts.history !== false) {
+      await seedHistory(ctx, opts.historyDays ?? 30);
+      // The back office (D-68): suppliers, deliveries, waste, counts and expenses that match this history.
+      await seedBackOffice(ctx);
+    }
     // The demo team is at work, so tasks reach them at once.
     for (const role of ['branch_manager', 'cashier', 'waiter'] as const) {
       for (let n = 0; n < (role === 'waiter' ? 2 : 1); n++) {
         const m = await memberWithRole(ORG_ID, ctx.branchId, role, n);
-        if (m) await setPresence({ ...ctx, actor: { type: 'staff', userId: m.userId, name: role, roleKey: role, membershipId: m.membershipId } }, 'on_shift');
+        if (m)
+          await setPresence(
+            {
+              ...ctx,
+              actor: { type: 'staff', userId: m.userId, name: role, roleKey: role, membershipId: m.membershipId },
+            },
+            'on_shift',
+          );
       }
     }
   }

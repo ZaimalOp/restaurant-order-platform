@@ -1,0 +1,321 @@
+import { z } from 'zod';
+
+import { notFound } from '@/core/errors';
+import { addDays, businessDayRange } from '@/core/time';
+import { profit } from '@/modules/analytics';
+import {
+  addExpense,
+  expenseCategoryList,
+  listExpenses,
+  listRecurring,
+  PAY_WAY_KEYS,
+  postDueRecurring,
+  saveExpenseCategory,
+  saveRecurring,
+  setExpenseCategoryArchived,
+  updateExpense,
+  voidExpense,
+} from '@/modules/expenses';
+import {
+  addPurchase,
+  addSupplierPayment,
+  countStock,
+  listPurchases,
+  listSuppliers,
+  saveSupplier,
+  setSupplierArchived,
+  STOCK_MOVES,
+  stockLedger,
+  stockOverview,
+  supplierBalances,
+  supplierStatement,
+  voidPurchase,
+  voidSupplierPayment,
+} from '@/modules/inventory';
+import { branchOp } from '../../_lib/op';
+
+const id = z.uuid();
+const day = z.iso.date();
+const range = z
+  .object({ from: day, to: day })
+  .refine((r) => r.from <= r.to, 'From must be before to')
+  .refine((r) => Date.parse(r.to) - Date.parse(r.from) <= 400 * 86_400_000, 'At most 400 days');
+const amount = z.number().int().min(1).max(1_000_000_000);
+const optText = (n: number) => z.string().trim().max(n).nullish();
+const reason = z.string().trim().min(1).max(200);
+const key = z.string().min(8).max(80);
+const payWay = z.enum(PAY_WAY_KEYS);
+const expense = z.object({
+  categoryId: id,
+  amountPaisa: amount,
+  spentOn: day,
+  payWay,
+  payee: optText(120),
+  note: optText(300),
+});
+
+/** A CSV cell: quoted, with formula characters neutralised so a spreadsheet never runs it. */
+const cell = (v: unknown) => {
+  const s = String(v ?? '');
+  return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
+
+/** The back office (D-68): profit, expenses, suppliers, supplier bills and stock counts. */
+export const officeOps = {
+  'office.summary': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: range,
+    run: (ctx, i) => profit(ctx, i.from, i.to),
+  }),
+
+  // ── Expenses ─────────────────────────────────────────────────────────────
+  'expenses.list': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: range,
+    run: async (ctx, i) => {
+      const [expenses, categories, recurring] = await Promise.all([
+        listExpenses(ctx, i.from, i.to),
+        expenseCategoryList(ctx),
+        listRecurring(ctx),
+      ]);
+      return { expenses: expenses.map(({ idempotencyKey: _, ...e }) => e), categories, recurring };
+    },
+  }),
+  'expenses.add': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: expense.extend({ idempotencyKey: key }),
+    refs: { categoryId: 'expenseCategory' },
+    run: async (ctx, i) => ({ id: (await addExpense(ctx, i)).id }),
+  }),
+  'expenses.update': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: expense.extend({ id }),
+    refs: { id: 'expense', categoryId: 'expenseCategory' },
+    run: async (ctx, i) => ({ id: (await updateExpense(ctx, i.id, i)).id }),
+  }),
+  'expenses.void': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({ id, reason }),
+    refs: { id: 'expense' },
+    run: (ctx, i) => voidExpense(ctx, i.id, i.reason),
+  }),
+  'expenses.saveCategory': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({
+      id: id.optional(),
+      nameEn: z.string().trim().min(1).max(80),
+      nameUr: optText(80),
+      budgetPaisa: z.number().int().min(0).max(1_000_000_000),
+    }),
+    refs: { id: 'expenseCategory' },
+    run: async (ctx, i) => ({ id: (await saveExpenseCategory(ctx, i)).id }),
+  }),
+  'expenses.archiveCategory': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({ id, archived: z.boolean() }),
+    refs: { id: 'expenseCategory' },
+    run: (ctx, i) => setExpenseCategoryArchived(ctx, i.id, i.archived),
+  }),
+  'expenses.saveRecurring': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({
+      id: id.optional(),
+      categoryId: id,
+      amountPaisa: amount,
+      dayOfMonth: z.number().int().min(1).max(28),
+      payWay,
+      payee: optText(120),
+      note: optText(300),
+      startsOn: day,
+      active: z.boolean(),
+    }),
+    refs: { id: 'recurringExpense', categoryId: 'expenseCategory' },
+    run: async (ctx, i) => {
+      const row = await saveRecurring(ctx, i);
+      // A bill already due (this month or last) is posted at once, not at the next sweep.
+      const posted = await postDueRecurring(ctx);
+      return { id: row.id, posted };
+    },
+  }),
+  'expenses.export': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: range,
+    run: async (ctx, i) => {
+      const [rows, categories] = await Promise.all([listExpenses(ctx, i.from, i.to), expenseCategoryList(ctx)]);
+      const name = new Map(categories.map((c) => [c.id, c.nameEn]));
+      const lines = [
+        ['date', 'category', 'amount_rs', 'paid_by', 'paid_to', 'note', 'monthly', 'voided', 'void_reason'].join(','),
+      ];
+      for (const e of [...rows].reverse())
+        lines.push(
+          [
+            e.spentOn,
+            name.get(e.categoryId),
+            (e.amountPaisa / 100).toFixed(2),
+            e.payWay,
+            e.payee,
+            e.note,
+            e.recurringId ? 'yes' : '',
+            e.voidedAt ? 'yes' : '',
+            e.voidReason,
+          ]
+            .map(cell)
+            .join(','),
+        );
+      return { csv: lines.join('\r\n') };
+    },
+  }),
+
+  // ── Suppliers ────────────────────────────────────────────────────────────
+  'suppliers.list': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: z.object({}).optional(),
+    run: async (ctx) => {
+      const [list, balances, stock] = await Promise.all([
+        listSuppliers(ctx),
+        supplierBalances(ctx),
+        stockOverview(ctx),
+      ]);
+      return {
+        suppliers: list.map((s) => ({
+          ...s,
+          ...(balances.get(s.id) ?? { billedPaisa: 0, paidPaisa: 0, owedPaisa: 0, lastBoughtOn: null }),
+          items: stock.items.filter((x) => x.supplierId === s.id).map((x) => x.id),
+        })),
+      };
+    },
+  }),
+  'suppliers.save': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({
+      id: id.optional(),
+      name: z.string().trim().min(1).max(120),
+      phone: z.string().trim().max(30).nullish(),
+      note: optText(300),
+    }),
+    refs: { id: 'supplier' },
+    run: async (ctx, i) => ({ id: (await saveSupplier(ctx, i)).id }),
+  }),
+  'suppliers.archive': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({ id, archived: z.boolean() }),
+    refs: { id: 'supplier' },
+    run: (ctx, i) => setSupplierArchived(ctx, i.id, i.archived),
+  }),
+  'suppliers.statement': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: z.object({ supplierId: id }),
+    refs: { supplierId: 'supplier' },
+    run: (ctx, i) => supplierStatement(ctx, i.supplierId),
+  }),
+  'suppliers.pay': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({
+      supplierId: id,
+      amountPaisa: amount,
+      paidOn: day,
+      payWay,
+      note: optText(300),
+      idempotencyKey: key,
+    }),
+    refs: { supplierId: 'supplier' },
+    run: (ctx, i) => addSupplierPayment(ctx, i),
+  }),
+  'suppliers.voidPayment': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({ id, reason }),
+    refs: { id: 'supplierPayment' },
+    run: (ctx, i) => voidSupplierPayment(ctx, i.id, i.reason),
+  }),
+
+  // ── Supplier bills ───────────────────────────────────────────────────────
+  'purchases.list': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: range,
+    run: async (ctx, i) => ({
+      purchases: (await listPurchases(ctx, i.from, i.to)).map(({ idempotencyKey: _, ...p }) => p),
+    }),
+  }),
+  'purchases.add': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z.object({
+      supplierId: id.nullable(),
+      billNo: z.string().trim().max(40).nullish(),
+      purchasedOn: day,
+      lines: z
+        .array(
+          z.object({
+            stockItemId: id,
+            quantity: z.number().int().min(1).max(100_000_000),
+            costPaisa: z.number().int().min(0).max(1_000_000_000),
+          }),
+        )
+        .min(1)
+        .max(60),
+      paidPaisa: z.number().int().min(0).max(60_000_000_000),
+      payWay: payWay.nullish(),
+      note: optText(300),
+      idempotencyKey: key,
+    }),
+    refs: { supplierId: 'supplier' },
+    run: (ctx, i) => addPurchase(ctx, i),
+  }),
+  'purchases.void': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z.object({ id, reason }),
+    refs: { id: 'purchase' },
+    run: (ctx, i) => voidPurchase(ctx, i.id, i.reason),
+  }),
+
+  // ── Counting and history ─────────────────────────────────────────────────
+  'stock.count': branchOp({
+    kind: 'command',
+    permission: 'menu.availability',
+    module: 'inventory',
+    input: z.object({
+      counts: z
+        .array(z.object({ stockItemId: id, counted: z.number().int().min(0).max(100_000_000) }))
+        .min(1)
+        .max(400),
+      note: optText(200),
+    }),
+    run: async (ctx, i) => ({ changes: await countStock(ctx, i.counts, i.note) }),
+  }),
+  'stock.ledger': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z
+      .object({ from: day, to: day, stockItemId: id.nullish(), kinds: z.array(z.enum(STOCK_MOVES)).max(6).nullish() })
+      .refine((r) => r.from <= r.to && Date.parse(r.to) - Date.parse(r.from) <= 400 * 86_400_000, 'Bad range'),
+    refs: { stockItemId: 'stockItem' },
+    run: async (ctx, i) => {
+      if (i.stockItemId && !(await stockOverview(ctx)).items.some((x) => x.id === i.stockItemId))
+        throw notFound('Stock item not found');
+      const from = businessDayRange(i.from, ctx.branch.businessDayStartsAt, ctx.branch.timezone).from;
+      const to = businessDayRange(addDays(i.to, 0), ctx.branch.businessDayStartsAt, ctx.branch.timezone).to;
+      return { moves: await stockLedger(ctx, { from, to, stockItemId: i.stockItemId, kinds: i.kinds }) };
+    },
+  }),
+};

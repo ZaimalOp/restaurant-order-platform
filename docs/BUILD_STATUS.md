@@ -32,6 +32,10 @@ Whole owner story and every growth feature run against the live Demo Café; all 
 
 Live (6671338): the guest picks Cash / Card / QR with each method's tax before asking for the bill; the cashier sees it and the bill uses it; the guest can switch until something is paid (D-67). Fixed: a "guest says they paid" task no longer stays in the waiter app when the bill is paid another way (D-66). Checked live at DHA: all six steps passed. With tax-inclusive prices (the demo) the total stays the same and only the tax inside changes; a restaurant that adds tax on top (Settings → Taxes, prices exclude tax) sees different totals per method.
 
+## Back office and tax on top (2026-12-02)
+
+New back office for owners and managers (D-68): profit and loss, expenses with monthly bills and budgets, suppliers with what is owed, supplier bills that bring stock in, a to-buy list sent on WhatsApp, a full stock count, waste with reasons, and stock history. Demo Café tax is now added on top (cash 16 %, card 8 %). Checks before the push: typecheck, lint, boundaries, unit 93, integration 113 (6 new), isolation 161 all pass; end-to-end 23 pass (one new back-office flow). The run at 00:50 found that an expense dated today was refused after midnight (business date vs calendar date): fixed, and two tests that broke during late-night deal hours now work out totals from the prices shown. Not checked by a person: the Urdu text of the new screens.
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.

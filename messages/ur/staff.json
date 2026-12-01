@@ -14,7 +14,16 @@
   "noRestaurants": "آپ کا اکاؤنٹ ابھی کسی ریسٹورنٹ سے جڑا نہیں۔ مینیجر سے کہیں۔",
   "chooseBranch": "برانچ چنیں",
   "branch": "برانچ",
-  "nav": { "kitchen": "کچن", "waiter": "ویٹر", "cashier": "کیشیئر", "floor": "فلور", "admin": "برانچ", "orgAdmin": "ریسٹورنٹ", "reports": "رپورٹس" },
+  "nav": {
+    "kitchen": "کچن",
+    "waiter": "ویٹر",
+    "cashier": "کیشیئر",
+    "floor": "فلور",
+    "admin": "برانچ",
+    "orgAdmin": "ریسٹورنٹ",
+    "reports": "رپورٹس",
+    "office": "بیک آفس"
+  },
   "live": "لائیو",
   "reconnecting": "دوبارہ جڑ رہا ہے",
   "polling": "لائیو اپ ڈیٹ رکی ہے — ہر 5 سیکنڈ بعد تازہ",

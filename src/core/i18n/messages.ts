@@ -3,7 +3,22 @@ import type { Locale } from './index';
 export type Messages = Record<string, Record<string, unknown>>;
 
 /** One file per namespace per language under messages/. A unit test keeps both languages in step. */
-export const NAMESPACES = ['common', 'errors', 'guest', 'staff', 'kitchen', 'waiter', 'cashier', 'floor', 'admin', 'platform', 'demo', 'marketing', 'analytics'] as const;
+export const NAMESPACES = [
+  'common',
+  'errors',
+  'guest',
+  'staff',
+  'kitchen',
+  'waiter',
+  'cashier',
+  'floor',
+  'admin',
+  'platform',
+  'demo',
+  'marketing',
+  'analytics',
+  'office',
+] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
 async function load(locale: Locale, ns: Namespace): Promise<Record<string, unknown>> {

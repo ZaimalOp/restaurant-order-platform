@@ -1,6 +1,21 @@
 'use client';
 
-import { BarChart3, ChefHat, ConciergeBell, Lock, Menu as MenuIcon, Settings2, Store, Table2, Wallet, Wifi, WifiOff, X, type LucideIcon } from 'lucide-react';
+import {
+  BarChart3,
+  ChefHat,
+  ConciergeBell,
+  Landmark,
+  Lock,
+  Menu as MenuIcon,
+  Settings2,
+  Store,
+  Table2,
+  Wallet,
+  Wifi,
+  WifiOff,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -48,17 +63,28 @@ export function StaleBanner() {
   );
 }
 
-type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports';
+type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports' | 'office';
 const SCREENS: { key: Exclude<Screen, 'reports'>; icon: LucideIcon; need: string }[] = [
   { key: 'floor', icon: Table2, need: 'task.assign' },
   { key: 'kitchen', icon: ChefHat, need: 'kitchen.view' },
   { key: 'waiter', icon: ConciergeBell, need: 'task.view' },
   { key: 'cashier', icon: Wallet, need: 'payment.record' },
   { key: 'admin', icon: Settings2, need: 'menu.edit' },
+  { key: 'office', icon: Landmark, need: 'finance.manage' },
 ];
 
 /** Navigation shows only screens this person may use. Inside a demo pane the chrome is hidden. */
-export function StaffShell({ screen, need, dark, children }: { screen: Screen; need: string; dark?: boolean; children: ReactNode }) {
+export function StaffShell({
+  screen,
+  need,
+  dark,
+  children,
+}: {
+  screen: Screen;
+  need: string;
+  dark?: boolean;
+  children: ReactNode;
+}) {
   const t = useTranslations('staff');
   const errText = useErrorText();
   const api = useStaffApi();
@@ -89,23 +115,50 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
 
   return (
     <div className={cn('flex min-h-dvh flex-col bg-paper text-ink', dark && 'kds')}>
-      {me.data.support ? <div className="bg-s-hold px-4 py-1.5 text-center text-sm font-semibold text-white">{t('support')}</div> : null}
-      {me.data.org.status === 'suspended' ? <div className="bg-s-alert px-4 py-1.5 text-center text-sm font-semibold text-white">{t('suspended')}</div> : null}
+      {me.data.support ? (
+        <div className="bg-s-hold px-4 py-1.5 text-center text-sm font-semibold text-white">{t('support')}</div>
+      ) : null}
+      {me.data.org.status === 'suspended' ? (
+        <div className="bg-s-alert px-4 py-1.5 text-center text-sm font-semibold text-white">{t('suspended')}</div>
+      ) : null}
       <StaleBanner />
       {api.pane ? null : (
         <header className="no-print sticky top-0 z-30 border-b border-line bg-card/92 shadow-lift-1 backdrop-blur-lg">
           <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
             <div className="min-w-0 flex-1 sm:flex-none">
-              <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">{me.data.org.name}</p>
-              <BranchSwitcher branches={org.data?.branches ?? []} current={api.branch} screen={screen} org={api.org} label={me.data.branch.name} />
+              <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">
+                {me.data.org.name}
+              </p>
+              <BranchSwitcher
+                branches={org.data?.branches ?? []}
+                current={api.branch}
+                screen={screen}
+                org={api.org}
+                label={me.data.branch.name}
+              />
             </div>
             <nav ref={nav} className="relative mx-auto hidden items-center gap-1 md:flex" aria-label={t('menu')}>
               <TabGlide strip={nav} active={path} className="rounded-xl bg-brand-soft" />
               {links.map((s) => (
-                <NavLink key={s.key} href={`${base}/${s.key}`} icon={s.icon} active={path.startsWith(`${base}/${s.key}`)} label={t(`nav.${s.key}`)} />
+                <NavLink
+                  key={s.key}
+                  href={`${base}/${s.key}`}
+                  icon={s.icon}
+                  active={path.startsWith(`${base}/${s.key}`)}
+                  label={t(`nav.${s.key}`)}
+                />
               ))}
-              {perms.has('analytics.view') && me.data.flags['analytics.reports'] ? <NavLink href={`${base}/reports`} icon={BarChart3} active={path.startsWith(`${base}/reports`)} label={t('nav.reports')} /> : null}
-              {perms.has('org.settings.edit') ? <NavLink href={`/app/${api.org}/admin`} icon={Store} active={false} label={t('nav.orgAdmin')} /> : null}
+              {perms.has('analytics.view') && me.data.flags['analytics.reports'] ? (
+                <NavLink
+                  href={`${base}/reports`}
+                  icon={BarChart3}
+                  active={path.startsWith(`${base}/reports`)}
+                  label={t('nav.reports')}
+                />
+              ) : null}
+              {perms.has('org.settings.edit') ? (
+                <NavLink href={`/app/${api.org}/admin`} icon={Store} active={false} label={t('nav.orgAdmin')} />
+              ) : null}
             </nav>
             <div className="ms-auto flex items-center gap-2">
               <span className="hidden lg:block">
@@ -114,7 +167,13 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
               <span className="lg:hidden">
                 <LinkDot />
               </span>
-              <button type="button" className="press grid size-11 place-items-center rounded-xl hover:bg-sunk" aria-expanded={open} aria-label={t('menu')} onClick={() => setOpen(!open)}>
+              <button
+                type="button"
+                className="press grid size-11 place-items-center rounded-xl hover:bg-sunk"
+                aria-expanded={open}
+                aria-label={t('menu')}
+                onClick={() => setOpen(!open)}
+              >
                 {open ? <X className="size-5" aria-hidden /> : <MenuIcon className="size-5" aria-hidden />}
               </button>
             </div>
@@ -123,10 +182,27 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
             <div className="enter border-t border-line px-4 py-3">
               <nav className="mb-3 grid grid-cols-2 gap-2 md:hidden" aria-label={t('menu')}>
                 {links.map((s) => (
-                  <NavLink key={s.key} href={`${base}/${s.key}`} icon={s.icon} active={path.startsWith(`${base}/${s.key}`)} label={t(`nav.${s.key}`)} wide />
+                  <NavLink
+                    key={s.key}
+                    href={`${base}/${s.key}`}
+                    icon={s.icon}
+                    active={path.startsWith(`${base}/${s.key}`)}
+                    label={t(`nav.${s.key}`)}
+                    wide
+                  />
                 ))}
-                {perms.has('analytics.view') ? <NavLink href={`${base}/reports`} icon={BarChart3} active={path.startsWith(`${base}/reports`)} label={t('nav.reports')} wide /> : null}
-                {perms.has('org.settings.edit') ? <NavLink href={`/app/${api.org}/admin`} icon={Store} active={false} label={t('nav.orgAdmin')} wide /> : null}
+                {perms.has('analytics.view') ? (
+                  <NavLink
+                    href={`${base}/reports`}
+                    icon={BarChart3}
+                    active={path.startsWith(`${base}/reports`)}
+                    label={t('nav.reports')}
+                    wide
+                  />
+                ) : null}
+                {perms.has('org.settings.edit') ? (
+                  <NavLink href={`/app/${api.org}/admin`} icon={Store} active={false} label={t('nav.orgAdmin')} wide />
+                ) : null}
               </nav>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="me-auto text-sm text-muted">{me.data.actor.name}</p>
@@ -140,8 +216,21 @@ export function StaffShell({ screen, need, dark, children }: { screen: Screen; n
           ) : null}
         </header>
       )}
-      <IdleLock minutes={screen === 'cashier' || screen === 'floor' || screen === 'admin' || screen === 'reports' ? me.data.autoLockMinutes : 0} hasPin={me.data.hasPin && !api.pane} />
-      <main className="enter flex min-h-0 flex-1 flex-col">{allowed ? children : <EmptyState icon={Lock} title={t('denied')} hint={t('deniedHint')} />}</main>
+      <IdleLock
+        minutes={
+          screen === 'cashier' ||
+          screen === 'floor' ||
+          screen === 'admin' ||
+          screen === 'reports' ||
+          screen === 'office'
+            ? me.data.autoLockMinutes
+            : 0
+        }
+        hasPin={me.data.hasPin && !api.pane}
+      />
+      <main className="enter flex min-h-0 flex-1 flex-col">
+        {allowed ? children : <EmptyState icon={Lock} title={t('denied')} hint={t('deniedHint')} />}
+      </main>
     </div>
   );
 }
@@ -152,19 +241,44 @@ function LinkDot() {
   const label = link === 'live' ? t('live') : link === 'polling' ? t('polling') : t('reconnecting');
   const Icon = link === 'live' ? Wifi : WifiOff;
   return (
-    <span role="status" aria-label={label} title={label} className={cn('grid size-11 place-items-center', link === 'live' ? 'text-s-ready' : link === 'polling' ? 'text-s-prep' : 'text-s-alert')}>
+    <span
+      role="status"
+      aria-label={label}
+      title={label}
+      className={cn(
+        'grid size-11 place-items-center',
+        link === 'live' ? 'text-s-ready' : link === 'polling' ? 'text-s-prep' : 'text-s-alert',
+      )}
+    >
       <Icon className="size-5" aria-hidden />
     </span>
   );
 }
 
-function NavLink({ href, icon: Icon, label, active, wide }: { href: string; icon: LucideIcon; label: string; active: boolean; wide?: boolean }) {
+function NavLink({
+  href,
+  icon: Icon,
+  label,
+  active,
+  wide,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  active: boolean;
+  wide?: boolean;
+}) {
   return (
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
       data-active={active}
-      className={cn('press relative flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold', active ? 'text-brand-strong' : 'text-muted hover:text-ink', wide && 'border border-line', wide && active && 'bg-brand-soft')}
+      className={cn(
+        'press relative flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold',
+        active ? 'text-brand-strong' : 'text-muted hover:text-ink',
+        wide && 'border border-line',
+        wide && active && 'bg-brand-soft',
+      )}
     >
       <Icon className={cn('size-5 shrink-0', active && 'nav-hop')} aria-hidden />
       {label}
@@ -172,12 +286,29 @@ function NavLink({ href, icon: Icon, label, active, wide }: { href: string; icon
   );
 }
 
-function BranchSwitcher({ branches, current, screen, org, label }: { branches: { slug: string; name: string }[]; current: string; screen: string; org: string; label: string }) {
+function BranchSwitcher({
+  branches,
+  current,
+  screen,
+  org,
+  label,
+}: {
+  branches: { slug: string; name: string }[];
+  current: string;
+  screen: string;
+  org: string;
+  label: string;
+}) {
   const t = useTranslations('staff');
   const router = useRouter();
   if (branches.length < 2) return <p className="truncate text-sm text-muted">{label}</p>;
   return (
-    <select aria-label={t('branch')} value={current} onChange={(e) => router.push(`/app/${org}/${e.target.value}/${screen}`)} className="max-w-full rounded-lg bg-transparent py-0.5 text-sm text-muted">
+    <select
+      aria-label={t('branch')}
+      value={current}
+      onChange={(e) => router.push(`/app/${org}/${e.target.value}/${screen}`)}
+      className="max-w-full rounded-lg bg-transparent py-0.5 text-sm text-muted"
+    >
       {branches.map((b) => (
         <option key={b.slug} value={b.slug}>
           {b.name}
@@ -227,7 +358,15 @@ function PinControls({ hasPin }: { hasPin: boolean }) {
       <label className="sr-only" htmlFor="new-pin">
         {t('pin')}
       </label>
-      <input id="new-pin" inputMode="numeric" type="password" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} className="min-h-11 w-28 rounded-xl border border-line-strong bg-card px-3 text-center tracking-widest" />
+      <input
+        id="new-pin"
+        inputMode="numeric"
+        type="password"
+        autoComplete="new-password"
+        value={pin}
+        onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        className="min-h-11 w-28 rounded-xl border border-line-strong bg-card px-3 text-center tracking-widest"
+      />
       <Button type="submit" disabled={pin.length < 4} busy={set.isPending}>
         {t('set')}
       </Button>
@@ -264,7 +403,12 @@ function IdleLock({ minutes, hasPin }: { minutes: number; hasPin: boolean }) {
   }, [minutes, hasPin]);
   if (!locked) return null;
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('title')} className="tile fixed inset-0 z-[70] grid place-items-center p-4 text-white">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('title')}
+      className="tile fixed inset-0 z-[70] grid place-items-center p-4 text-white"
+    >
       <form
         className="enter-pop w-full max-w-xs space-y-4 text-center"
         onSubmit={async (e) => {
@@ -286,7 +430,16 @@ function IdleLock({ minutes, hasPin }: { minutes: number; hasPin: boolean }) {
         <label htmlFor="unlock-pin" className="block">
           {t('hint')}
         </label>
-        <input id="unlock-pin" autoFocus inputMode="numeric" type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} className="min-h-14 w-full rounded-xl border border-white/40 bg-transparent text-center text-2xl tracking-[0.5em]" />
+        <input
+          id="unlock-pin"
+          autoFocus
+          inputMode="numeric"
+          type="password"
+          autoComplete="off"
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          className="min-h-14 w-full rounded-xl border border-white/40 bg-transparent text-center text-2xl tracking-[0.5em]"
+        />
         {wrong ? <p role="alert">{wrong}</p> : null}
         <Button type="submit" size="lg" className="w-full" disabled={pin.length < 4} busy={check.isPending}>
           {t('unlock')}

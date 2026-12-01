@@ -6,11 +6,19 @@ import { registerJob } from '@/core/outbox/jobs';
 import { clock } from '@/core/time';
 import type { BranchContext } from '@/core/tenant';
 import { deleteExpiredChats } from '@/modules/ai';
+import { branchesWithRecurring, postDueRecurring } from '@/modules/expenses';
 import { branchesToRoll, rollupRecent } from '@/modules/analytics';
 import { pushToUsers } from '@/modules/notifications';
 import { getOrder } from '@/modules/ordering';
 import { getAttempt, pendingProviderAttempts } from '@/modules/payments';
-import { branchesWithOpenTasks, completeTaskTx, createTask, escalateBranch, getPresence, getRequest } from '@/modules/service';
+import {
+  branchesWithOpenTasks,
+  completeTaskTx,
+  createTask,
+  escalateBranch,
+  getPresence,
+  getRequest,
+} from '@/modules/service';
 import { expireTrials } from '@/modules/platform';
 import { getVisit } from '@/modules/session';
 import { pollProviderAttempt } from './billing';
@@ -21,12 +29,17 @@ import { returnStockForItem, returnStockForOrder, takeStockForOrder } from './st
 import { expirePendingVisits } from './orders';
 
 /** One branch's trouble (or a demo reset under its feet) never stops the others (§3.2). */
-async function alone(job: string, b: { orgId: string; branchId: string }, fn: () => Promise<unknown>): Promise<boolean> {
+async function alone(
+  job: string,
+  b: { orgId: string; branchId: string },
+  fn: () => Promise<unknown>,
+): Promise<boolean> {
   try {
     await fn();
     return true;
   } catch (e) {
-    if (!isForeignKeyViolation(e)) log.error('sweeper step failed', { job, org_id: b.orgId, branch_id: b.branchId, error: e });
+    if (!isForeignKeyViolation(e))
+      log.error('sweeper step failed', { job, org_id: b.orgId, branch_id: b.branchId, error: e });
     return false;
   }
 }
@@ -60,7 +73,13 @@ export function registerPipeline(): void {
     async handle(ctx, e, tx) {
       const request = await getRequest(ctx, str(e.payload.requestId), tx);
       if (request.status === 'completed' || request.status === 'cancelled') return; // answered before the task existed
-      await createTask(tx, ctx, { type: 'service_request', refType: 'service_request', refId: str(e.payload.requestId), tableId: str(e.payload.tableId), kind: str(e.payload.kind) });
+      await createTask(tx, ctx, {
+        type: 'service_request',
+        refType: 'service_request',
+        refId: str(e.payload.requestId),
+        tableId: str(e.payload.tableId),
+        kind: str(e.payload.kind),
+      });
     },
   });
   registerHandler({
@@ -68,7 +87,12 @@ export function registerPipeline(): void {
     types: ['feedback.low'],
     flag: 'service.tasks',
     async handle(ctx, e, tx) {
-      await createTask(tx, ctx, { type: 'check_table', refType: 'feedback', refId: str(e.payload.feedbackId), tableId: str(e.payload.tableId) });
+      await createTask(tx, ctx, {
+        type: 'check_table',
+        refType: 'feedback',
+        refId: str(e.payload.feedbackId),
+        tableId: str(e.payload.tableId),
+      });
     },
   });
   registerHandler({
@@ -95,7 +119,12 @@ export function registerPipeline(): void {
     async handle(ctx, e, tx) {
       const attempt = await getAttempt(ctx, str(e.payload.attemptId), tx);
       if (attempt.status !== 'CLAIMED') return; // already decided
-      await createTask(tx, ctx, { type: 'verify_payment', refType: 'payment', refId: str(e.payload.attemptId), tableId: str(e.payload.tableId) });
+      await createTask(tx, ctx, {
+        type: 'verify_payment',
+        refType: 'payment',
+        refId: str(e.payload.attemptId),
+        tableId: str(e.payload.tableId),
+      });
     },
   });
 
@@ -147,8 +176,16 @@ export function registerPipeline(): void {
     flag: 'service.web_push',
     async handle(ctx, e) {
       const onShift = (await getPresence(ctx)).filter((p) => p.status === 'on_shift').map((p) => p.userId);
-      const titles: Record<string, string> = { 'service_request.created': 'Guest request', 'order.ready': 'Order ready', 'visit.pending': 'New table to approve' };
-      await pushToUsers(ctx, onShift, { title: titles[e.type], body: ctx.branch?.name ?? '', url: `/app/${ctx.org.slug}/${ctx.branch?.slug}/waiter` });
+      const titles: Record<string, string> = {
+        'service_request.created': 'Guest request',
+        'order.ready': 'Order ready',
+        'visit.pending': 'New table to approve',
+      };
+      await pushToUsers(ctx, onShift, {
+        title: titles[e.type],
+        body: ctx.branch?.name ?? '',
+        url: `/app/${ctx.org.slug}/${ctx.branch?.slug}/waiter`,
+      });
     },
   });
   registerHandler({
@@ -185,6 +222,19 @@ export function registerPipeline(): void {
     },
   });
   registerJob({ name: 'trial-expiry', everySeconds: 3600, run: () => expireTrials() });
+  // Monthly bills (D-68): rent, salaries and the like are posted on their day, once.
+  registerJob({
+    name: 'expenses-recurring',
+    everySeconds: 3600,
+    async run() {
+      let n = 0;
+      for (const b of await branchesWithRecurring()) {
+        const ctx = (await backgroundContext(b.orgId, b.branchId, 'recurring')) as BranchContext | null;
+        if (ctx) await alone('expenses-recurring', b, async () => void (n += await postDueRecurring(ctx)));
+      }
+      return n;
+    },
+  });
   registerJob({ name: 'expire-pending-visits', everySeconds: 30, run: () => expirePendingVisits() });
   registerJob({
     name: 'escalate-tasks',

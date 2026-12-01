@@ -19,7 +19,18 @@ import { POST as guestPost, GET as guestGet } from '@/app/api/guest/[token]/[op]
 import { staffOps } from '@/app/api/_ops/staff';
 import { guestOps } from '@/app/api/_ops/guest';
 import type { AnyStaffOp, RefKind } from '@/app/api/_lib/op';
-import { drain, inTx, line, makeOrg, META, newKey, setConfig, signInAs, type TestBranch, type TestOrg } from '../fixtures/tenants';
+import {
+  drain,
+  inTx,
+  line,
+  makeOrg,
+  META,
+  newKey,
+  setConfig,
+  signInAs,
+  type TestBranch,
+  type TestOrg,
+} from '../fixtures/tenants';
 
 let A: TestOrg;
 let B: TestOrg;
@@ -98,7 +109,22 @@ function inputFor(def: AnyStaffOp, ids: Record<string, string>): Record<string, 
     answerEn: 'Hi',
     tags: [],
     paths: ['org/x/uploads/y'],
-    rows: [{ key: 'r1', include: true, category: 'X', nameEn: 'X', nameUr: null, urduIsDraft: false, description: null, pricePaisa: 100, variants: [], lowConfidence: [], duplicateOf: null, stationId: null }],
+    rows: [
+      {
+        key: 'r1',
+        include: true,
+        category: 'X',
+        nameEn: 'X',
+        nameUr: null,
+        urduIsDraft: false,
+        description: null,
+        pricePaisa: 100,
+        variants: [],
+        lowConfidence: [],
+        duplicateOf: null,
+        stationId: null,
+      },
+    ],
     endpoint: 'https://push.example/x',
     keys: { p256dh: 'x', auth: 'y' },
   };
@@ -112,14 +138,41 @@ function inputFor(def: AnyStaffOp, ids: Record<string, string>): Record<string, 
 
 async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
   const s0 = await resolveGuest(b.tokens[0], 'pop');
-  const { order, visit } = await placeOrder(s0.ctx, { tableId: b.tables[0], input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 1, { options: ['Cheese'] })] }, source: 'guest_qr', device: { hash: s0.device, locale: 'en' } });
+  const { order, visit } = await placeOrder(s0.ctx, {
+    tableId: b.tables[0],
+    input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 1, { options: ['Cheese'] })] },
+    source: 'guest_qr',
+    device: { hash: s0.device, locale: 'en' },
+  });
   const s1 = await resolveGuest(b.tokens[1], 'pop2');
-  const second = await placeOrder(s1.ctx, { tableId: b.tables[1], input: { idempotencyKey: newKey(), lines: [line(b, b.item.chai)] }, source: 'guest_qr', device: { hash: s1.device, locale: 'en' } });
-  const req = await createServiceRequest(s0.ctx, { tableId: b.tables[0], visitId: visit.id, type: 'water', deviceHash: s0.device });
+  const second = await placeOrder(s1.ctx, {
+    tableId: b.tables[1],
+    input: { idempotencyKey: newKey(), lines: [line(b, b.item.chai)] },
+    source: 'guest_qr',
+    device: { hash: s1.device, locale: 'en' },
+  });
+  const req = await createServiceRequest(s0.ctx, {
+    tableId: b.tables[0],
+    visitId: visit.id,
+    type: 'water',
+    deviceHash: s0.device,
+  });
   await drain();
   const ctx = await b.ctx();
-  const qr = await inTx((tx) => savePaymentMethod(tx, ctx, { methodType: 'static_qr', labelEn: 'QR', enabled: true, details: { accountTitle: 'x', qrImagePath: 'x' } }));
-  const tax = await inTx((tx) => saveTaxProfile(tx, ctx, { name: 'T', rules: { ratesBps: { default: 0 }, inclusive: true, baseIncludesServiceCharge: false } }));
+  const qr = await inTx((tx) =>
+    savePaymentMethod(tx, ctx, {
+      methodType: 'static_qr',
+      labelEn: 'QR',
+      enabled: true,
+      details: { accountTitle: 'x', qrImagePath: 'x' },
+    }),
+  );
+  const tax = await inTx((tx) =>
+    saveTaxProfile(tx, ctx, {
+      name: 'T',
+      rules: { ratesBps: { default: 0 }, inclusive: true, baseIncludesServiceCharge: false },
+    }),
+  );
   const bill = await issueBill(ctx, second.visit.id, 'cash');
   const attempt = await claimPayment(s1.ctx, { billId: bill.id, methodConfigId: qr.id, idempotencyKey: newKey() });
   await saveFaq(ctx, { questionEn: 'Private question?', answerEn: 'Private answer', branchOnly: true });
@@ -128,7 +181,51 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
   const { saveDeal } = await import('@/modules/menu');
   const { saveStockItem } = await import('@/modules/inventory');
   const stock = await saveStockItem(ctx, { nameEn: 'Private flour', unit: 'g', costPer1000Paisa: 1000 });
-  const deal = await saveDeal(ctx, { nameEn: 'Private happy hour', rateBps: 1000, days: [], fromTime: null, toTime: null, active: true, itemIds: [b.item.burger], categoryIds: [] });
+  const ex = await import('@/modules/expenses');
+  const inv = await import('@/modules/inventory');
+  const [category] = await ex.expenseCategoryList(ctx);
+  const expense = await ex.addExpense(ctx, {
+    categoryId: category.id,
+    amountPaisa: 5000,
+    spentOn: '2026-01-05',
+    payWay: 'cash',
+    payee: 'Private landlord',
+    idempotencyKey: newKey(),
+  });
+  const recurring = await ex.saveRecurring(ctx, {
+    categoryId: category.id,
+    amountPaisa: 9000,
+    dayOfMonth: 1,
+    payWay: 'bank',
+    startsOn: '2099-01-01',
+    active: true,
+  });
+  const supplier = await inv.saveSupplier(ctx, { name: 'Private supplier', phone: '0300' });
+  const purchase = await inv.addPurchase(ctx, {
+    supplierId: supplier.id,
+    purchasedOn: '2026-01-05',
+    lines: [{ stockItemId: stock.id, quantity: 1000, costPaisa: 2000 }],
+    paidPaisa: 500,
+    payWay: 'cash',
+    idempotencyKey: newKey(),
+  });
+  const payment = await inv.addSupplierPayment(ctx, {
+    supplierId: supplier.id,
+    amountPaisa: 500,
+    paidOn: '2026-01-06',
+    payWay: 'cash',
+    idempotencyKey: newKey(),
+  });
+  const deal = await saveDeal(ctx, {
+    nameEn: 'Private happy hour',
+    rateBps: 1000,
+    days: [],
+    fromTime: null,
+    toTime: null,
+    active: true,
+    itemIds: [b.item.burger],
+    categoryIds: [],
+  });
   const q = async (text: string) => (await rawSql().unsafe<{ id: string }[]>(text))[0]?.id ?? ANY;
   const item = b.menu.items.find((i) => i.id === b.item.burger)!;
   return {
@@ -147,7 +244,9 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     order: order.id,
     orderItem: order.items[0].id,
     ticket: await q(`select id from kitchen_tickets where order_id = '${order.id}'`),
-    ticketItem: await q(`select i.id from kitchen_ticket_items i join kitchen_tickets t on t.id = i.ticket_id where t.order_id = '${order.id}'`),
+    ticketItem: await q(
+      `select i.id from kitchen_ticket_items i join kitchen_tickets t on t.id = i.ticket_id where t.order_id = '${order.id}'`,
+    ),
     request: req.id,
     task: task.id,
     user: await b.user('waiter'),
@@ -160,6 +259,12 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     importJob: await q(`select id from menu_import_jobs where branch_id = '${b.id}'`),
     deal: deal.id,
     stockItem: stock.id,
+    expense: expense.id,
+    expenseCategory: category.id,
+    recurringExpense: recurring.id,
+    supplier: supplier.id,
+    purchase: purchase.id,
+    supplierPayment: payment.id,
   };
 }
 
@@ -174,10 +279,14 @@ beforeAll(async () => {
 
 /** Everything B owns, so we can prove a refused call changed nothing. */
 async function fingerprint(orgId: string): Promise<string> {
-  const rows = await rawSql()<{ t: string }[]>`select table_name as t from information_schema.columns where table_schema = 'public' and column_name = 'org_id' and table_name not in ('rate_limit_counters') order by 1`;
+  const rows = await rawSql()<
+    { t: string }[]
+  >`select table_name as t from information_schema.columns where table_schema = 'public' and column_name = 'org_id' and table_name not in ('rate_limit_counters') order by 1`;
   const out: string[] = [];
   for (const { t } of rows) {
-    const [r] = await rawSql().unsafe<{ h: string | null }[]>(`select md5(string_agg(x::text, '|' order by x::text)) as h from (select * from "${t}" where org_id = '${orgId}') x`);
+    const [r] = await rawSql().unsafe<{ h: string | null }[]>(
+      `select md5(string_agg(x::text, '|' order by x::text)) as h from (select * from "${t}" where org_id = '${orgId}') x`,
+    );
     out.push(`${t}:${r.h}`);
   }
   return out.join('\n');
@@ -230,8 +339,16 @@ describe('branches of one restaurant', () => {
     const leaks: string[] = [];
     const two = {} as Record<RefKind, string>;
     for (const k of ['visit', 'order', 'ticket', 'bill', 'task'] as RefKind[]) {
-      const tables: Record<string, string> = { visit: 'table_sessions', order: 'orders', ticket: 'kitchen_tickets', bill: 'bills', task: 'staff_tasks' };
-      two[k] = (await rawSql().unsafe<{ id: string }[]>(`select id from ${tables[k]} where branch_id = '${A.two.id}' limit 1`))[0].id;
+      const tables: Record<string, string> = {
+        visit: 'table_sessions',
+        order: 'orders',
+        ticket: 'kitchen_tickets',
+        bill: 'bills',
+        task: 'staff_tasks',
+      };
+      two[k] = (
+        await rawSql().unsafe<{ id: string }[]>(`select id from ${tables[k]} where branch_id = '${A.two.id}' limit 1`)
+      )[0].id;
     }
     two.table = A.two.tables[0];
     two.station = ANY;
@@ -240,19 +357,31 @@ describe('branches of one restaurant', () => {
       if (def.scope !== 'branch') continue;
       const byPath = await call(name, A.slug, 'two', inputFor(def, { ...bIds, ...two }));
       if (byPath.status !== 404) leaks.push(`path ${name}: ${byPath.status}`);
-      if (name !== 'kitchen.board' && def.refs && Object.values(def.refs).some((k) => k in two) && !Object.values(def.refs).includes('item')) {
+      if (
+        name !== 'kitchen.board' &&
+        def.refs &&
+        Object.values(def.refs).some((k) => k in two) &&
+        !Object.values(def.refs).includes('item')
+      ) {
         const byId = await call(name, A.slug, 'one', inputFor(def, { ...bIds, ...two }));
-        if (![400, 403, 404, 409].includes(byId.status)) leaks.push(`id ${name}: ${byId.status} ${byId.text.slice(0, 120)}`);
+        if (![400, 403, 404, 409].includes(byId.status))
+          leaks.push(`id ${name}: ${byId.status} ${byId.text.slice(0, 120)}`);
       }
     }
     expect(leaks).toEqual([]);
   });
 
   it('changing one branch config changes nothing anywhere else', async () => {
-    const before = [JSON.stringify((await getConfig(await A.two.ctx())).config), JSON.stringify((await getConfig(await B.one.ctx())).config)];
+    const before = [
+      JSON.stringify((await getConfig(await A.two.ctx())).config),
+      JSON.stringify((await getConfig(await B.one.ctx())).config),
+    ];
     await setConfig(A.one, { ordering: { maxItemsPerOrder: 7 }, kitchen: { overdueAfterMinutes: 9 } });
     expect((await getConfig(await A.one.ctx())).config.ordering.maxItemsPerOrder).toBe(7);
-    expect([JSON.stringify((await getConfig(await A.two.ctx())).config), JSON.stringify((await getConfig(await B.one.ctx())).config)]).toEqual(before);
+    expect([
+      JSON.stringify((await getConfig(await A.two.ctx())).config),
+      JSON.stringify((await getConfig(await B.one.ctx())).config),
+    ]).toEqual(before);
   });
 
   it('corrupt config in one branch falls back to defaults there and is invisible elsewhere', async () => {
@@ -268,11 +397,35 @@ describe('branches of one restaurant', () => {
   it('a manager cannot raise anyone to their own level or above, or manage another branch', async () => {
     await signInAs(await A.one.user('branch_manager'));
     for (const roleKey of ['org_owner', 'org_admin', 'branch_manager']) {
-      const r = await call('staff.create', A.slug, 'one', { displayName: 'X', roleKey, username: `esc.${roleKey}`, password: 'password-1' });
+      const r = await call('staff.create', A.slug, 'one', {
+        displayName: 'X',
+        roleKey,
+        username: `esc.${roleKey}`,
+        password: 'password-1',
+      });
       expect(r.status).toBe(403);
     }
-    expect((await call('staff.create', A.slug, 'one', { displayName: 'Ok', roleKey: 'waiter', username: 'new.waiter', password: 'password-1' })).status).toBe(200);
-    expect((await call('staff.create', A.slug, 'one', { displayName: 'X', roleKey: 'waiter', allBranches: true, username: 'wide.waiter', password: 'password-1' })).status).toBe(403);
+    expect(
+      (
+        await call('staff.create', A.slug, 'one', {
+          displayName: 'Ok',
+          roleKey: 'waiter',
+          username: 'new.waiter',
+          password: 'password-1',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call('staff.create', A.slug, 'one', {
+          displayName: 'X',
+          roleKey: 'waiter',
+          allBranches: true,
+          username: 'wide.waiter',
+          password: 'password-1',
+        })
+      ).status,
+    ).toBe(403);
     const list = JSON.parse((await call('staff.list', A.slug, 'one', {})).text).data as { branchId: string }[];
     expect(new Set(list.map((x) => x.branchId))).toEqual(new Set([A.one.id]));
   });
@@ -286,7 +439,9 @@ describe('branches of one restaurant', () => {
     expect((await call('cashier.board', A.slug, 'one', {})).status).toBe(403);
     await signInAs(await A.one.user('cashier'));
     expect((await call('settings.save', A.slug, 'one', { section: 'ordering', value: {} })).status).toBe(403);
-    expect((await call('payment.refund', A.slug, 'one', { attemptId: ANY, amountPaisa: 1, reason: 'nope nope' })).status).toBe(403);
+    expect(
+      (await call('payment.refund', A.slug, 'one', { attemptId: ANY, amountPaisa: 1, reason: 'nope nope' })).status,
+    ).toBe(403);
     await signInAs(await A.one.user('branch_manager'));
     expect((await call('settings.save', A.slug, 'one', { section: 'billing', value: {} })).status).toBe(403);
     expect((await call('settings.save', A.slug, 'one', { section: 'payments', value: {} })).status).toBe(403);
@@ -299,7 +454,10 @@ describe('guests', () => {
     const params = { params: Promise.resolve({ token, op }) };
     const url = `http://localhost/api/guest/${token}/${op}`;
     const kind = (guestOps as Record<string, { kind: string }>)[op].kind;
-    const res = kind === 'query' ? await guestGet(new NextRequest(url), params) : await guestPost(new NextRequest(url, { method: 'POST', body: JSON.stringify(body ?? {}) }), params);
+    const res =
+      kind === 'query'
+        ? await guestGet(new NextRequest(url), params)
+        : await guestPost(new NextRequest(url, { method: 'POST', body: JSON.stringify(body ?? {}) }), params);
     return { status: res.status, text: await res.text() };
   }
 
@@ -312,11 +470,24 @@ describe('guests', () => {
     expect(JSON.parse(mine.text).data.orders).toEqual([]);
     expect((await g(A.one.tokens[2], 'cancelOrder', { orderId: bIds.order })).status).toBe(409); // no visit here
     expect((await g(A.one.tokens[1], 'cancelOrder', { orderId: bIds.order })).status).toBe(404);
-    expect((await g(A.one.tokens[2], 'claimPayment', { methodConfigId: bIds.paymentMethod, idempotencyKey: newKey() })).status).toBeGreaterThanOrEqual(400);
-    expect((await g(A.one.tokens[1], 'claimPayment', { methodConfigId: bIds.paymentMethod, idempotencyKey: newKey() })).status).toBeGreaterThanOrEqual(400);
-    const other = await placeOrder((await resolveGuest(A.one.tokens[3], 'x9')).ctx, { tableId: A.one.tables[3], input: { idempotencyKey: newKey(), lines: [line(A.one, A.one.item.chai)] }, source: 'guest_qr' });
+    expect(
+      (await g(A.one.tokens[2], 'claimPayment', { methodConfigId: bIds.paymentMethod, idempotencyKey: newKey() }))
+        .status,
+    ).toBeGreaterThanOrEqual(400);
+    expect(
+      (await g(A.one.tokens[1], 'claimPayment', { methodConfigId: bIds.paymentMethod, idempotencyKey: newKey() }))
+        .status,
+    ).toBeGreaterThanOrEqual(400);
+    const other = await placeOrder((await resolveGuest(A.one.tokens[3], 'x9')).ctx, {
+      tableId: A.one.tables[3],
+      input: { idempotencyKey: newKey(), lines: [line(A.one, A.one.item.chai)] },
+      source: 'guest_qr',
+    });
     expect((await g(A.one.tokens[2], 'state')).text).not.toContain(other.order.id);
-    const foreignItem = await g(A.one.tokens[2], 'order', { idempotencyKey: newKey(), lines: [{ itemId: bIds.item, optionIds: [], quantity: 1, seenUnitPaisa: 1 }] });
+    const foreignItem = await g(A.one.tokens[2], 'order', {
+      idempotencyKey: newKey(),
+      lines: [{ itemId: bIds.item, optionIds: [], quantity: 1, seenUnitPaisa: 1 }],
+    });
     expect(foreignItem.status).toBe(409);
     expect(foreignItem.text).toContain('NOT_ON_MENU');
   });
@@ -347,7 +518,9 @@ describe('guests', () => {
     await signInAs(await A.two.user('branch_manager'));
     expect((await call('floor.blockGuest', A.slug, 'two', { guestId: guest[0].id, blocked: true })).status).toBe(200);
     jar().set('guest_device', raw);
-    expect((await g(A.two.tokens[2], 'order', { idempotencyKey: newKey(), lines: [line(A.two, A.two.item.chai)] })).text).toContain('GUEST_BLOCKED');
+    expect(
+      (await g(A.two.tokens[2], 'order', { idempotencyKey: newKey(), lines: [line(A.two, A.two.item.chai)] })).text,
+    ).toContain('GUEST_BLOCKED');
     expect((await g(A.two.tokens[2], 'request', { type: 'water' })).text).toContain('GUEST_BLOCKED');
   });
 
@@ -363,15 +536,24 @@ describe('guests', () => {
 
 describe('database', () => {
   async function tenantTables() {
-    return (await rawSql()<{ t: string }[]>`select distinct table_name as t from information_schema.columns where table_schema = 'public' and column_name = 'org_id' order by 1`).map((r) => r.t);
+    return (
+      await rawSql()<
+        { t: string }[]
+      >`select distinct table_name as t from information_schema.columns where table_schema = 'public' and column_name = 'org_id' order by 1`
+    ).map((r) => r.t);
   }
-  async function asUser<T>(userId: string, fn: (q: (text: string) => Promise<{ n: number } | 'denied'>) => Promise<T>): Promise<T> {
+  async function asUser<T>(
+    userId: string,
+    fn: (q: (text: string) => Promise<{ n: number } | 'denied'>) => Promise<T>,
+  ): Promise<T> {
     return rawSql().begin(async (sql) => {
       const run = async (text: string) => {
         try {
           return await sql.savepoint(async (sp) => {
             await sp.unsafe(`set local role authenticated`);
-            await sp.unsafe(`set local request.jwt.claims = '${JSON.stringify({ sub: userId, role: 'authenticated' })}'`);
+            await sp.unsafe(
+              `set local request.jwt.claims = '${JSON.stringify({ sub: userId, role: 'authenticated' })}'`,
+            );
             const [r] = await sp.unsafe<{ n: number }[]>(text);
             await sp.unsafe('reset role');
             return { n: Number(r.n) };
@@ -386,7 +568,8 @@ describe('database', () => {
   }
 
   it('RLS is on for every table in the public schema', async () => {
-    const off = await rawSql()`select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`;
+    const off =
+      await rawSql()`select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`;
     expect(off.map((r) => r.relname)).toEqual([]);
   });
 
@@ -407,12 +590,18 @@ describe('database', () => {
     // Positive control: the allowlist is readable, and nothing else is.
     expect(readable.sort()).toEqual(['branches', 'memberships', 'realtime_signals']);
     await asUser(userId, async (q) => {
-      expect(await q(`select count(*)::int as n from realtime_signals where branch_id = '${A.one.id}'`)).not.toEqual({ n: 0 });
-      expect(await q(`select count(*)::int as n from realtime_signals where branch_id = '${A.two.id}'`)).toEqual({ n: 0 });
+      expect(await q(`select count(*)::int as n from realtime_signals where branch_id = '${A.one.id}'`)).not.toEqual({
+        n: 0,
+      });
+      expect(await q(`select count(*)::int as n from realtime_signals where branch_id = '${A.two.id}'`)).toEqual({
+        n: 0,
+      });
       expect(await q(`select count(*)::int as n from staff_pins`)).toBe('denied');
       expect(await q(`select count(*)::int as n from audit_logs`)).toBe('denied');
       expect(await q(`select count(*)::int as n from organizations`)).toEqual({ n: 1 });
-      expect(await q(`with w as (update branches set name = 'hacked' returning 1) select count(*)::int as n from w`)).toBe('denied');
+      expect(
+        await q(`with w as (update branches set name = 'hacked' returning 1) select count(*)::int as n from w`),
+      ).toBe('denied');
     });
   });
 
@@ -424,8 +613,12 @@ describe('database', () => {
         select array_agg(a.attname::text order by a.attnum) as cols from pg_constraint c
         join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
         where c.conrelid = ${t}::regclass and c.contype in ('u','p') group by c.oid`;
-      const hasId = (await rawSql()`select 1 from information_schema.columns where table_schema='public' and table_name=${t} and column_name='id'`).length > 0;
-      if (hasId && !keys.some((k) => k.cols.includes('org_id') && k.cols.includes('id') && k.cols.length === 2)) loose.push(`${t}: no unique (org_id, id)`);
+      const hasId =
+        (
+          await rawSql()`select 1 from information_schema.columns where table_schema='public' and table_name=${t} and column_name='id'`
+        ).length > 0;
+      if (hasId && !keys.some((k) => k.cols.includes('org_id') && k.cols.includes('id') && k.cols.length === 2))
+        loose.push(`${t}: no unique (org_id, id)`);
     }
     // Any foreign key between two tenant tables must carry org_id or branch_id.
     const fks = await rawSql()<{ name: string; child: string; cols: string[] }[]>`
@@ -436,14 +629,23 @@ describe('database', () => {
         and exists (select 1 from pg_attribute x where x.attrelid = c.conrelid and x.attname = 'org_id')
         and exists (select 1 from pg_attribute x where x.attrelid = c.confrelid and x.attname = 'org_id')
       group by c.oid`;
-    for (const f of fks) if (!f.cols.includes('org_id') && !f.cols.includes('branch_id') && f.name !== 'branches_menu_version_fk') loose.push(`${f.child}.${f.name} has no tenant column`);
+    for (const f of fks)
+      if (!f.cols.includes('org_id') && !f.cols.includes('branch_id') && f.name !== 'branches_menu_version_fk')
+        loose.push(`${f.child}.${f.name} has no tenant column`);
     expect(loose).toEqual([]);
   });
 
   it('composite foreign keys reject rows that point at another tenant', async () => {
     const [o] = await rawSql()`select * from orders where branch_id = ${A.one.id} limit 1`;
     const insert = (over: Record<string, string>) => {
-      const v = { org_id: A.id, branch_id: A.one.id, session_id: o.session_id, table_id: o.table_id, menu_version_id: o.menu_version_id, ...over };
+      const v = {
+        org_id: A.id,
+        branch_id: A.one.id,
+        session_id: o.session_id,
+        table_id: o.table_id,
+        menu_version_id: o.menu_version_id,
+        ...over,
+      };
       return rawSql()`insert into orders (org_id, branch_id, session_id, table_id, menu_version_id, order_number, business_date, source, status, config_version, idempotency_key, items_total_paisa)
         values (${v.org_id}, ${v.branch_id}, ${v.session_id}, ${v.table_id}, ${v.menu_version_id}, ${Math.floor(Math.random() * 1e6)}, '2020-01-01', 'staff', 'SUBMITTED', 1, ${newKey()}, 0)`;
     };
@@ -451,14 +653,20 @@ describe('database', () => {
     await expect(insert({ table_id: A.two.tables[0] })).rejects.toThrow(/orders_table_fk/);
     await expect(insert({ session_id: bIds.visit })).rejects.toThrow(/orders_session_fk/);
     await expect(insert({ org_id: B.id })).rejects.toThrow(/foreign key/);
-    await expect(rawSql()`insert into memberships (org_id, user_id, branch_id, role_key) values (${A.id}, ${ANY}, ${B.one.id}, 'waiter')`).rejects.toThrow(/memberships_branch_fk/);
-    await expect(rawSql()`update branches set current_menu_version_id = (select current_menu_version_id from branches where id = ${B.one.id}) where id = ${A.one.id}`).rejects.toThrow(/branches_menu_version_fk/);
+    await expect(
+      rawSql()`insert into memberships (org_id, user_id, branch_id, role_key) values (${A.id}, ${ANY}, ${B.one.id}, 'waiter')`,
+    ).rejects.toThrow(/memberships_branch_fk/);
+    await expect(
+      rawSql()`update branches set current_menu_version_id = (select current_menu_version_id from branches where id = ${B.one.id}) where id = ${A.one.id}`,
+    ).rejects.toThrow(/branches_menu_version_fk/);
   });
 
   it('audit is append-only and is_demo never changes', async () => {
     await expect(rawSql()`update audit_logs set reason = 'x' where org_id = ${A.id}`).rejects.toThrow(/append-only/);
     await expect(rawSql()`delete from audit_logs where org_id = ${A.id}`).rejects.toThrow(/append-only/);
-    await expect(rawSql()`update organizations set is_demo = true where id = ${A.id}`).rejects.toThrow(/is_demo cannot be changed/);
+    await expect(rawSql()`update organizations set is_demo = true where id = ${A.id}`).rejects.toThrow(
+      /is_demo cannot be changed/,
+    );
     await expect(rawSql()`select app.wipe_demo_org(${A.id})`).rejects.toThrow(/REFUSED/);
     await expect(rawSql()`select app.delete_cancelled_org(${A.id})`).rejects.toThrow(/REFUSED/);
   });
@@ -468,7 +676,11 @@ describe('realtime, suspension, flags, demo', () => {
   it("signals of one branch never reach another branch's staff", async () => {
     const since = new Date(Date.now() - 60_000);
     const before = (await signalsSince(await B.one.ctx(), since)).length;
-    await createServiceRequest((await resolveGuest(A.one.tokens[2], 'rt')).ctx, { tableId: A.one.tables[2], visitId: null, type: 'napkins' });
+    await createServiceRequest((await resolveGuest(A.one.tokens[2], 'rt')).ctx, {
+      tableId: A.one.tables[2],
+      visitId: null,
+      type: 'napkins',
+    });
     expect((await signalsSince(await A.one.ctx(), since)).length).toBeGreaterThan(0);
     expect((await signalsSince(await B.one.ctx(), since)).length).toBe(before);
   });
@@ -478,7 +690,11 @@ describe('realtime, suspension, flags, demo', () => {
     await setOrgStatus(founder, A.id, 'suspended', 'unpaid');
     const place = async (b: TestBranch) => {
       const s = await resolveGuest(b.tokens[2], newDevice());
-      return placeOrder(s.ctx, { tableId: s.table.id, input: { idempotencyKey: newKey(), lines: [line(b, b.item.chai)] }, source: 'guest_qr' });
+      return placeOrder(s.ctx, {
+        tableId: s.table.id,
+        input: { idempotencyKey: newKey(), lines: [line(b, b.item.chai)] },
+        source: 'guest_qr',
+      });
     };
     await expect(place(A.two)).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
     expect((await place(B.one)).order.status).toBe('SUBMITTED');
@@ -515,14 +731,25 @@ describe('realtime, suspension, flags, demo', () => {
     const token = issuePaneToken(claims);
     const pane = readPaneToken(token)!;
     expect((await staffContext({ userId: pane.userId, pane }, demo.slug, 'one', META)).viaDemo).toBe(true);
-    await expect(staffContext({ userId: pane.userId, pane }, A.slug, 'one', META)).rejects.toMatchObject({ code: 'DEMO_ONLY' });
+    await expect(staffContext({ userId: pane.userId, pane }, A.slug, 'one', META)).rejects.toMatchObject({
+      code: 'DEMO_ONLY',
+    });
     // Even a correctly signed token naming a real restaurant is refused.
-    const real = readPaneToken(issuePaneToken({ orgId: A.id, branchId: A.one.id, userId: await A.one.user('org_owner'), role: 'org_owner' }))!;
-    await expect(staffContext({ userId: real.userId, pane: real }, A.slug, 'one', META)).rejects.toMatchObject({ code: 'DEMO_ONLY' });
+    const real = readPaneToken(
+      issuePaneToken({ orgId: A.id, branchId: A.one.id, userId: await A.one.user('org_owner'), role: 'org_owner' }),
+    )!;
+    await expect(staffContext({ userId: real.userId, pane: real }, A.slug, 'one', META)).rejects.toMatchObject({
+      code: 'DEMO_ONLY',
+    });
     expect(readPaneToken(`${token}x`)).toBeNull();
     expect(readPaneToken(issuePaneToken(claims, -1))).toBeNull();
     const params = { params: Promise.resolve({ org: A.slug, branch: 'one', op: 'kitchen.board' }) };
-    const res = await staffGet(new NextRequest(`http://localhost/api/staff/${A.slug}/one/kitchen.board`, { headers: { 'x-pane-token': issuePaneToken({ ...claims, orgId: A.id }) } }), params);
+    const res = await staffGet(
+      new NextRequest(`http://localhost/api/staff/${A.slug}/one/kitchen.board`, {
+        headers: { 'x-pane-token': issuePaneToken({ ...claims, orgId: A.id }) },
+      }),
+      params,
+    );
     expect(res.status).toBe(403);
   });
 
