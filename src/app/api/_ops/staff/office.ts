@@ -1,11 +1,18 @@
 import { z } from 'zod';
 
-import { notFound } from '@/core/errors';
+import sharp from 'sharp';
+
+import { AppError, notFound } from '@/core/errors';
+import { rateLimit } from '@/core/ratelimit';
+import { assertOrgPath, storage } from '@/core/storage';
+import { storeReceiptImage } from '@/core/storage/images';
+import { readReceipt } from '@/modules/ai';
 import { addDays, businessDayRange } from '@/core/time';
 import { profit } from '@/modules/analytics';
 import {
   addExpense,
   expenseCategoryList,
+  getExpense,
   listExpenses,
   listRecurring,
   PAY_WAY_KEYS,
@@ -21,6 +28,7 @@ import {
   addSupplierPayment,
   countStock,
   listPurchases,
+  purchaseReceipt,
   listSuppliers,
   saveSupplier,
   setSupplierArchived,
@@ -53,6 +61,18 @@ const expense = z.object({
   payee: optText(120),
   note: optText(300),
 });
+/** A raw upload (from upload.start with purpose "receipt") to keep as this record's receipt photo (D-69). */
+const upload = z
+  .string()
+  .max(200)
+  .regex(/^org\/[0-9a-f-]{36}\/uploads\/receipt\/[A-Za-z0-9_-]+$/)
+  .nullish();
+const keep = async (orgId: string, raw: string | null | undefined) => (raw ? storeReceiptImage(orgId, raw) : undefined);
+/** A short-lived link to a receipt photo: private storage, never a public address. */
+const receiptLink = async (path: string | null) => {
+  if (!path) throw notFound('No receipt photo');
+  return { url: await storage().signedUrl(path, 300) };
+};
 
 /** A CSV cell: quoted, with formula characters neutralised so a spreadsheet never runs it. */
 const cell = (v: unknown) => {
@@ -86,16 +106,57 @@ export const officeOps = {
   'expenses.add': branchOp({
     kind: 'command',
     permission: 'finance.manage',
-    input: expense.extend({ idempotencyKey: key }),
+    input: expense.extend({ idempotencyKey: key, receiptUpload: upload }),
     refs: { categoryId: 'expenseCategory' },
-    run: async (ctx, i) => ({ id: (await addExpense(ctx, i)).id }),
+    run: async (ctx, i) => ({
+      id: (await addExpense(ctx, { ...i, receiptPath: await keep(ctx.orgId, i.receiptUpload) })).id,
+    }),
   }),
   'expenses.update': branchOp({
     kind: 'command',
     permission: 'finance.manage',
-    input: expense.extend({ id }),
+    input: expense.extend({ id, receiptUpload: upload, removeReceipt: z.boolean().optional() }),
     refs: { id: 'expense', categoryId: 'expenseCategory' },
-    run: async (ctx, i) => ({ id: (await updateExpense(ctx, i.id, i)).id }),
+    run: async (ctx, i) => {
+      const before = await getExpense(ctx, i.id);
+      const receiptPath = i.receiptUpload ? await keep(ctx.orgId, i.receiptUpload) : i.removeReceipt ? null : undefined;
+      const row = await updateExpense(ctx, i.id, { ...i, receiptPath });
+      // The photo it replaced goes; a failed clean-up never fails the save.
+      if (receiptPath !== undefined && before.receiptPath)
+        await storage()
+          .remove('private', [before.receiptPath])
+          .catch(() => {});
+      return { id: row.id };
+    },
+  }),
+  'expenses.receipt': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: z.object({ id }),
+    refs: { id: 'expense' },
+    run: async (ctx, i) => receiptLink((await getExpense(ctx, i.id)).receiptPath),
+  }),
+  /** Reads the amount, date and payee off a receipt photo with AI (D-69); it only fills the form. */
+  'expenses.readReceipt': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    input: z.object({ path: z.string().max(200) }),
+    run: async (ctx, i) => {
+      assertOrgPath(i.path, ctx.orgId);
+      if (!i.path.startsWith(`org/${ctx.orgId}/uploads/receipt/`))
+        throw new AppError('FORBIDDEN', 'Not a receipt upload');
+      await rateLimit('receiptReadPerOrg', ctx.orgId);
+      const raw = await storage().read('private', i.path);
+      const data = await sharp(raw, { limitInputPixels: 60_000_000 })
+        .rotate()
+        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 85 })
+        .toBuffer()
+        .catch(() => {
+          throw new AppError('UPLOAD_REJECTED', 'This file is not a photo we can read');
+        });
+      return readReceipt(ctx, { data, mediaType: 'image/jpeg' });
+    },
   }),
   'expenses.void': branchOp({
     kind: 'command',
@@ -275,9 +336,18 @@ export const officeOps = {
       payWay: payWay.nullish(),
       note: optText(300),
       idempotencyKey: key,
+      receiptUpload: upload,
     }),
     refs: { supplierId: 'supplier' },
-    run: (ctx, i) => addPurchase(ctx, i),
+    run: async (ctx, i) => addPurchase(ctx, { ...i, receiptPath: await keep(ctx.orgId, i.receiptUpload) }),
+  }),
+  'purchases.receipt': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z.object({ id }),
+    refs: { id: 'purchase' },
+    run: async (ctx, i) => receiptLink(await purchaseReceipt(ctx, i.id)),
   }),
   'purchases.void': branchOp({
     kind: 'command',

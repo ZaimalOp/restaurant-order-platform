@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, CalendarClock, Download, Pencil, Plus, Repeat, Tags, WalletCards } from 'lucide-react';
+import { Ban, CalendarClock, Download, Paperclip, Pencil, Plus, Repeat, Tags, WalletCards } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -32,7 +32,8 @@ import { formatDay } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { addDays } from '@/core/time';
 import { budgetUsedBps, PAY_WAY_KEYS, type PayWay } from '@/modules/expenses/client';
-import { freshKey, OFFICE_QUERIES, useCsv, usePeriod, useToday } from './shared';
+import { ReceiptField, type Reading } from './receipt';
+import { freshKey, OFFICE_QUERIES, useCsv, useOpenReceipt, usePeriod, useToday } from './shared';
 
 type Data = Json<StaffOutput<'expenses.list'>>;
 type Expense = Data['expenses'][number];
@@ -45,6 +46,7 @@ export function Expenses() {
   const locale = useLocale();
   const errText = useErrorText();
   const csv = useCsv();
+  const openReceipt = useOpenReceipt();
   const { range, valid, picker, isMonth } = usePeriod('month');
   const q = useStaffQuery('expenses.list', range, { enabled: valid, staleTime: 15_000 });
   const [edit, setEdit] = useState<Partial<Expense> | null>(null);
@@ -138,8 +140,26 @@ export function Expenses() {
                       {formatPaisa(e.amountPaisa, locale)}
                     </Td>
                     <Td>
-                      {e.voidedAt ? null : (
+                      {e.voidedAt ? (
+                        e.receiptPath ? (
+                          <span className="flex justify-end">
+                            <IconButton
+                              label={`${t('receipt.view')}: ${catName(e.categoryId)}`}
+                              icon={Paperclip}
+                              onClick={() => void openReceipt('expenses.receipt', e.id)}
+                            />
+                          </span>
+                        ) : null
+                      ) : (
                         <span className="flex justify-end gap-1">
+                          {e.receiptPath ? (
+                            <IconButton
+                              label={`${t('receipt.view')}: ${catName(e.categoryId)}`}
+                              icon={Paperclip}
+                              className="text-brand-strong"
+                              onClick={() => void openReceipt('expenses.receipt', e.id)}
+                            />
+                          ) : null}
                           <IconButton
                             label={`${t('edit')}: ${catName(e.categoryId)}`}
                             icon={Pencil}
@@ -300,6 +320,9 @@ function ExpenseDialog({
     payee: expense.payee ?? '',
     note: expense.note ?? '',
   });
+  const [receipt, setReceipt] = useState<string | null>(null);
+  const [dropReceipt, setDropReceipt] = useState(false);
+  const openReceipt = useOpenReceipt();
   const ok = Boolean(f.categoryId && f.amount && f.amount > 0 && f.spentOn && f.spentOn <= today);
   const body = {
     categoryId: f.categoryId,
@@ -308,6 +331,19 @@ function ExpenseDialog({
     payWay: f.payWay,
     payee: f.payee.trim() || null,
     note: f.note.trim() || null,
+    receiptUpload: receipt,
+  };
+  /** What the AI read only fills empty or untouched fields' places; the person checks and saves (D-69). */
+  const fill = (r: Reading) => {
+    const cat = r.category === 'stock' ? undefined : open.find((c) => c.presetKey === r.category);
+    setF((x) => ({
+      ...x,
+      amount: r.amountPaisa ?? x.amount,
+      spentOn: r.date ?? x.spentOn,
+      payee: r.payee ?? x.payee,
+      categoryId: x.categoryId || cat?.id || '',
+      note: x.note || (r.billNo ? t('receipt.billNo', { no: r.billNo }) : ''),
+    }));
   };
   const done = () => (toast(tc('saved')), onClose());
   const fail = (e: unknown) => toast(errText(e), 'error');
@@ -322,7 +358,10 @@ function ExpenseDialog({
           disabled={!ok}
           onClick={() =>
             expense.id
-              ? update.mutate({ id: expense.id, ...body }, { onSuccess: done, onError: fail })
+              ? update.mutate(
+                  { id: expense.id, ...body, removeReceipt: dropReceipt },
+                  { onSuccess: done, onError: fail },
+                )
               : add.mutate({ ...body, idempotencyKey: key }, { onSuccess: done, onError: fail })
           }
         >
@@ -330,7 +369,16 @@ function ExpenseDialog({
         </Button>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <ReceiptField
+        upload={receipt}
+        onUpload={setReceipt}
+        saved={Boolean(expense.receiptPath)}
+        onView={expense.id ? () => void openReceipt('expenses.receipt', expense.id!) : undefined}
+        removed={dropReceipt}
+        onRemove={setDropReceipt}
+        onRead={fill}
+      />
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={t('expenses.category')}>
           {(p) => (
             <Select {...p} value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>

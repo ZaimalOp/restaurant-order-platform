@@ -9,7 +9,7 @@
 - Urdu interface text is machine-drafted. Privacy and terms are templates awaiting a lawyer.
 - Guests poll (4 s with an active order, 15 s otherwise, as the masterplan sets), so "sold out" can take up to 15 s to appear on an idle phone; an order for it is refused at once.
 - A printed QR can be photographed. A first order needs staff approval, but while a table is open anyone with its code can add to it or see its running bill. Staff can block a phone, pause the table or replace the QR; "staff open every table" is the strictest setting.
-- Back office (D-68): stock used is at today's average cost, not the cost of the batch actually used (no FIFO). Voiding a supplier bill does not undo the average-cost change it made. Expense receipts cannot be attached as photos yet. Budgets are per branch per month only.
+- Back office (D-68): stock used is at today's average cost, not the cost of the batch actually used (no FIFO). Voiding a supplier bill does not undo the average-cost change it made. Receipt photos are read by AI only with a real AI key; without one the reading is a labelled sample. PDF receipts are not accepted, only photos. Budgets are per branch per month only.
 - Kitchen auto-print needs a browser in kiosk-printing mode. What it prints is tested; a real printer is not.
 - Phone alerts for waiters are best effort (the phone's own rules apply).
 - Rate limits trust `x-forwarded-for`, which is correct behind Vercel and spoofable on a server exposed directly.

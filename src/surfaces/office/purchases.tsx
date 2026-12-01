@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, ChevronDown, Plus, ReceiptText, X } from 'lucide-react';
+import { Ban, ChevronDown, Paperclip, Plus, ReceiptText, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -28,7 +28,8 @@ import { pick } from '@/core/i18n';
 import { formatDay } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { PAY_WAY_KEYS, type PayWay } from '@/modules/expenses/client';
-import { freshKey, OFFICE_QUERIES, QtyField, usePeriod, useQty, useToday } from './shared';
+import { ReceiptField } from './receipt';
+import { freshKey, OFFICE_QUERIES, QtyField, useOpenReceipt, usePeriod, useQty, useToday } from './shared';
 
 type Purchase = Json<StaffOutput<'purchases.list'>>['purchases'][number];
 type Stock = Json<StaffOutput<'stock.overview'>>['items'][number];
@@ -53,6 +54,7 @@ export function Purchases() {
   const [open, setOpen] = useState<string | null>(null);
   const [voiding, setVoiding] = useState<Purchase | null>(null);
   const cancel = useStaffCommand('purchases.void', { invalidate: OFFICE_QUERIES });
+  const openReceipt = useOpenReceipt();
   const items = new Map((stock.data?.items ?? []).map((i) => [i.id, i]));
   const supName = (id: string | null) =>
     id ? (sup.data?.suppliers.find((s) => s.id === id)?.name ?? '—') : t('bills.noSupplier');
@@ -172,9 +174,21 @@ export function Purchases() {
                                     })
                                   : t('bills.allOnCredit')}
                               </p>
-                              <Button size="sm" variant="quietDanger" icon={Ban} onClick={() => setVoiding(p)}>
-                                {t('bills.void')}
-                              </Button>
+                              <span className="flex flex-wrap gap-2">
+                                {p.receiptPath ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={Paperclip}
+                                    onClick={() => void openReceipt('purchases.receipt', p.id)}
+                                  >
+                                    {t('receipt.viewBill')}
+                                  </Button>
+                                ) : null}
+                                <Button size="sm" variant="quietDanger" icon={Ban} onClick={() => setVoiding(p)}>
+                                  {t('bills.void')}
+                                </Button>
+                              </span>
                             </div>
                           )}
                         </div>
@@ -243,6 +257,7 @@ export function PurchaseDialog({
   const today = useToday();
   const add = useStaffCommand('purchases.add', { invalidate: OFFICE_QUERIES });
   const [key] = useState(freshKey);
+  const [receipt, setReceipt] = useState<string | null>(null);
   const [f, setF] = useState({
     supplierId: draft.supplierId ?? '',
     billNo: '',
@@ -299,6 +314,7 @@ export function PurchaseDialog({
                 payWay: paidNow > 0 ? f.payWay : null,
                 note: f.note.trim() || null,
                 idempotencyKey: key,
+                receiptUpload: receipt,
               },
               { onSuccess: () => (toast(t('bills.saved')), onClose()), onError: (e) => toast(errText(e), 'error') },
             )
@@ -308,6 +324,9 @@ export function PurchaseDialog({
         </Button>
       }
     >
+      <div className="mb-4">
+        <ReceiptField upload={receipt} onUpload={setReceipt} />
+      </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label={t('bills.supplier')}>
           {(p) => (

@@ -10,7 +10,8 @@ const OK_FORMATS = new Set(['jpeg', 'png', 'webp', 'heif', 'avif']);
 
 /** Trusts the bytes, not the file name or the header the browser sent. */
 export async function inspectImage(data: Buffer): Promise<{ format: string; width: number; height: number }> {
-  if (data.length === 0 || data.length > MAX_UPLOAD_BYTES) throw new AppError('UPLOAD_REJECTED', 'File is empty or larger than 8 MB');
+  if (data.length === 0 || data.length > MAX_UPLOAD_BYTES)
+    throw new AppError('UPLOAD_REJECTED', 'File is empty or larger than 8 MB');
   try {
     const m = await sharp(data, { limitInputPixels: 60_000_000 }).metadata();
     if (!m.format || !OK_FORMATS.has(m.format) || !m.width || !m.height) throw new Error('not an accepted image');
@@ -32,6 +33,22 @@ export async function publishMenuImage(orgId: string, rawPath: string): Promise<
   }
   await storage().remove('private', [rawPath]);
   return base;
+}
+
+/** A photo of a bill or receipt (D-69): turned upright, at most 1,600 px, JPEG, EXIF (and its location) dropped. */
+export async function storeReceiptImage(orgId: string, rawPath: string): Promise<string> {
+  assertOrgPath(rawPath, orgId);
+  const raw = await storage().read('private', rawPath);
+  await inspectImage(raw);
+  const out = await sharp(raw)
+    .rotate()
+    .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  const p = `org/${orgId}/receipts/${randomToken(12)}.jpg`;
+  await storage().write('private', p, out, 'image/jpeg');
+  await storage().remove('private', [rawPath]);
+  return p;
 }
 
 /** Single re-encoded private image (payment QR). PNG keeps QR edges sharp. */

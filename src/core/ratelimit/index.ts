@@ -20,6 +20,7 @@ export const LIMITS = {
   requestPerTable: { limit: 12, windowSeconds: 60 },
   aiPerVisit: { limit: 10, windowSeconds: 60 },
   menuImportPerOrg: { limit: 10, windowSeconds: 3600 },
+  receiptReadPerOrg: { limit: 60, windowSeconds: 3600 },
   // Failures only: a whole café logs in from one address at the start of a shift.
   loginFailPerIp: { limit: 20, windowSeconds: 900 },
   loginFailPerAccount: { limit: 8, windowSeconds: 900 },
@@ -46,7 +47,11 @@ const postgresLimiter: RateLimiter = {
       on conflict (key, window_start) do update set count = rate_limit_counters.count + 1
       returning count`);
     const count = Number(row.count);
-    return { allowed: count <= limit, count, retryAfterSeconds: Math.max(1, Math.ceil((start + windowSeconds * 1000 - now) / 1000)) };
+    return {
+      allowed: count <= limit,
+      count,
+      retryAfterSeconds: Math.max(1, Math.ceil((start + windowSeconds * 1000 - now) / 1000)),
+    };
   },
 };
 
@@ -65,8 +70,13 @@ export async function assertNotLimited(name: keyof typeof LIMITS, subject: strin
   const { limit, windowSeconds } = LIMITS[name];
   const now = clock.now().getTime();
   const start = Math.floor(now / (windowSeconds * 1000)) * windowSeconds * 1000;
-  const [row] = await db().execute<{ count: number }>(sql`select count from rate_limit_counters where key = ${`${name}:${subject}`} and window_start = ${new Date(start).toISOString()}::timestamptz`);
-  if (Number(row?.count ?? 0) >= limit) throw new AppError('RATE_LIMITED', 'Too many requests', { retryAfterSeconds: Math.max(1, Math.ceil((start + windowSeconds * 1000 - now) / 1000)) });
+  const [row] = await db().execute<{ count: number }>(
+    sql`select count from rate_limit_counters where key = ${`${name}:${subject}`} and window_start = ${new Date(start).toISOString()}::timestamptz`,
+  );
+  if (Number(row?.count ?? 0) >= limit)
+    throw new AppError('RATE_LIMITED', 'Too many requests', {
+      retryAfterSeconds: Math.max(1, Math.ceil((start + windowSeconds * 1000 - now) / 1000)),
+    });
 }
 
 /** True for the first caller in each window: used to run periodic jobs once across instances. */

@@ -19,9 +19,19 @@
   "rangeIs": "{from} to {to}",
   "qty": {
     "pc": "{n} pcs",
-    "big": { "g": "{n} kg", "ml": "{n} L" },
-    "small": { "g": "{n} g", "ml": "{n} ml" },
-    "unit": { "g": "kg", "ml": "litres", "pc": "pieces" }
+    "big": {
+      "g": "{n} kg",
+      "ml": "{n} L"
+    },
+    "small": {
+      "g": "{n} g",
+      "ml": "{n} ml"
+    },
+    "unit": {
+      "g": "kg",
+      "ml": "litres",
+      "pc": "pieces"
+    }
   },
   "date": "Date",
   "amount": "Amount",
@@ -279,5 +289,25 @@
     "noMoves": "Nothing happened to stock in this period",
     "when": "When",
     "change": "Change"
+  },
+  "receipt": {
+    "title": "Receipt photo",
+    "hint": "Take a photo of the bill or pick one from the gallery.",
+    "ready": "Photo ready. It is saved with this record.",
+    "saved": "A photo is saved with this record.",
+    "willRemove": "The photo will be removed when you save.",
+    "add": "Add photo",
+    "replace": "Change photo",
+    "discard": "Not this one",
+    "remove": "Remove photo",
+    "view": "View receipt",
+    "viewBill": "View bill photo",
+    "preview": "The receipt photo you picked",
+    "read": "Fill in from the photo",
+    "readHint": "AI reads the amount, date and who was paid. Check before saving.",
+    "didRead": "Filled in from the photo. Check every field before saving.",
+    "lowRead": "The photo was hard to read. Check every field carefully.",
+    "demoRead": "Demo AI: these are sample values, not read from your photo. With a real AI key the photo is read.",
+    "billNo": "Bill {no}"
   }
 }

@@ -168,3 +168,24 @@ export function QtyField({
     />
   );
 }
+
+/** Opens a receipt photo from private storage: a fresh five-minute link each time (D-69). */
+export function useOpenReceipt() {
+  const api = useStaffApi();
+  const errText = useErrorText();
+  return async (op: 'expenses.receipt' | 'purchases.receipt', id: string) => {
+    // Opened first, inside the click, so a phone does not block it as a pop-up.
+    const w = window.open('', '_blank');
+    if (w) w.opener = null;
+    try {
+      const r = await callApi<{ url: string }>(api.transport, op, 'query', { id });
+      // Local storage gives a relative link; a blank pop-up cannot resolve one, so make it absolute.
+      const url = new URL(r.url, window.location.origin).toString();
+      if (w) w.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      w?.close();
+      toast(errText(e), 'error');
+    }
+  };
+}

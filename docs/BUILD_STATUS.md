@@ -36,6 +36,10 @@ Live (6671338): the guest picks Cash / Card / QR with each method's tax before a
 
 New back office for owners and managers (D-68): profit and loss, expenses with monthly bills and budgets, suppliers with what is owed, supplier bills that bring stock in, a to-buy list sent on WhatsApp, a full stock count, waste with reasons, and stock history. Demo Café tax is now added on top (cash 16 %, card 8 %). Checks before the push: typecheck, lint, boundaries, unit 93, integration 113 (6 new), isolation 161 all pass; end-to-end 23 pass (one new back-office flow). The run at 00:50 found that an expense dated today was refused after midnight (business date vs calendar date): fixed, and two tests that broke during late-night deal hours now work out totals from the prices shown. Live (bfe8d80, migrations 0014–0015 applied first, Demo Café rebuilt): both branches' profit adds up (Gulberg 30 days: sales Rs 3,437,819, food cost 24.9 %, net 14.3 %; DHA net 14.5 %), 6 suppliers, 53 supplier bills, 3 monthly bills each; a test bill at DHA costs Rs 1,077 in cash and Rs 1,006 by card (tax on top); test table tidied. Vercel did not build the push by itself this time; the deployment was started from the Git connection. Not checked by a person: the Urdu text of the new screens, and the back office in a browser on the live site (staff sign-in needs a password).
 
+## Receipt photos (2026-12-02)
+
+Expenses and supplier bills can carry a photo of the bill (private storage, location data removed, five-minute links), and "Fill in from the photo" lets the AI fill the amount, date and payee for the person to check (D-69). Checks: typecheck, lint, boundaries, unit, integration 114, isolation all pass; end-to-end 23 pass (the owner flow now attaches a receipt). Without an AI key the reading is a labelled sample.
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.

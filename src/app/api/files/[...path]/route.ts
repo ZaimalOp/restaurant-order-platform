@@ -19,13 +19,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
     const headers: Record<string, string> = { 'x-content-type-options': 'nosniff' };
     if (bucket === 'menu') {
       const data = await localStorage.read('menu', p);
-      return new Response(new Uint8Array(data), { headers: { ...headers, 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' } });
+      return new Response(new Uint8Array(data), {
+        headers: { ...headers, 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' },
+      });
     }
     if (bucket === 'private') {
       const q = req.nextUrl.searchParams;
       if (!verifyLocal('get', p, Number(q.get('exp')), q.get('sig') ?? '')) throw new AppError('NOT_FOUND');
       const data = await localStorage.read('private', p);
-      return new Response(new Uint8Array(data), { headers: { ...headers, 'content-type': p.endsWith('.png') ? 'image/png' : 'application/octet-stream', 'cache-control': 'private, max-age=300' } });
+      return new Response(new Uint8Array(data), {
+        headers: {
+          ...headers,
+          'content-type': p.endsWith('.png')
+            ? 'image/png'
+            : p.endsWith('.jpg')
+              ? 'image/jpeg'
+              : 'application/octet-stream',
+          'cache-control': 'private, max-age=300',
+        },
+      });
     }
     throw new AppError('NOT_FOUND');
   } catch (e) {

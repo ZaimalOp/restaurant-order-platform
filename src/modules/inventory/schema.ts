@@ -140,6 +140,8 @@ export const stockPurchases = pgTable(
     branchId: branchId(),
     supplierId: uuid('supplier_id'),
     billNo: text('bill_no'),
+    /** A photo of the supplier's bill, in private storage (D-69). */
+    receiptPath: text('receipt_path'),
     purchasedOn: date('purchased_on', { mode: 'string' }).notNull(),
     totalPaisa: paisa('total_paisa').notNull(),
     paidPaisa: paisa('paid_paisa').notNull().default(0),

@@ -142,6 +142,8 @@ export interface PurchaseInput {
   payWay?: PayWay | null;
   note?: string | null;
   idempotencyKey: string;
+  /** A stored photo of the bill (D-69). */
+  receiptPath?: string | null;
 }
 
 /**
@@ -181,6 +183,7 @@ export async function addPurchase(ctx: TenantContext, i: PurchaseInput): Promise
         branchId: b.branchId,
         supplierId: i.supplierId,
         billNo: i.billNo || null,
+        receiptPath: i.receiptPath ?? null,
         purchasedOn: i.purchasedOn,
         totalPaisa: total,
         paidPaisa: paid,
@@ -260,20 +263,18 @@ export async function voidPurchase(ctx: TenantContext, id: string, reason: strin
             updatedAt: clock.now(),
           },
         });
-      await tx
-        .insert(stockMoves)
-        .values({
-          orgId: b.orgId,
-          branchId: b.branchId,
-          stockItemId: m.stockItemId,
-          kind: 'receive',
-          quantity: -m.quantity,
-          costPaisa: m.costPaisa,
-          purchaseId: id,
-          note: `Void: ${reason}`,
-          actorId: actorId(ctx),
-          createdAt: clock.now(),
-        });
+      await tx.insert(stockMoves).values({
+        orgId: b.orgId,
+        branchId: b.branchId,
+        stockItemId: m.stockItemId,
+        kind: 'receive',
+        quantity: -m.quantity,
+        costPaisa: m.costPaisa,
+        purchaseId: id,
+        note: `Void: ${reason}`,
+        actorId: actorId(ctx),
+        createdAt: clock.now(),
+      });
     }
     await tx
       .update(stockPurchases)
@@ -287,6 +288,20 @@ export async function voidPurchase(ctx: TenantContext, id: string, reason: strin
     });
     await signal(tx, ctx, 'menu', 'stock');
   });
+}
+
+/** Where the photo of one of this branch's supplier bills is stored, if it has one (D-69). */
+export async function purchaseReceipt(ctx: TenantContext, id: string, conn: Conn = db()): Promise<string | null> {
+  const b = requireBranch(ctx);
+  return one(
+    await conn
+      .select({ p: stockPurchases.receiptPath })
+      .from(stockPurchases)
+      .where(
+        and(eq(stockPurchases.orgId, b.orgId), eq(stockPurchases.branchId, b.branchId), eq(stockPurchases.id, id)),
+      ),
+    'Purchase not found',
+  ).p;
 }
 
 /** This branch's supplier bills between two days, with their lines, newest first. */

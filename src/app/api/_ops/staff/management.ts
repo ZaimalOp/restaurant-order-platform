@@ -153,7 +153,7 @@ export const managementOps = {
     permission: 'menu.edit',
     input: z.object({
       contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/avif', 'application/pdf']),
-      purpose: z.enum(['menu', 'import', 'payment_qr', 'logo']),
+      purpose: z.enum(['menu', 'import', 'payment_qr', 'logo', 'receipt']),
     }),
     run: async (ctx, i) =>
       storage().createUpload(`org/${ctx.orgId}/uploads/${i.purpose}/${randomToken(14)}`, i.contentType),

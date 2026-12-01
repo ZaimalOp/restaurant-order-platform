@@ -397,12 +397,22 @@ test('the owner records an expense and a supplier bill, and the back office adds
   await o.page.goto(`${base}/expenses`);
   await o.page.getByRole('button', { name: 'Add expense' }).first().click();
   const d = o.page.getByRole('dialog');
+  // A photo of the receipt goes with it (D-69).
+  const photo = await (
+    await import('sharp')
+  )
+    .default({ create: { width: 400, height: 600, channels: 3, background: '#ffffff' } })
+    .jpeg()
+    .toBuffer();
+  await d.locator('input[type=file]').setInputFiles({ name: 'receipt.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await expect(d.getByText('Photo ready. It is saved with this record.')).toBeVisible();
   await d.getByLabel('Category').selectOption({ label: 'Repairs and maintenance' });
   await d.getByLabel('Amount').fill('4321');
   await d.getByLabel('Paid to').fill('E2E plumber');
   await d.getByRole('button', { name: 'Save' }).click();
   await expect(o.page.getByRole('cell', { name: 'E2E plumber' })).toBeVisible();
   await expect(o.page.getByText('Rs 4,321').first()).toBeVisible();
+  await expect(o.page.getByRole('button', { name: 'View receipt: Repairs and maintenance' }).first()).toBeVisible();
 
   // A delivery on credit: stock goes up and the supplier is owed the rest.
   await o.page.goto(`${base}/bills`);

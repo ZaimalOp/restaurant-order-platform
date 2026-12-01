@@ -47,6 +47,8 @@ export const expenses = pgTable(
     note: text('note'),
     /** Set when the monthly repeat posted this row. */
     recurringId: uuid('recurring_id'),
+    /** A photo of the bill, re-encoded, in private storage (D-69). */
+    receiptPath: text('receipt_path'),
     voidedAt: ts('voided_at'),
     voidReason: text('void_reason'),
     actorId: uuid('actor_id'),

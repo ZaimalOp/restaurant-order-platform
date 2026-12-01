@@ -116,6 +116,8 @@ export interface ExpenseInput {
   payWay: PayWay;
   payee?: string | null;
   note?: string | null;
+  /** A stored receipt photo (D-69). On an update, undefined keeps the one there, null removes it. */
+  receiptPath?: string | null;
 }
 
 /** Records one expense. The same idempotency key twice returns the first row (a double tap never pays twice). */
@@ -146,6 +148,7 @@ export async function addExpense(
         payWay: i.payWay,
         payee: i.payee || null,
         note: i.note || null,
+        receiptPath: i.receiptPath ?? null,
         actorId: actorId(ctx),
         idempotencyKey: i.idempotencyKey,
       })
@@ -184,6 +187,7 @@ export async function updateExpense(ctx: TenantContext, id: string, i: ExpenseIn
         payWay: i.payWay,
         payee: i.payee || null,
         note: i.note || null,
+        ...(i.receiptPath !== undefined ? { receiptPath: i.receiptPath } : {}),
         updatedAt: clock.now(),
       })
       .where(and(eq(expenses.orgId, b.orgId), eq(expenses.id, id)))
@@ -197,6 +201,18 @@ export async function updateExpense(ctx: TenantContext, id: string, i: ExpenseIn
     });
     return row;
   });
+}
+
+/** One expense of this branch (for its receipt photo). */
+export async function getExpense(ctx: TenantContext, id: string, conn: Conn = db()): Promise<ExpenseRow> {
+  const b = requireBranch(ctx);
+  return one(
+    await conn
+      .select()
+      .from(expenses)
+      .where(and(eq(expenses.orgId, b.orgId), eq(expenses.branchId, b.branchId), eq(expenses.id, id))),
+    'Expense not found',
+  );
 }
 
 export async function voidExpense(ctx: TenantContext, id: string, reason: string): Promise<void> {

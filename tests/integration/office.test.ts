@@ -255,3 +255,51 @@ describe('profit (D-68)', () => {
     expect(p.categories.find((c) => c.id === other.id)?.totalPaisa).toBe(10_000);
   });
 });
+
+describe('receipt photos (D-69)', () => {
+  it('a receipt is re-encoded into private storage without its location data, kept with the expense, and read by the AI', async () => {
+    const sharp = (await import('sharp')).default;
+    const { storage } = await import('@/core/storage');
+    const { storeReceiptImage } = await import('@/core/storage/images');
+    const { readReceipt } = await import('@/modules/ai');
+    const { getExpense } = await import('@/modules/expenses');
+    const ctx = await owner();
+    const photo = await sharp({ create: { width: 1200, height: 1800, channels: 3, background: '#ffffff' } })
+      .jpeg()
+      .withExif({ IFD0: { Make: 'TestPhone' }, GPS: { GPSLatitude: '31/1 31/1 0/1' } } as never)
+      .toBuffer();
+    const raw = `org/${ctx.orgId}/uploads/receipt/test${Date.now()}`;
+    await storage().write('private', raw, photo, 'image/jpeg');
+    const kept = await storeReceiptImage(ctx.orgId, raw);
+    expect(kept).toMatch(new RegExp(`^org/${ctx.orgId}/receipts/.+\.jpg$`));
+    const meta = await sharp(await storage().read('private', kept)).metadata();
+    expect(meta.exif).toBeUndefined();
+    expect(Math.max(meta.width!, meta.height!)).toBeLessThanOrEqual(1600);
+    await expect(storage().read('private', raw)).rejects.toBeTruthy(); // the raw upload is gone
+    // Another restaurant's path is refused.
+    await expect(
+      storeReceiptImage(ctx.orgId, `org/00000000-0000-0000-0000-000000000000/uploads/receipt/x`),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const other = (await expenseCategoryList(ctx)).find((c) => c.presetKey === 'other')!;
+    const e = await addExpense(ctx, {
+      categoryId: other.id,
+      amountPaisa: 50_000,
+      spentOn: await todayOf(),
+      payWay: 'cash',
+      receiptPath: kept,
+      idempotencyKey: newKey(),
+    });
+    expect((await getExpense(ctx, e.id)).receiptPath).toBe(kept);
+    await updateExpense(ctx, e.id, {
+      categoryId: other.id,
+      amountPaisa: 50_000,
+      spentOn: await todayOf(),
+      payWay: 'cash',
+    });
+    expect((await getExpense(ctx, e.id)).receiptPath).toBe(kept); // an edit without a photo keeps it
+
+    const r = await readReceipt(ctx, { data: photo, mediaType: 'image/jpeg' });
+    expect(r).toMatchObject({ demo: true, amountPaisa: 485_000, category: 'repairs' }); // the mock says it is a sample
+  });
+});
