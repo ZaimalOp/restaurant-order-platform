@@ -12,7 +12,7 @@ import { env } from '@/core/env';
 import { staffId } from '@/core/tenant';
 import { alertsFor, dailyDigest, profit } from '@/modules/analytics';
 import { summaryRecipients } from '@/modules/identity';
-import { digestText, sendDigestTo } from '@/pipeline/digest';
+import { digestText, sendDigestTo, summaryDay } from '@/pipeline/digest';
 import {
   addExpense,
   expenseCategoryList,
@@ -87,15 +87,28 @@ const cell = (v: unknown) => {
 /** The back office (D-68): profit, expenses, suppliers, supplier bills and stock counts. */
 export const officeOps = {
   /** Anything that looks wrong in a period (D-71): unpaid tables closed, voids, discounts, refunds, missing stock. */
-  'office.alerts': branchOp({ kind: 'query', permission: 'finance.manage', input: range, run: async (ctx, i) => ({ alerts: await alertsFor(ctx, i.from, i.to) }) }),
+  'office.alerts': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: range,
+    run: async (ctx, i) => ({ alerts: await alertsFor(ctx, i.from, i.to) }),
+  }),
   /** One day's morning summary, as the owner gets it (D-71). */
   'office.digest': branchOp({
     kind: 'query',
     permission: 'finance.manage',
-    input: z.object({ date: day }),
+    // Without a date: the day the morning summary is about (yesterday's business day, not the calendar's).
+    input: z.object({ date: day.nullish() }),
     run: async (ctx, i) => {
-      const d = await dailyDigest(ctx, i.date);
-      return { digest: d, text: await digestText(d, { restaurant: ctx.org.name, branch: ctx.branch.name, product: env().NEXT_PUBLIC_PRODUCT_NAME }) };
+      const d = await dailyDigest(ctx, i.date ?? summaryDay(ctx));
+      return {
+        digest: d,
+        text: await digestText(d, {
+          restaurant: ctx.org.name,
+          branch: ctx.branch.name,
+          product: env().NEXT_PUBLIC_PRODUCT_NAME,
+        }),
+      };
     },
   }),
   /** Sends a day's summary to the person asking, to see how it arrives; it does not count as the day's summary. */

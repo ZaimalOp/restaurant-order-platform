@@ -307,10 +307,16 @@ describe('receipt photos (D-69)', () => {
 describe('things to check and the morning summary (D-71)', () => {
   async function servedVisit(t: number) {
     const s = await resolveGuest(b.tokens[t], `a${t}`);
-    const { visit, order } = await placeOrder(s.ctx, { tableId: s.table.id, input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 2)] }, source: 'guest_qr', device: { hash: s.device, locale: 'en' } });
+    const { visit, order } = await placeOrder(s.ctx, {
+      tableId: s.table.id,
+      input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 2)] },
+      source: 'guest_qr',
+      device: { hash: s.device, locale: 'en' },
+    });
     await drain();
     const k = await b.ctx('kitchen');
-    for (const tk of await ticketsOfOrder(k, order.id)) for (const a of ['acknowledge', 'start', 'ready'] as const) await ticketAction(k, tk.id, a);
+    for (const tk of await ticketsOfOrder(k, order.id))
+      for (const a of ['acknowledge', 'start', 'ready'] as const) await ticketAction(k, tk.id, a);
     await markServed(await b.ctx('waiter'), order.id);
     return { visit, order };
   }
@@ -339,7 +345,11 @@ describe('things to check and the morning summary (D-71)', () => {
     expect(kinds[0]).toBe('closed_unpaid'); // most serious first
     expect(alerts[0]).toMatchObject({ severity: 'critical', count: 1, amountPaisa: one.order.itemsTotalPaisa });
     expect(alerts[0].people[0].name).toBeTruthy();
-    expect(alerts.find((a) => a.kind === 'void')).toMatchObject({ count: 1, amountPaisa: voided.totalPaisa, detail: 'Entered on the wrong table' });
+    expect(alerts.find((a) => a.kind === 'void')).toMatchObject({
+      count: 1,
+      amountPaisa: voided.totalPaisa,
+      detail: 'Entered on the wrong table',
+    });
     expect(alerts.find((a) => a.kind === 'discount')?.count).toBe(1);
   });
 
@@ -352,13 +362,18 @@ describe('things to check and the morning summary (D-71)', () => {
     const { visit } = await servedVisit(0);
     const cashier = await b.ctx('cashier');
     const bill = await issueBill(cashier, visit.id, 'cash');
-    await recordPayment(cashier, { billId: bill.id, method: 'cash', amountPaisa: bill.totalPaisa, idempotencyKey: newKey() });
+    await recordPayment(cashier, {
+      billId: bill.id,
+      method: 'cash',
+      amountPaisa: bill.totalPaisa,
+      idempotencyKey: newKey(),
+    });
     const d = await dailyDigest(manager, today);
     expect(d).toMatchObject({ bills: 1, salesPaisa: bill.totalPaisa - bill.taxPaisa });
     expect(d.topDishes[0].quantity).toBe(2);
     const text = await digestText(d, { restaurant: 'Test', branch: 'Main', product: 'QRServing' });
     // Money is written with a non-breaking space after "Rs", so the line never splits between them.
-    expect(text.push).toMatch(/^Sales Rs\s[\d,]+, net profit /);
+    expect(text.push).toMatch(/^Sales Rs\s[\d,]+, food cost \d+%/);
     expect(text.push).toContain(', 1 bill');
     expect(text.push).toContain('Nothing unusual');
     expect(text.email).toContain('Best sellers:');

@@ -13,6 +13,9 @@ export interface Digest {
   date: string;
   salesPaisa: number;
   netProfitPaisa: number;
+  /** Ingredients used (orders, waste, count losses) and bills paid that day: one day's net profit misleads, monthly bills fall on one day. */
+  stockUsedPaisa: number;
+  expensesPaisa: number;
   bills: number;
   /** Same weekday a week before, for "up or down". */
   lastWeekSalesPaisa: number;
@@ -47,6 +50,8 @@ export async function dailyDigest(ctx: BranchContext, date: string): Promise<Dig
     date,
     salesPaisa: p.totals.salesPaisa,
     netProfitPaisa: p.totals.netProfitPaisa,
+    stockUsedPaisa: p.totals.stockUsedPaisa,
+    expensesPaisa: p.totals.expensesPaisa,
     bills: p.totals.bills,
     lastWeekSalesPaisa: num(lastWeek[0]?.total),
     topDishes: dishes.map((d) => ({ name: d.name, nameUr: d.name_ur, quantity: num(d.quantity) })),

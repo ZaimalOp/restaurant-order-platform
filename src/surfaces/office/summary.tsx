@@ -19,12 +19,17 @@ export function Summary() {
   const locale = useLocale();
   const errText = useErrorText();
   const today = useToday();
-  const [date, setDate] = useState(addDays(today, -1));
-  const q = useStaffQuery('office.digest', { date }, { staleTime: 30_000 });
+  // Empty until the owner picks one: the server answers for the day the morning summary is about.
+  const [picked, setDate] = useState<string | null>(null);
+  const q = useStaffQuery('office.digest', { date: picked }, { staleTime: 30_000 });
+  const date = picked ?? q.data?.digest.date ?? addDays(today, -1);
   const test = useStaffCommand('office.digestTest');
   const money = (p: number) => formatPaisa(Math.round(p / 100) * 100, locale);
   const d = q.data?.digest;
-  const change = d && d.lastWeekSalesPaisa > 0 ? Math.round(((d.salesPaisa - d.lastWeekSalesPaisa) / d.lastWeekSalesPaisa) * 100) : null;
+  const change =
+    d && d.lastWeekSalesPaisa > 0
+      ? Math.round(((d.salesPaisa - d.lastWeekSalesPaisa) / d.lastWeekSalesPaisa) * 100)
+      : null;
   return (
     <>
       <PageHeader title={t('title')} hint={t('hint')}>
@@ -36,7 +41,10 @@ export function Summary() {
             test.mutate(
               { date },
               {
-                onSuccess: (r) => toast(r.pushed || r.emailed ? t('testSent', { pushed: r.pushed, emailed: r.emailed }) : t('testNowhere')),
+                onSuccess: (r) =>
+                  toast(
+                    r.pushed || r.emailed ? t('testSent', { pushed: r.pushed, emailed: r.emailed }) : t('testNowhere'),
+                  ),
                 onError: (e) => toast(errText(e), 'error'),
               },
             )
@@ -46,7 +54,14 @@ export function Summary() {
         </Button>
       </PageHeader>
       <div className="mb-5 flex flex-wrap items-end gap-3">
-        <TextField label={t('day')} type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-48" />
+        <TextField
+          label={t('day')}
+          type="date"
+          value={date}
+          max={today}
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+          className="w-48"
+        />
       </div>
       {q.isPending ? (
         <SkeletonList rows={2} />
@@ -55,11 +70,24 @@ export function Summary() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Fact label={t('sales')} value={money(d.salesPaisa)} hint={change === null ? t('noLastWeek') : t(change >= 0 ? 'up' : 'down', { pct: Math.abs(change) })} />
-              <Fact label={t('profit')} value={money(d.netProfitPaisa)} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <Fact
+                label={t('sales')}
+                value={money(d.salesPaisa)}
+                hint={change === null ? t('noLastWeek') : t(change >= 0 ? 'up' : 'down', { pct: Math.abs(change) })}
+              />
+              <Fact
+                label={t('foodCost')}
+                value={d.salesPaisa > 0 ? `${Math.round((d.stockUsedPaisa * 100) / d.salesPaisa)}%` : '—'}
+                hint={money(d.stockUsedPaisa)}
+              />
+              <Fact label={t('spent')} value={money(d.expensesPaisa)} hint={t('spentHint')} />
               <Fact label={t('bills')} value={String(d.bills)} />
-              <Fact label={t('rating')} value={d.rating === null ? '—' : `${d.rating} / 5`} hint={d.ratings ? t('ratings', { n: d.ratings }) : undefined} />
+              <Fact
+                label={t('rating')}
+                value={d.rating === null ? '—' : `${d.rating} / 5`}
+                hint={d.ratings ? t('ratings', { n: d.ratings }) : undefined}
+              />
             </div>
             <Card className="p-4">
               <p className="mb-2 font-semibold">{t('topDishes')}</p>
@@ -95,7 +123,9 @@ export function Summary() {
                   <Mail className="size-4" aria-hidden />
                   {t('emailPreview')}
                 </summary>
-                <pre className="mt-2 rounded-xl bg-sunk p-3 font-sans text-sm whitespace-pre-wrap">{q.data.text.email}</pre>
+                <pre className="mt-2 rounded-xl bg-sunk p-3 font-sans text-sm whitespace-pre-wrap">
+                  {q.data.text.email}
+                </pre>
               </details>
             </Card>
             <Settings />
@@ -134,10 +164,20 @@ function Settings() {
         <BellRing className="size-5 text-brand-strong" aria-hidden />
         {t('settings')}
       </p>
-      <Toggle label={t('enabled')} hint={t('enabledHint')} checked={f.enabled} onChange={(enabled) => setDraft({ ...f, enabled })} />
+      <Toggle
+        label={t('enabled')}
+        hint={t('enabledHint')}
+        checked={f.enabled}
+        onChange={(enabled) => setDraft({ ...f, enabled })}
+      />
       <Field label={t('hour')}>
         {(p) => (
-          <Select {...p} value={f.hour} onChange={(e) => setDraft({ ...f, hour: Number(e.target.value) })} disabled={!f.enabled}>
+          <Select
+            {...p}
+            value={f.hour}
+            onChange={(e) => setDraft({ ...f, hour: Number(e.target.value) })}
+            disabled={!f.enabled}
+          >
             {Array.from({ length: 24 }, (_, h) => (
               <option key={h} value={h}>
                 {`${String(h).padStart(2, '0')}:00`}
@@ -146,9 +186,30 @@ function Settings() {
           </Select>
         )}
       </Field>
-      <Toggle label={t('push')} hint={t('pushHint')} checked={f.push} onChange={(push) => setDraft({ ...f, push })} disabled={!f.enabled} />
-      <Toggle label={t('email')} hint={t('emailHint')} checked={f.email} onChange={(email) => setDraft({ ...f, email })} disabled={!f.enabled} />
-      <Button busy={save.isPending} disabled={!draft} onClick={() => save.mutate({ section: 'digest', value: f }, { onSuccess: () => (toast(tc('saved')), setDraft(null)), onError: (e) => toast(errText(e), 'error') })}>
+      <Toggle
+        label={t('push')}
+        hint={t('pushHint')}
+        checked={f.push}
+        onChange={(push) => setDraft({ ...f, push })}
+        disabled={!f.enabled}
+      />
+      <Toggle
+        label={t('email')}
+        hint={t('emailHint')}
+        checked={f.email}
+        onChange={(email) => setDraft({ ...f, email })}
+        disabled={!f.enabled}
+      />
+      <Button
+        busy={save.isPending}
+        disabled={!draft}
+        onClick={() =>
+          save.mutate(
+            { section: 'digest', value: f },
+            { onSuccess: () => (toast(tc('saved')), setDraft(null)), onError: (e) => toast(errText(e), 'error') },
+          )
+        }
+      >
         {tc('save')}
       </Button>
     </Card>

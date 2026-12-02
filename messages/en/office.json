@@ -313,7 +313,7 @@
   },
   "digest": {
     "title": "{branch}: summary for {date}",
-    "line": "Sales {sales}, net profit {profit}, {bills, plural, one {# bill} other {# bills}}",
+    "line": "Sales {sales}{vs}, food cost {food}%, {bills, plural, one {# bill} other {# bills}}, expenses paid {spent}",
     "up": "(up {pct}% on the same day last week)",
     "down": "(down {pct}% on the same day last week)",
     "alerts": "{n, plural, one {# thing to check} other {# things to check}}",
@@ -373,7 +373,6 @@
     "testSent": "Sent: {pushed, plural, =0 {no phone} one {# phone} other {# phones}}, {emailed, plural, =0 {no email} one {# email} other {# emails}}.",
     "testNowhere": "Nowhere to send it: turn on phone alerts on this device, or set up email for this site.",
     "sales": "Sales",
-    "profit": "Net profit",
     "bills": "Bills",
     "rating": "Guest rating",
     "ratings": "{n, plural, one {# rating} other {# ratings}}",
@@ -392,6 +391,9 @@
     "push": "Phone alert",
     "pushHint": "To owners and managers who turned on alerts on their phone.",
     "email": "Email",
-    "emailHint": "To owners and managers who log in with an email, once email is set up for this site."
+    "emailHint": "To owners and managers who log in with an email, once email is set up for this site.",
+    "foodCost": "Food cost",
+    "spent": "Expenses paid",
+    "spentHint": "Bills paid that day, like rent"
   }
 }

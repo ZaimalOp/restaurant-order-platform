@@ -65,7 +65,6 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   const manager = await memberWithRole(ctx.orgId, ctx.branchId, 'branch_manager');
   // Names as the audit log keeps them, for the owner's "things to check" (D-71).
   const nameOf = async (userId: string | undefined) => (userId ? ((await rawSql()<{ n: string }[]>`select display_name as n from profiles where user_id = ${userId}`)[0]?.n ?? null) : null);
-  const cashierName = await nameOf(cashier?.userId);
   const managerName = await nameOf(manager?.userId);
   const today = businessDate(clock.now(), ctx.branch.businessDayStartsAt, ctx.branch.timezone);
   const rand = rng(parseInt(ctx.branchId.slice(0, 8), 16));
