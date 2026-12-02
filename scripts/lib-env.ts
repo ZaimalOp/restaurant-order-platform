@@ -46,7 +46,7 @@ export function ensureEnvProduction(vapid: { publicKey: string; privateKey: stri
       '# WhatsApp number for the website button, digits only, for example 923001234567. May stay empty.',
       'NEXT_PUBLIC_CONTACT_WHATSAPP=',
       'NEXT_PUBLIC_APP_URL=',
-      'NEXT_PUBLIC_PRODUCT_NAME=TableFlow',
+      'NEXT_PUBLIC_PRODUCT_NAME=QRServing',
       '# The code that opens /demo. Change it to anything you like.',
       `DEMO_ACCESS_CODE=${code}`,
       '',
@@ -73,7 +73,7 @@ export function ensureEnvLocal(databaseUrl: string): boolean {
     [
       '# Local development settings. Never commit this file.',
       'NEXT_PUBLIC_APP_URL=http://localhost:3000',
-      'NEXT_PUBLIC_PRODUCT_NAME=TableFlow',
+      'NEXT_PUBLIC_PRODUCT_NAME=QRServing',
       'NEXT_PUBLIC_CONTACT_WHATSAPP=',
       `DATABASE_URL=${databaseUrl}`,
       `DIRECT_DATABASE_URL=${databaseUrl}`,

@@ -1,11 +1,11 @@
-# TABLEFLOW — BUILD MASTERPLAN
+# QRSERVING — BUILD MASTERPLAN
 ## Multi-tenant restaurant QR ordering, kitchen & service platform
 ### Build specification for Claude Code
 
 **Version:** 2.0 (build edition)
 **Date:** 25 November 2026
 **Launch market:** Dine-in cafés and restaurants in Lahore, Pakistan
-**Product name:** `TableFlow` is a temporary codename. The product name must come from one config constant (`PRODUCT_NAME`, env `NEXT_PUBLIC_PRODUCT_NAME`) so renaming the product is a one-line change. Never hardcode the name in UI.
+**Product name:** `QRServing` (chosen by the founder on 2026-12-03; domain qrserving.com, to be linked later; earlier codename TableFlow). The product name must come from one config constant (`PRODUCT_NAME`, env `NEXT_PUBLIC_PRODUCT_NAME`) so renaming the product is a one-line change. Never hardcode the name in UI.
 
 ---
 
@@ -1479,7 +1479,7 @@ Legend: ● = granted. Org owner and org admin act on all branches; other roles 
 | Variable | Required | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_APP_URL` | Yes | Public base URL (e.g. `https://yourdomain.com`) |
-| `NEXT_PUBLIC_PRODUCT_NAME` | Yes | Product name shown in UI (default `TableFlow`) |
+| `NEXT_PUBLIC_PRODUCT_NAME` | Yes | Product name shown in UI (default `QRServing`) |
 | `NEXT_PUBLIC_CONTACT_WHATSAPP` | For landing page | WhatsApp number for "Book a free demo" |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase publishable key (legacy: anon key) |

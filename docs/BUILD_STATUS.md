@@ -40,6 +40,10 @@ New back office for owners and managers (D-68): profit and loss, expenses with m
 
 Expenses and supplier bills can carry a photo of the bill (private storage, location data removed, five-minute links), and "Fill in from the photo" lets the AI fill the amount, date and payee for the person to check (D-69). Checks: typecheck, lint, boundaries, unit, integration 114, isolation all pass; end-to-end 23 pass (the owner flow now attaches a receipt). Without an AI key the reading is a labelled sample.
 
+## Name: QRServing (2026-12-03)
+
+The founder named the product **QRServing** and owns qrserving.com (to be linked later). The name comes from `NEXT_PUBLIC_PRODUCT_NAME` (rule 15): changed in `.env.example`, `.env.local`, `.env.live`, the code default, the e2e and Vercel settings, CLAUDE.md and the masterplan. Repository, Vercel project and database keep their technical names (`restaurant-order-platform`); the address stays tablefloww.vercel.app until the domain is linked (RUNBOOK: "After changing the site's address").
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.

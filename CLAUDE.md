@@ -1,6 +1,6 @@
-# CLAUDE.md — TableFlow
+# CLAUDE.md — QRServing
 
-You are building **TableFlow** (temporary codename): a multi-tenant restaurant QR ordering, kitchen, waiter, cashier and owner platform for dine-in cafés and restaurants in Lahore, Pakistan.
+You are building **QRServing** (domain qrserving.com, to be linked later): a multi-tenant restaurant QR ordering, kitchen, waiter, cashier and owner platform for dine-in cafés and restaurants in Lahore, Pakistan.
 
 **`PRODUCT_MASTERPLAN.md` is the single source of truth.** Read it fully at the start of the build. In later sessions, read only the sections you need for the current milestone.
 
@@ -38,7 +38,7 @@ When the founder types **`continue`**, follow these four steps.
 12. **No hardcoded user-facing strings:** i18n with `en` and `ur` (RTL).
 13. **No microservices, no Redis or queues** unless a measured need is logged in `DECISIONS.md`.
 14. **No fake data outside the demo restaurant.** No fake testimonials, logos or statistics.
-15. **Product name** comes from `NEXT_PUBLIC_PRODUCT_NAME` — never hardcode "TableFlow" in UI.
+15. **Product name** comes from `NEXT_PUBLIC_PRODUCT_NAME` — never hardcode "QRServing" in UI.
 
 ## Commands (keep this list accurate as the project grows)
 

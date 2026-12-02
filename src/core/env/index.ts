@@ -13,7 +13,7 @@ const optional = z
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   NEXT_PUBLIC_APP_URL: z.url().default('http://localhost:3000'),
-  NEXT_PUBLIC_PRODUCT_NAME: z.string().min(1).default('TableFlow'),
+  NEXT_PUBLIC_PRODUCT_NAME: z.string().min(1).default('QRServing'),
   NEXT_PUBLIC_CONTACT_WHATSAPP: optional,
   NEXT_PUBLIC_SUPABASE_URL: optional,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optional,

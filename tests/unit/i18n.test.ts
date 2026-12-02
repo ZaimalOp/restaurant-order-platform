@@ -48,6 +48,6 @@ describe('translations', () => {
   }
 
   it('the product name is never written into text', () => {
-    for (const l of ['en', 'ur']) for (const ns of NAMESPACES) expect(JSON.stringify(read(l, ns))).not.toMatch(/TableFlow/i);
+    for (const l of ['en', 'ur']) for (const ns of NAMESPACES) expect(JSON.stringify(read(l, ns))).not.toMatch(/TableFlow|QRServing/i);
   });
 });
