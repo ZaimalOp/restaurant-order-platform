@@ -67,3 +67,9 @@ Guests' mobile numbers are kept only as `HMAC(GUEST_COOKIE_SECRET, "loyalty|<org
 ## New tables in later migrations (D-64)
 
 A migration that adds tenant tables calls `SELECT app.adopt_tables();` (RLS on, browser access revoked, tenant keys) and then **must** call `SELECT app.regrant_browser_reads();`, or live updates on staff screens stop. The isolation suite fails if this is forgotten.
+
+## Self sign-up and password resets (D-70)
+
+- Sign-up is public: rate-limited per address (3 a day) and for the whole site (40 an hour), with a hidden bot field. It refuses an email that already has a login, so nobody can attach someone else's account to a restaurant they create. New restaurants start with guest ordering off.
+- Reset links: 32 random bytes, only their SHA-256 kept, 30 minutes, one use, and using one cancels every other open link for that person. The request answer is the same whether or not the email has an account. Limits: 10 an hour per address, 3 an hour per email. The reset page sends no referrer, so the token never leaks to another site.
+- The `password_resets` table has row-level security on and no browser grants.

@@ -17,7 +17,8 @@
     "altKitchen": "The kitchen screen with new orders",
     "hint": "This QR code works. Point your phone at it.",
     "pause": "Pause the wall",
-    "play": "Play the wall"
+    "play": "Play the wall",
+    "trial": "Start free for 14 days"
   },
   "how": {
     "title": "From the table to the bill",
@@ -233,25 +234,12 @@
   },
   "nav": {
     "screens": "Screens",
-    "questions": "Questions"
+    "questions": "Questions",
+    "trial": "Start free"
   },
   "ribbon": {
-    "en": [
-      "Karak Chai",
-      "Zinger Burger",
-      "Kashmiri Chai",
-      "Chicken Biryani",
-      "Halwa Puri",
-      "Falooda"
-    ],
-    "ur": [
-      "کڑک چائے",
-      "حلوہ پوری",
-      "چکن بریانی",
-      "گاجر کا حلوہ",
-      "زنگر برگر",
-      "کشمیری چائے"
-    ]
+    "en": ["Karak Chai", "Zinger Burger", "Kashmiri Chai", "Chicken Biryani", "Halwa Puri", "Falooda"],
+    "ur": ["کڑک چائے", "حلوہ پوری", "چکن بریانی", "گاجر کا حلوہ", "زنگر برگر", "کشمیری چائے"]
   },
   "scene": {
     "cafe": "Demo Café",

@@ -13,7 +13,8 @@
     "ai": "Menu assistant",
     "team": "Team",
     "deals": "Deals",
-    "stock": "Stock"
+    "stock": "Stock",
+    "start": "Getting started"
   },
   "sections": "Sections",
   "noAccess": "Your role cannot change this. Ask the owner.",
@@ -727,5 +728,61 @@
     "extrasTitle": "Extras",
     "extrasHint": "Extras such as extra cheese can use ingredients too. Highlighted ones have a recipe.",
     "extraHint": "What one portion of this extra uses."
+  },
+  "start": {
+    "title": "Getting started: {name}",
+    "hint": "Seven steps from sign-up to your first guest order. Each one ticks itself when it is done.",
+    "progress": "{done} of {total} needed steps done",
+    "trial": "Free trial: {days, plural, one {# day} other {# days}} left (until {date})",
+    "done": "Done",
+    "optional": "Optional",
+    "help": "You can come back to this page any time from Branch, Getting started.",
+    "menu": {
+      "title": "Add your menu",
+      "hint": "Take photos of your printed menu and let AI type it in, or add dishes yourself. Then press Publish.",
+      "doneHint": "{n, plural, one {# dish} other {# dishes}} published.",
+      "import": "Import from photos",
+      "edit": "Add dishes myself"
+    },
+    "tables": {
+      "title": "Print your table QR codes",
+      "hint": "Every table gets its own QR code. Print the sheet and stick one on each table.",
+      "doneHint": "{n, plural, one {# table} other {# tables}} ready.",
+      "print": "Print QR codes",
+      "edit": "Tables and areas"
+    },
+    "taxes": {
+      "title": "Set your sales tax",
+      "hint": "For example 16% in cash and 8% by card. You can say whether prices already include it.",
+      "doneHint": "Tax is set.",
+      "open": "Set tax"
+    },
+    "payments": {
+      "title": "Add your payment QR or online payments",
+      "hint": "Cash and card at the counter work already. Add your bank or JazzCash QR so guests can pay from the table.",
+      "doneHint": "{n, plural, one {# way to pay} other {# ways to pay}} ready.",
+      "open": "Payment methods"
+    },
+    "team": {
+      "title": "Add your team",
+      "hint": "Give waiters, kitchen and cashier their own logins, so you can see who did what.",
+      "doneHint": "{n, plural, one {# person} other {# people}} on the team.",
+      "open": "Add staff"
+    },
+    "test": {
+      "title": "Place a test order",
+      "hint": "Open a table as a guest on your phone, order something, then accept it in the kitchen and take the payment.",
+      "doneHint": "Your first order came through.",
+      "open": "Open table {table} as a guest",
+      "kitchen": "Open the kitchen screen"
+    },
+    "live": {
+      "title": "Go live",
+      "hint": "Turn on ordering from the table QR codes. Until the codes are on your tables, nobody else can find them, so it is safe to go live and then test.",
+      "doneHint": "Guests can scan and order now.",
+      "go": "Go live",
+      "now": "You are live. Guests can order now.",
+      "needs": "Add and publish your menu first."
+    }
   }
 }

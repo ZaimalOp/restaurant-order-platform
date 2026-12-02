@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 
@@ -20,13 +21,28 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mode === 'email' ? { email: f.email, password: f.password } : { org: f.org, username: f.username, password: f.password }) });
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          mode === 'email'
+            ? { email: f.email, password: f.password }
+            : { org: f.org, username: f.username, password: f.password },
+        ),
+      });
       if (res.ok) {
         window.location.assign(next);
         return;
       }
-      const code = ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
-      setError(code === 'UNAUTHENTICATED' || code === 'VALIDATION' ? t('loginFailed') : te.has(code) ? te(code) : te('INTERNAL'));
+      const code =
+        ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
+      setError(
+        code === 'UNAUTHENTICATED' || code === 'VALIDATION'
+          ? t('loginFailed')
+          : te.has(code)
+            ? te(code)
+            : te('INTERNAL'),
+      );
     } catch {
       setError(te('NETWORK'));
     }
@@ -43,7 +59,10 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
         <p className="font-display text-3xl font-extrabold tracking-tight text-white">{product}</p>
         <LanguageToggle />
       </div>
-      <Card className="enter-pop rounded-[2rem] border-transparent p-7 shadow-lift-3" style={{ '--i': 2 } as CSSProperties}>
+      <Card
+        className="enter-pop rounded-[2rem] border-transparent p-7 shadow-lift-3"
+        style={{ '--i': 2 } as CSSProperties}
+      >
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('loginTitle')}</h1>
         <p className="mt-1 mb-5 text-sm text-muted">{t('loginHint')}</p>
         <Segmented
@@ -58,19 +77,62 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
         />
         <form onSubmit={submit} className="space-y-4">
           {mode === 'email' ? (
-            <TextField key="email" label={t('email')} name="email" type="email" autoComplete="username" required dir="ltr" />
+            <TextField
+              key="email"
+              label={t('email')}
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              dir="ltr"
+            />
           ) : (
             <>
-              <TextField key="org" label={t('restaurantCode')} name="org" autoCapitalize="none" autoComplete="organization" required dir="ltr" />
-              <TextField key="username" label={t('username')} name="username" autoCapitalize="none" autoComplete="username" required dir="ltr" />
+              <TextField
+                key="org"
+                label={t('restaurantCode')}
+                name="org"
+                autoCapitalize="none"
+                autoComplete="organization"
+                required
+                dir="ltr"
+              />
+              <TextField
+                key="username"
+                label={t('username')}
+                name="username"
+                autoCapitalize="none"
+                autoComplete="username"
+                required
+                dir="ltr"
+              />
             </>
           )}
-          <TextField label={t('password')} name="password" type="password" autoComplete="current-password" required dir="ltr" />
+          <TextField
+            label={t('password')}
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            dir="ltr"
+          />
           {error ? <ErrorNote message={error} /> : null}
           <Button type="submit" size="lg" busy={busy} className="w-full">
             {t('login')}
           </Button>
         </form>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+          {mode === 'email' ? (
+            <Link href="/app/forgot" className="font-semibold text-brand-strong underline">
+              {t('signup.forgotLink')}
+            </Link>
+          ) : (
+            <span className="text-muted">{t('signup.staffForgot')}</span>
+          )}
+          <Link href="/app/signup" className="font-semibold text-brand-strong underline">
+            {t('signup.newRestaurant')}
+          </Link>
+        </div>
       </Card>
     </div>
   );

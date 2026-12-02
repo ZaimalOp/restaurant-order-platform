@@ -1,4 +1,19 @@
-export const ADMIN_SECTIONS = ['menu', 'deals', 'stock', 'availability', 'import', 'tables', 'stations', 'settings', 'hours', 'taxes', 'payments', 'ai', 'team'] as const;
+export const ADMIN_SECTIONS = [
+  'start',
+  'menu',
+  'deals',
+  'stock',
+  'availability',
+  'import',
+  'tables',
+  'stations',
+  'settings',
+  'hours',
+  'taxes',
+  'payments',
+  'ai',
+  'team',
+] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 export const isAdminSection = (s: string): s is AdminSection => (ADMIN_SECTIONS as readonly string[]).includes(s);
 

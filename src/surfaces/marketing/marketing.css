@@ -377,6 +377,15 @@ html[lang='ur'] .mk {
     transform 260ms var(--spring),
     box-shadow 260ms var(--spring);
 }
+.mk-cta.mk-cta-quiet {
+  color: inherit;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35);
+  font-size: 1.05rem;
+}
+.mk-cta.mk-cta-quiet::after {
+  display: none;
+}
 .mk-cta svg {
   width: 1.6rem;
   height: 1.6rem;
@@ -1035,7 +1044,8 @@ html[lang='ur'] .mk-step-text h3 {
   background: #fff;
   line-height: 1.5;
   mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2)
+      var(--tooth) repeat-x,
     linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
 }
 .sc-chit-top {
@@ -1493,7 +1503,9 @@ html[lang='ur'] .mk-step-text h3 {
   animation: sc-pop 560ms var(--spring-bouncy) calc(2300ms + var(--i) * 140ms) both;
 }
 .sc-methods span:nth-child(3) {
-  animation: sc-pop 560ms var(--spring-bouncy) 2580ms both, sc-picked 300ms ease 3200ms forwards;
+  animation:
+    sc-pop 560ms var(--spring-bouncy) 2580ms both,
+    sc-picked 300ms ease 3200ms forwards;
 }
 @keyframes sc-picked {
   to {
@@ -1508,7 +1520,8 @@ html[lang='ur'] .mk-step-text h3 {
   color: #fff;
   background: #04262b;
   background-image:
-    radial-gradient(60rem 40rem at 85% 10%, rgb(23 179 165 / 0.28), transparent 70%), radial-gradient(50rem 36rem at 5% 100%, rgb(31 70 199 / 0.4), transparent 70%),
+    radial-gradient(60rem 40rem at 85% 10%, rgb(23 179 165 / 0.28), transparent 70%),
+    radial-gradient(50rem 36rem at 5% 100%, rgb(31 70 199 / 0.4), transparent 70%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.05' stroke-width='1.2'%3E%3Cpath d='M36 12l7 9.500 11.500-1.500-1.500 11.500 9.500 7-9.500 7 1.500 11.500-11.500-1.500-7 9.500-7-9.500-11.500 1.500 1.500-11.500-9.500-7 9.500-7-1.500-11.500 11.500 1.500z'/%3E%3C/g%3E%3C/svg%3E");
 }
 .mk-screens {
@@ -1677,7 +1690,9 @@ html[lang='ur'] .mk-tab button {
 
 /* ── Assistant ────────────────────────────────────────────────────────────── */
 .mk-ai {
-  background: radial-gradient(50rem 36rem at 90% 30%, rgb(255 178 36 / 0.26), transparent 70%), radial-gradient(44rem 32rem at 0% 90%, rgb(23 179 165 / 0.24), transparent 70%);
+  background:
+    radial-gradient(50rem 36rem at 90% 30%, rgb(255 178 36 / 0.26), transparent 70%),
+    radial-gradient(44rem 32rem at 0% 90%, rgb(23 179 165 / 0.24), transparent 70%);
 }
 .mk-two {
   display: grid;

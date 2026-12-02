@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 
 import { authProvider } from '@/core/auth/provider';
+import { completePasswordReset, requestPasswordReset } from '@/core/auth/reset';
 import { env } from '@/core/env';
 import { AppError } from '@/core/errors';
 import { rawSql } from '@/core/db';
@@ -13,8 +14,29 @@ import { assertSameOrigin, errorResponse, json, metaOf, readInput } from '../../
 
 const login = z.union([
   z.object({ email: z.email().max(200), password: z.string().min(1).max(200) }),
-  z.object({ org: z.string().trim().min(1).max(60), username: z.string().trim().min(1).max(60), password: z.string().min(1).max(200) }),
+  z.object({
+    org: z.string().trim().min(1).max(60),
+    username: z.string().trim().min(1).max(60),
+    password: z.string().min(1).max(200),
+  }),
 ]);
+
+const signup = z.object({
+  restaurant: z.string().trim().min(2).max(80),
+  branch: z.string().trim().min(2).max(80),
+  ownerName: z.string().trim().min(2).max(80),
+  email: z.email().max(200),
+  password: z.string().min(10).max(200),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[\d\s-]{10,16}$/),
+  tables: z.number().int().min(1).max(60),
+  kind: z.enum(['cafe_simple', 'restaurant_stations', 'qr_repeat_orders', 'staff_controlled']),
+  agree: z.literal(true),
+  /** Hidden from people; only bots fill it. */
+  website: z.string().max(200).optional(),
+});
 
 async function emailFor(userId: string): Promise<string | null> {
   const [row] = await rawSql()<{ email: string }[]>`select email from auth.users where id = ${userId}`;
@@ -31,10 +53,39 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
       await auth.signOut();
       return json({ data: { ok: true } });
     }
+    // ── A restaurant starts on its own (D-70) ──────────────────────────────
+    if (action === 'signup') {
+      const s = await readInput(req, signup);
+      // A filled hidden field is a bot: it is told "fine" and nothing is made.
+      if (s.website) return json({ data: { ok: true } });
+      await rateLimit('signupPerIp', meta.ipHash ?? 'x');
+      await rateLimit('signupGlobal', 'all');
+      const { selfSignup } = await import('@/pipeline/signup');
+      const made = await selfSignup(meta, s);
+      await auth.signIn(s.email.trim().toLowerCase(), s.password);
+      return json({ data: made });
+    }
+    if (action === 'forgot') {
+      const f = await readInput(req, z.object({ email: z.email().max(200) }));
+      await rateLimit('resetPerIp', meta.ipHash ?? 'x');
+      await rateLimit('resetPerAccount', sha256(f.email.toLowerCase()).slice(0, 24));
+      return json({ data: await requestPasswordReset(f.email, env().NEXT_PUBLIC_PRODUCT_NAME) });
+    }
+    if (action === 'reset') {
+      const r = await readInput(
+        req,
+        z.object({ token: z.string().min(20).max(200), password: z.string().min(10).max(200) }),
+      );
+      await rateLimit('resetPerIp', meta.ipHash ?? 'x');
+      await completePasswordReset(r.token, r.password);
+      return json({ data: { ok: true } });
+    }
     if (action !== 'login') throw new AppError('NOT_FOUND');
     const i = await readInput(req, login);
     const ip = meta.ipHash ?? 'x';
-    const account = sha256('email' in i ? i.email.toLowerCase() : `${i.org.toLowerCase()}/${i.username.toLowerCase()}`).slice(0, 24);
+    const account = sha256(
+      'email' in i ? i.email.toLowerCase() : `${i.org.toLowerCase()}/${i.username.toLowerCase()}`,
+    ).slice(0, 24);
     await assertNotLimited('loginFailPerIp', ip);
     await assertNotLimited('loginFailPerAccount', account);
     let email: string;

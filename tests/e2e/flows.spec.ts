@@ -432,3 +432,54 @@ test('the owner records an expense and a supplier bill, and the back office adds
   await expect(o.page.getByText('Net profit').first()).toBeVisible();
   noErrors(o);
 });
+
+test('a new restaurant signs itself up, goes live and takes its first order', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  const errors: string[] = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto('/');
+  await p.getByRole('link', { name: 'Start free' }).first().click();
+  await p.getByLabel('Restaurant or café name').fill('E2E Chai Adda');
+  await p.getByLabel('Branch', { exact: true }).fill('Johar Town');
+  await p.getByLabel('Tables').fill('3');
+  await p.getByLabel('Your name').fill('Sana');
+  await p.getByLabel('Mobile number').fill('0300 1234567');
+  await p.getByLabel('Email').fill(`e2e-${Date.now()}@example.test`);
+  await p.getByLabel('Password', { exact: true }).fill('chai-adda-2026');
+  await p.getByLabel('Password again').fill('chai-adda-2026');
+  await p.getByRole('checkbox').check();
+  await p.getByRole('button', { name: 'Start free trial' }).click();
+  await p.waitForURL(/\/admin\/start$/);
+  await expect(p.getByRole('heading', { name: 'Getting started: E2E Chai Adda' })).toBeVisible();
+  await expect(p.getByText('3 tables ready.')).toBeVisible();
+
+  // The owner adds one dish and publishes (the screens for this are covered elsewhere).
+  const [, org, branch] = /\/app\/([^/]+)\/([^/]+)\//.exec(p.url())!;
+  const api = (op: string, data: unknown) =>
+    p.request
+      .post(`/api/staff/${org}/${branch}/${op}`, { data, headers: { origin: baseURL! } })
+      .then(async (r) => ((await r.json()) as { data: { id?: string } }).data);
+  const cat = await api('menu.saveCategory', { nameEn: 'Chai' });
+  await api('menu.saveItem', { categoryId: cat.id, nameEn: 'E2E Doodh Patti', basePricePaisa: 15_000 });
+  await api('menu.publish', {});
+  await p.reload();
+  await p.getByRole('button', { name: 'Go live' }).click();
+  await expect(p.getByText('Guests can scan and order now.')).toBeVisible();
+
+  // A guest at table 1 orders from their phone.
+  const href = await p.getByRole('link', { name: /Open table 1 as a guest/ }).getAttribute('href');
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const g = await phone.newPage();
+  await g.goto(href!);
+  await addItem(g, 'E2E Doodh Patti');
+  await g.getByRole('button', { name: /View cart/ }).click();
+  await g.getByRole('button', { name: 'Place order' }).click();
+  await expect(g.getByText(/Order \d+ (received|sent)|waiting/i).first()).toBeVisible();
+  await p.reload();
+  await expect(p.getByText('Your first order came through.')).toBeVisible();
+  await expect(p.getByText('4 of 4 needed steps done')).toBeVisible();
+  expect(errors).toEqual([]);
+  await phone.close();
+  await ctx.close();
+});

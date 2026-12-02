@@ -46,13 +46,26 @@ export const realtimeSignals = pgTable(
   (t) => [
     tenantKey('realtime_signals', t),
     index('realtime_signals_branch_idx').on(t.branchId, t.createdAt),
-    oneOf('realtime_signals_topic_check', t.topic, ['orders', 'kitchen', 'service', 'bills', 'payments', 'tables', 'menu', 'config']),
+    oneOf('realtime_signals_topic_check', t.topic, [
+      'orders',
+      'kitchen',
+      'service',
+      'bills',
+      'payments',
+      'tables',
+      'menu',
+      'config',
+    ]),
   ],
 );
 
 export const rateLimitCounters = pgTable(
   'rate_limit_counters',
-  { key: text('key').notNull(), windowStart: ts('window_start').notNull(), count: integer('count').notNull().default(0) },
+  {
+    key: text('key').notNull(),
+    windowStart: ts('window_start').notNull(),
+    count: integer('count').notNull().default(0),
+  },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] }), index('rate_limit_window_idx').on(t.windowStart)],
 );
 
@@ -81,5 +94,22 @@ export const auditLogs = pgTable(
     index('audit_logs_org_created_idx').on(t.orgId, t.createdAt),
     index('audit_logs_org_entity_idx').on(t.orgId, t.entityType, t.entityId),
     oneOf('audit_logs_actor_check', t.actorType, ['staff', 'guest', 'platform', 'system']),
+  ],
+);
+
+/** One-time links to choose a new password (D-70). Only a hash of the token is kept; the link works once, for 30 minutes. */
+export const passwordResets = pgTable(
+  'password_resets',
+  {
+    id: pk(),
+    userId: uuid('user_id').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('password_resets_token_idx').on(t.tokenHash),
+    index('password_resets_user_idx').on(t.userId, t.createdAt),
   ],
 );

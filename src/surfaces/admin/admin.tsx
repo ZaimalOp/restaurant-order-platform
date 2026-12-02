@@ -1,6 +1,22 @@
 'use client';
 
-import { Boxes, Bot, CalendarClock, ChefHat, CircleSlash2, CreditCard, FileScan, Percent, QrCode, Settings2, Tag, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import {
+  Boxes,
+  Bot,
+  Rocket,
+  CalendarClock,
+  ChefHat,
+  CircleSlash2,
+  CreditCard,
+  FileScan,
+  Percent,
+  QrCode,
+  Settings2,
+  Tag,
+  Users,
+  UtensilsCrossed,
+  type LucideIcon,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -12,6 +28,7 @@ import type { AdminSection } from './sections';
 
 const loading = () => <SkeletonList />;
 const VIEWS = {
+  start: dynamic(() => import('./start').then((m) => m.StartAdmin), { loading }),
   menu: dynamic(() => import('./menu').then((m) => m.MenuAdmin), { loading }),
   deals: dynamic(() => import('./deals').then((m) => m.DealsAdmin), { loading }),
   stock: dynamic(() => import('./stock').then((m) => m.StockAdmin), { loading }),
@@ -28,6 +45,7 @@ const VIEWS = {
 } as const satisfies Record<AdminSection, unknown>;
 
 const NAV: { key: AdminSection; icon: LucideIcon; need: string; flag?: string }[] = [
+  { key: 'start', icon: Rocket, need: 'menu.edit' },
   { key: 'menu', icon: UtensilsCrossed, need: 'menu.edit' },
   { key: 'deals', icon: Tag, need: 'menu.edit', flag: 'menu.deals' },
   { key: 'stock', icon: Boxes, need: 'menu.edit', flag: 'inventory.stock' },
@@ -63,13 +81,19 @@ function Frame({ section }: { section: AdminSection }) {
   const ok = links.some((l) => l.key === section);
   return (
     <div className="mx-auto w-full max-w-[90rem] gap-6 p-4 lg:grid lg:grid-cols-[14rem_1fr]">
-      <nav aria-label={t('sections')} className="no-print -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 lg:sticky lg:top-20 lg:m-0 lg:flex-col lg:self-start lg:p-0">
+      <nav
+        aria-label={t('sections')}
+        className="no-print -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 lg:sticky lg:top-20 lg:m-0 lg:flex-col lg:self-start lg:p-0"
+      >
         {links.map((l) => (
           <Link
             key={l.key}
             href={`/app/${api.org}/${api.branch}/admin/${l.key}`}
             aria-current={l.key === section ? 'page' : undefined}
-            className={cn('press flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 font-semibold', l.key === section ? 'bg-brand-soft text-brand-strong' : 'text-muted hover:bg-sunk hover:text-ink')}
+            className={cn(
+              'press flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 font-semibold',
+              l.key === section ? 'bg-brand-soft text-brand-strong' : 'text-muted hover:bg-sunk hover:text-ink',
+            )}
           >
             <l.icon className="size-5 shrink-0" aria-hidden />
             {t(`nav.${l.key}`)}

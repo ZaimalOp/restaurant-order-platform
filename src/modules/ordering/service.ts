@@ -46,7 +46,12 @@ async function attachItems(ctx: TenantContext, rows: OrderRow[], conn: Conn): Pr
           ),
         )
     : [];
-  return rows.map((r) => ({ ...r, items: items.filter((i) => i.orderId === r.id).map((i) => ({ ...i, modifiers: mods.filter((m) => m.orderItemId === i.id) })) }));
+  return rows.map((r) => ({
+    ...r,
+    items: items
+      .filter((i) => i.orderId === r.id)
+      .map((i) => ({ ...i, modifiers: mods.filter((m) => m.orderItemId === i.id) })),
+  }));
 }
 
 export async function getOrder(ctx: TenantContext, id: string, conn: Conn = db()): Promise<OrderWithItems> {
@@ -75,7 +80,11 @@ export async function ordersOfVisit(ctx: TenantContext, visitId: string, conn: C
   return attachItems(ctx, rows, conn);
 }
 
-export async function ordersOfVisits(ctx: TenantContext, visitIds: string[], conn: Conn = db()): Promise<OrderWithItems[]> {
+export async function ordersOfVisits(
+  ctx: TenantContext,
+  visitIds: string[],
+  conn: Conn = db(),
+): Promise<OrderWithItems[]> {
   if (!visitIds.length) return [];
   const rows = await conn
     .select()
@@ -85,7 +94,11 @@ export async function ordersOfVisits(ctx: TenantContext, visitIds: string[], con
   return attachItems(ctx, rows, conn);
 }
 
-export async function ordersByIds(ctx: TenantContext, ids: string[], conn: Conn = db()): Promise<Map<string, OrderWithItems>> {
+export async function ordersByIds(
+  ctx: TenantContext,
+  ids: string[],
+  conn: Conn = db(),
+): Promise<Map<string, OrderWithItems>> {
   if (!ids.length) return new Map();
   const rows = await conn
     .select()
@@ -94,7 +107,11 @@ export async function ordersByIds(ctx: TenantContext, ids: string[], conn: Conn 
   return new Map((await attachItems(ctx, rows, conn)).map((o) => [o.id, o]));
 }
 
-export async function ordersInStatus(ctx: TenantContext, statuses: OrderStatus[], conn: Conn = db()): Promise<OrderWithItems[]> {
+export async function ordersInStatus(
+  ctx: TenantContext,
+  statuses: OrderStatus[],
+  conn: Conn = db(),
+): Promise<OrderWithItems[]> {
   const rows = await conn
     .select()
     .from(orders)
@@ -111,7 +128,12 @@ export async function activeOrderCount(ctx: TenantContext, visitId: string, conn
   return n;
 }
 
-export async function findByIdempotency(ctx: TenantContext, visitId: string, key: string, conn: Conn = db()): Promise<OrderRow | null> {
+export async function findByIdempotency(
+  ctx: TenantContext,
+  visitId: string,
+  key: string,
+  conn: Conn = db(),
+): Promise<OrderRow | null> {
   const [row] = await conn
     .select()
     .from(orders)
@@ -120,11 +142,23 @@ export async function findByIdempotency(ctx: TenantContext, visitId: string, key
 }
 
 /** Same device and key, whatever visit it landed on: a retry after the first order opened a visit finds it. */
-export async function findByTableAndKey(ctx: TenantContext, tableId: string, key: string, conn: Conn): Promise<OrderRow | null> {
+export async function findByTableAndKey(
+  ctx: TenantContext,
+  tableId: string,
+  key: string,
+  conn: Conn,
+): Promise<OrderRow | null> {
   const [row] = await conn
     .select()
     .from(orders)
-    .where(and(scope(ctx), eq(orders.tableId, tableId), eq(orders.idempotencyKey, key), gte(orders.createdAt, new Date(clock.now().getTime() - 12 * 3_600_000))))
+    .where(
+      and(
+        scope(ctx),
+        eq(orders.tableId, tableId),
+        eq(orders.idempotencyKey, key),
+        gte(orders.createdAt, new Date(clock.now().getTime() - 12 * 3_600_000)),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -133,8 +167,21 @@ export async function ordersInLastHour(ctx: TenantContext, visitId: string, conn
   const [{ n }] = await conn
     .select({ n: sql<number>`count(*)::int` })
     .from(orders)
-    .where(and(scope(ctx), eq(orders.sessionId, visitId), eq(orders.source, 'guest_qr'), gte(orders.createdAt, new Date(clock.now().getTime() - 3_600_000))));
+    .where(
+      and(
+        scope(ctx),
+        eq(orders.sessionId, visitId),
+        eq(orders.source, 'guest_qr'),
+        gte(orders.createdAt, new Date(clock.now().getTime() - 3_600_000)),
+      ),
+    );
   return n;
+}
+
+/** Whether this branch has taken any order yet (the Getting started checklist, D-70). */
+export async function branchHasOrders(ctx: TenantContext, conn: Conn = db()): Promise<boolean> {
+  const rows = await conn.select({ id: orders.id }).from(orders).where(scope(ctx)).limit(1);
+  return rows.length > 0;
 }
 
 export async function visitHasOrders(ctx: TenantContext, visitId: string, conn: Conn): Promise<boolean> {
@@ -146,7 +193,12 @@ export async function visitHasOrders(ctx: TenantContext, visitId: string, conn: 
   return rows.length > 0;
 }
 
-export async function visitHasOrdersAtTable(ctx: TenantContext, visitId: string, tableId: string, conn: Conn = db()): Promise<boolean> {
+export async function visitHasOrdersAtTable(
+  ctx: TenantContext,
+  visitId: string,
+  tableId: string,
+  conn: Conn = db(),
+): Promise<boolean> {
   const rows = await conn
     .select({ id: orders.id })
     .from(orders)
@@ -156,7 +208,11 @@ export async function visitHasOrdersAtTable(ctx: TenantContext, visitId: string,
 }
 
 // ── Numbers: business-day counters incremented inside the caller's transaction ──
-async function nextNumber(tx: Tx, ctx: TenantContext, column: 'last_order_number' | 'last_bill_number'): Promise<{ number: number; businessDate: string }> {
+async function nextNumber(
+  tx: Tx,
+  ctx: TenantContext,
+  column: 'last_order_number' | 'last_bill_number',
+): Promise<{ number: number; businessDate: string }> {
   const b = requireBranch(ctx);
   const date = businessDate(clock.now(), b.branch.businessDayStartsAt, b.branch.timezone);
   const col = sql.raw(column);
@@ -190,21 +246,36 @@ export function validateCart(
   const errors: LineError[] = [];
   const categories = new Map(menu.categories.map((c) => [c.id, c]));
   const totalItems = lines.reduce((s, l) => s + l.quantity, 0);
-  if (totalItems > config.ordering.maxItemsPerOrder) throw new AppError('VALIDATION', 'Too many items in one order', { limit: config.ordering.maxItemsPerOrder, rule: 'maxItemsPerOrder' });
+  if (totalItems > config.ordering.maxItemsPerOrder)
+    throw new AppError('VALIDATION', 'Too many items in one order', {
+      limit: config.ordering.maxItemsPerOrder,
+      rule: 'maxItemsPerOrder',
+    });
 
   const priced: ValidCart['lines'] = [];
   const changedPrices: { index: number; itemId: string; seenPaisa: number; nowPaisa: number }[] = [];
   lines.forEach((l, index) => {
-    if (l.quantity > config.ordering.maxQuantityPerLine) throw new AppError('VALIDATION', 'Quantity too large', { limit: config.ordering.maxQuantityPerLine, rule: 'maxQuantityPerLine' });
-    if (l.note && !config.ordering.allowItemNotes) throw new AppError('VALIDATION', 'Notes are switched off', { rule: 'allowItemNotes' });
-    if (l.note && l.note.length > config.ordering.noteMaxLength) throw new AppError('VALIDATION', 'Note is too long', { limit: config.ordering.noteMaxLength, rule: 'noteMaxLength' });
+    if (l.quantity > config.ordering.maxQuantityPerLine)
+      throw new AppError('VALIDATION', 'Quantity too large', {
+        limit: config.ordering.maxQuantityPerLine,
+        rule: 'maxQuantityPerLine',
+      });
+    if (l.note && !config.ordering.allowItemNotes)
+      throw new AppError('VALIDATION', 'Notes are switched off', { rule: 'allowItemNotes' });
+    if (l.note && l.note.length > config.ordering.noteMaxLength)
+      throw new AppError('VALIDATION', 'Note is too long', {
+        limit: config.ordering.noteMaxLength,
+        rule: 'noteMaxLength',
+      });
     if (soldOut.has(l.itemId)) return void errors.push({ index, itemId: l.itemId, problem: 'SOLD_OUT' });
     // Priced at this moment: a happy hour that is on now lowers the price (D-58).
     const r = priceLine(menu, l, opts.at);
     if (!r.ok) return void errors.push({ index, itemId: l.itemId, problem: r.problem, groupId: r.groupId });
     const category = categories.get(r.line.item.categoryId);
-    if (!opts.staff && category && !isCategoryOpen(category, opts.at, opts.timeZone)) return void errors.push({ index, itemId: l.itemId, problem: 'CATEGORY_CLOSED' });
-    if (r.line.unitPaisa !== l.seenUnitPaisa) changedPrices.push({ index, itemId: l.itemId, seenPaisa: l.seenUnitPaisa, nowPaisa: r.line.unitPaisa });
+    if (!opts.staff && category && !isCategoryOpen(category, opts.at, opts.timeZone))
+      return void errors.push({ index, itemId: l.itemId, problem: 'CATEGORY_CLOSED' });
+    if (r.line.unitPaisa !== l.seenUnitPaisa)
+      changedPrices.push({ index, itemId: l.itemId, seenPaisa: l.seenUnitPaisa, nowPaisa: r.line.unitPaisa });
     priced.push({ priced: r.line, cart: l });
   });
   if (errors.length) throw new AppError('ITEMS_UNAVAILABLE', 'Some items cannot be ordered', { lines: errors });
@@ -213,9 +284,27 @@ export function validateCart(
 }
 
 // ── Commands ────────────────────────────────────────────────────────────────
-export async function recordOrderEvent(tx: Tx, ctx: TenantContext, orderId: string, from: string | null, to: string, reason?: string | null): Promise<void> {
+export async function recordOrderEvent(
+  tx: Tx,
+  ctx: TenantContext,
+  orderId: string,
+  from: string | null,
+  to: string,
+  reason?: string | null,
+): Promise<void> {
   const a = ctx.actor;
-  await tx.insert(orderEvents).values({ orgId: ctx.orgId, orderId, fromStatus: from, toStatus: to, actorType: a.type === 'platform' ? 'staff' : a.type, actorId: actorId(ctx), reason: reason ?? null, createdAt: clock.now() });
+  await tx
+    .insert(orderEvents)
+    .values({
+      orgId: ctx.orgId,
+      orderId,
+      fromStatus: from,
+      toStatus: to,
+      actorType: a.type === 'platform' ? 'staff' : a.type,
+      actorId: actorId(ctx),
+      reason: reason ?? null,
+      createdAt: clock.now(),
+    });
 }
 
 export async function insertOrder(
@@ -313,7 +402,14 @@ const STAMP: Partial<Record<OrderStatus, keyof OrderRow>> = {
 };
 
 /** The only way an order changes status: legal transition, conditional update, event row. */
-export async function moveOrder(tx: Tx, ctx: TenantContext, order: OrderRow, to: OrderStatus, actor: OrderActor, opts: { reason?: string; wastage?: boolean } = {}): Promise<OrderRow> {
+export async function moveOrder(
+  tx: Tx,
+  ctx: TenantContext,
+  order: OrderRow,
+  to: OrderStatus,
+  actor: OrderActor,
+  opts: { reason?: string; wastage?: boolean } = {},
+): Promise<OrderRow> {
   orderMachine.transition(order.status, to, actor);
   const stamp = STAMP[to];
   const keepStamp = to === 'PREPARING' && order.preparingAt; // recall keeps the original start time
@@ -328,7 +424,9 @@ export async function moveOrder(tx: Tx, ctx: TenantContext, order: OrderRow, to:
         ...(to === 'CANCELLED' ? { cancelReason: opts.reason ?? null, isWastage: opts.wastage ?? false } : {}),
         version: sql`${orders.version} + 1`,
       })
-      .where(and(scope(ctx), eq(orders.id, order.id), eq(orders.status, order.status), eq(orders.version, order.version)))
+      .where(
+        and(scope(ctx), eq(orders.id, order.id), eq(orders.status, order.status), eq(orders.version, order.version)),
+      )
       .returning(),
   );
   await recordOrderEvent(tx, ctx, order.id, order.status, to, opts.reason);
@@ -336,7 +434,13 @@ export async function moveOrder(tx: Tx, ctx: TenantContext, order: OrderRow, to:
 }
 
 /** Cancels one line and recomputes the informational total. Returns what is left. */
-export async function cancelItem(tx: Tx, ctx: TenantContext, order: OrderWithItems, orderItemId: string, reason: string): Promise<{ item: OrderItemRow; remaining: number }> {
+export async function cancelItem(
+  tx: Tx,
+  ctx: TenantContext,
+  order: OrderWithItems,
+  orderItemId: string,
+  reason: string,
+): Promise<{ item: OrderItemRow; remaining: number }> {
   const item = order.items.find((x) => x.id === orderItemId);
   if (!item) throw new AppError('NOT_FOUND', 'Order item not found');
   changed(

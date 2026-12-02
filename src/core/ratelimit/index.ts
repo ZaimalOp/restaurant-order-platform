@@ -20,6 +20,11 @@ export const LIMITS = {
   requestPerTable: { limit: 12, windowSeconds: 60 },
   aiPerVisit: { limit: 10, windowSeconds: 60 },
   menuImportPerOrg: { limit: 10, windowSeconds: 3600 },
+  // Self sign-up and password resets (D-70): a few per address a day, and a ceiling for the whole site.
+  signupPerIp: { limit: 3, windowSeconds: 86_400 },
+  signupGlobal: { limit: 40, windowSeconds: 3600 },
+  resetPerIp: { limit: 10, windowSeconds: 3600 },
+  resetPerAccount: { limit: 3, windowSeconds: 3600 },
   receiptReadPerOrg: { limit: 60, windowSeconds: 3600 },
   // Failures only: a whole café logs in from one address at the start of a shift.
   loginFailPerIp: { limit: 20, windowSeconds: 900 },

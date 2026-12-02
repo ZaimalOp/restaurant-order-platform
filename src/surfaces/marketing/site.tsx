@@ -38,10 +38,25 @@ function Cta({ t, className = '' }: { t: T; className?: string }) {
   );
 }
 
+/** Any restaurant starts on its own (D-70). */
+function TrialCta({ t, className = '' }: { t: T; className?: string }) {
+  return (
+    <Link href="/app/signup" prefetch={false} className={`mk-cta ${className}`}>
+      <QrCode aria-hidden />
+      {t('hero.trial')}
+    </Link>
+  );
+}
+
 /** The site's own address as a QR code, so the wall in the hero really scans. */
 function siteQr(): string[] {
-  const m = QRCode.create(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000', { errorCorrectionLevel: 'M', version: 4 }).modules;
-  return Array.from({ length: m.size }, (_, y) => Array.from({ length: m.size }, (_, x) => (m.get(y, x) ? '1' : '0')).join(''));
+  const m = QRCode.create(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000', {
+    errorCorrectionLevel: 'M',
+    version: 4,
+  }).modules;
+  return Array.from({ length: m.size }, (_, y) =>
+    Array.from({ length: m.size }, (_, x) => (m.get(y, x) ? '1' : '0')).join(''),
+  );
 }
 
 /** Words that rise out of a line, one after another. */
@@ -50,8 +65,7 @@ function Heading({ locale, children }: { locale: Locale; children: string }) {
     <h2 className={locale === 'ur' ? 'mk-h2 mk-h2-ur' : 'mk-h2'} data-reveal="words">
       {children.split(' ').map((w, i) => (
         <span key={i} className="mk-w" style={{ '--i': i } as CSSProperties}>
-          <span>{w}</span>
-          {' '}
+          <span>{w}</span>{' '}
         </span>
       ))}
     </h2>
@@ -66,16 +80,56 @@ export async function Landing({ locale }: { locale: Locale }) {
   const qr = siteQr();
   const list = (key: string) => t.raw(key) as string[];
   const money = (rupees: number) => formatPaisa(rupees * 100, locale);
-  const steps = ['1', '2', '3', '4', '5'].map((n) => ({ title: t(`how.steps.${n}.title`), text: t(`how.steps.${n}.text`) }));
-  const scene = { ...(t.raw('scene') as Record<string, string>), price1: money(890), price2: money(240), price22: money(480), price3: money(850), gstAmount: money(69), totalAmount: money(1439) };
+  const steps = ['1', '2', '3', '4', '5'].map((n) => ({
+    title: t(`how.steps.${n}.title`),
+    text: t(`how.steps.${n}.text`),
+  }));
+  const scene = {
+    ...(t.raw('scene') as Record<string, string>),
+    price1: money(890),
+    price2: money(240),
+    price22: money(480),
+    price3: money(850),
+    gstAmount: money(69),
+    totalAmount: money(1439),
+  };
   const roles: Role[] = (['guest', 'kitchen', 'waiter', 'cashier', 'owner'] as const).map((key) => {
     const shot = key === 'owner' ? 'reports' : key;
-    return { key, title: t(`roles.${key}.title`), text: t(`roles.${key}.text`), points: list(`roles.${key}.points`), shot: `/images/shots/${shot}-${locale}.webp`, alt: key === 'guest' ? t('hero.altPhone') : key === 'kitchen' ? t('hero.altKitchen') : t(`roles.${key}.title`), phone: key === 'guest' || key === 'waiter' };
+    return {
+      key,
+      title: t(`roles.${key}.title`),
+      text: t(`roles.${key}.text`),
+      points: list(`roles.${key}.points`),
+      shot: `/images/shots/${shot}-${locale}.webp`,
+      alt: key === 'guest' ? t('hero.altPhone') : key === 'kitchen' ? t('hero.altKitchen') : t(`roles.${key}.title`),
+      phone: key === 'guest' || key === 'waiter',
+    };
   });
   const talks: Talk[] = [
-    { lang: 'en', ask: t('ai.ask'), answer: t('ai.answer'), items: [{ name: t('ai.items.1'), price: money(890), pic: 'zinger' }, { name: t('ai.items.2'), price: money(850), pic: 'biryani' }] },
-    { lang: 'ur', ask: t('ai.ask2'), answer: t('ai.answer2'), items: [{ name: t('ai.items.3'), price: formatPaisa(36_000, 'ur'), pic: 'kheer' }, { name: t('ai.items.4'), price: formatPaisa(39_000, 'ur'), pic: 'gulab-jamun' }] },
-    { lang: 'en', ask: t('ai.ask3'), answer: t('ai.answer3'), items: [{ name: t('ai.items.5'), price: formatPaisa(24_000, 'en'), pic: 'karak' }] },
+    {
+      lang: 'en',
+      ask: t('ai.ask'),
+      answer: t('ai.answer'),
+      items: [
+        { name: t('ai.items.1'), price: money(890), pic: 'zinger' },
+        { name: t('ai.items.2'), price: money(850), pic: 'biryani' },
+      ],
+    },
+    {
+      lang: 'ur',
+      ask: t('ai.ask2'),
+      answer: t('ai.answer2'),
+      items: [
+        { name: t('ai.items.3'), price: formatPaisa(36_000, 'ur'), pic: 'kheer' },
+        { name: t('ai.items.4'), price: formatPaisa(39_000, 'ur'), pic: 'gulab-jamun' },
+      ],
+    },
+    {
+      lang: 'en',
+      ask: t('ai.ask3'),
+      answer: t('ai.answer3'),
+      items: [{ name: t('ai.items.5'), price: formatPaisa(24_000, 'en'), pic: 'karak' }],
+    },
   ];
   const branches = [
     { name: t('branches.names.1'), price: money(280) },
@@ -103,21 +157,30 @@ export async function Landing({ locale }: { locale: Locale }) {
           <Link href="/app/login" prefetch={false} className="mk-top-link mk-top-keep">
             {t('footer.staff')}
           </Link>
+          <Link href="/app/signup" prefetch={false} className="mk-top-link mk-top-keep">
+            {t('nav.trial')}
+          </Link>
           <a href={other === 'ur' ? '/ur' : '/'} hrefLang={other} lang={other} className="mk-lang">
             {other === 'ur' ? 'اردو' : 'English'}
           </a>
         </nav>
       </TopBar>
       <main>
-        <Hero qr={qr} rtl={rtl} words={[t('hero.line1'), t('hero.line2'), t('hero.line3')]} labels={{ pause: t('hero.pause'), play: t('hero.play'), hint: t('hero.hint') }}>
+        <Hero
+          qr={qr}
+          rtl={rtl}
+          words={[t('hero.line1'), t('hero.line2'), t('hero.line3')]}
+          labels={{ pause: t('hero.pause'), play: t('hero.play'), hint: t('hero.hint') }}
+        >
           <p lang={other} dir={dirOf(other)} className={rtl ? 'mk-sub mk-sub-en' : 'mk-sub'}>
             {t('hero.urdu')}
           </p>
           <p className="mk-lead">{t('hero.text')}</p>
           <div className="mk-ctas">
             <Magnetic>
-              <Cta t={t} />
+              <TrialCta t={t} />
             </Magnetic>
+            <Cta t={t} className="mk-cta-quiet" />
             <a href="#how" className="mk-more">
               {t('hero.second')}
               <span aria-hidden />
@@ -125,9 +188,20 @@ export async function Landing({ locale }: { locale: Locale }) {
           </div>
         </Hero>
 
-        <Ribbon names={[...list('ribbon.en').map((text) => ({ text, lang: 'en' as const })), ...list('ribbon.ur').map((text) => ({ text, lang: 'ur' as const }))].sort((x, y) => x.text.length - y.text.length)} />
+        <Ribbon
+          names={[
+            ...list('ribbon.en').map((text) => ({ text, lang: 'en' as const })),
+            ...list('ribbon.ur').map((text) => ({ text, lang: 'ur' as const })),
+          ].sort((x, y) => x.text.length - y.text.length)}
+        />
 
-        <Journey title={<Heading locale={locale}>{t('how.title')}</Heading>} steps={steps} s={scene} qr={qr} rtl={rtl} />
+        <Journey
+          title={<Heading locale={locale}>{t('how.title')}</Heading>}
+          steps={steps}
+          s={scene}
+          qr={qr}
+          rtl={rtl}
+        />
 
         <section id="screens" className="mk-sec mk-night">
           <div className="mk-in">
@@ -191,7 +265,12 @@ export async function Landing({ locale }: { locale: Locale }) {
         <section id="questions" className="mk-sec">
           <div className="mk-in mk-narrow">
             <Heading locale={locale}>{t('faq.title')}</Heading>
-            <Faq items={['1', '2', '3', '4', '5', '6', '7', '8'].map((n) => ({ q: t(`faq.items.${n}.q`), a: t(`faq.items.${n}.a`) }))} />
+            <Faq
+              items={['1', '2', '3', '4', '5', '6', '7', '8'].map((n) => ({
+                q: t(`faq.items.${n}.q`),
+                a: t(`faq.items.${n}.a`),
+              }))}
+            />
           </div>
         </section>
 
@@ -264,7 +343,11 @@ export async function CreditsPage({ locale, credits }: { locale: Locale; credits
         <a href={base(locale) || '/'} className="font-display text-xl font-bold">
           {product()}
         </a>
-        <a href={locale === 'ur' ? '/credits' : '/ur/credits'} lang={locale === 'ur' ? 'en' : 'ur'} className="rounded-full border border-line-strong px-4 py-2 font-semibold">
+        <a
+          href={locale === 'ur' ? '/credits' : '/ur/credits'}
+          lang={locale === 'ur' ? 'en' : 'ur'}
+          className="rounded-full border border-line-strong px-4 py-2 font-semibold"
+        >
           {locale === 'ur' ? 'English' : 'اردو'}
         </a>
       </header>
@@ -275,10 +358,18 @@ export async function CreditsPage({ locale, credits }: { locale: Locale; credits
           <table className="w-full min-w-[36rem] text-start text-sm">
             <thead>
               <tr className="border-b border-line text-muted">
-                <th scope="col" className="px-4 py-2 text-start">{t('credits.dish')}</th>
-                <th scope="col" className="px-4 py-2 text-start">{t('credits.photo')}</th>
-                <th scope="col" className="px-4 py-2 text-start">{t('credits.by')}</th>
-                <th scope="col" className="px-4 py-2 text-start">{t('credits.licence')}</th>
+                <th scope="col" className="px-4 py-2 text-start">
+                  {t('credits.dish')}
+                </th>
+                <th scope="col" className="px-4 py-2 text-start">
+                  {t('credits.photo')}
+                </th>
+                <th scope="col" className="px-4 py-2 text-start">
+                  {t('credits.by')}
+                </th>
+                <th scope="col" className="px-4 py-2 text-start">
+                  {t('credits.licence')}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -290,7 +381,9 @@ export async function CreditsPage({ locale, credits }: { locale: Locale; credits
                       {c.title}
                     </a>
                   </td>
-                  <td className="px-4 py-2" dir="ltr">{c.creator}</td>
+                  <td className="px-4 py-2" dir="ltr">
+                    {c.creator}
+                  </td>
                   <td className="px-4 py-2 whitespace-nowrap" dir="ltr">
                     <a className="underline" href={c.licenseUrl} rel="noopener noreferrer">
                       {c.license}
@@ -317,7 +410,11 @@ export async function LegalPage({ locale, doc }: { locale: Locale; doc: 'privacy
         <a href={base(locale) || '/'} className="font-display text-xl font-bold">
           {product()}
         </a>
-        <a href={locale === 'ur' ? `/${doc}` : `/ur/${doc}`} lang={locale === 'ur' ? 'en' : 'ur'} className="rounded-full border border-line-strong px-4 py-2 font-semibold">
+        <a
+          href={locale === 'ur' ? `/${doc}` : `/ur/${doc}`}
+          lang={locale === 'ur' ? 'en' : 'ur'}
+          className="rounded-full border border-line-strong px-4 py-2 font-semibold"
+        >
           {locale === 'ur' ? 'English' : 'اردو'}
         </a>
       </header>

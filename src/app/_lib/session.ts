@@ -7,7 +7,8 @@ import { landingScreen } from '@/core/auth/permissions';
 import { authProvider, type AuthUser } from '@/core/auth/provider';
 import { env } from '@/core/env';
 import { isAppError } from '@/core/errors';
-import type { TenantContext } from '@/core/tenant';
+import { requireBranch, type TenantContext } from '@/core/tenant';
+import { getConfig } from '@/modules/config';
 import { listBranches } from '@/modules/platform';
 import { newRequestId, staffContext } from '@/pipeline/context';
 
@@ -30,13 +31,26 @@ export async function pageContext(org: string, branch: string | null): Promise<T
 
 export function supabasePublic(): { url: string; key: string } | undefined {
   const e = env();
-  return e.usesSupabase ? { url: e.NEXT_PUBLIC_SUPABASE_URL!, key: e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! } : undefined;
+  return e.usesSupabase
+    ? { url: e.NEXT_PUBLIC_SUPABASE_URL!, key: e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! }
+    : undefined;
 }
 
 /** First screen for a person in a restaurant: their role's screen in the first branch they can open. */
 export async function landingPath(ctx: TenantContext, userId: string): Promise<string | null> {
   const role = ctx.actor.type === 'staff' ? ctx.actor.roleKey : 'org_admin';
-  if (role === 'org_owner' || role === 'org_admin') return `/app/${ctx.org.slug}/admin`;
+  if (role === 'org_owner' || role === 'org_admin') {
+    // A restaurant still setting up (one branch, guests not ordering yet) opens on Getting started (D-70).
+    const branches = await listBranches(ctx.orgId);
+    if (branches.length === 1) {
+      const b = requireBranch(
+        await staffContext({ userId }, ctx.org.slug, branches[0].slug, { requestId: newRequestId() }),
+      );
+      const { config } = await getConfig(b);
+      if (!config.ordering.qrOrderingEnabled) return `/app/${ctx.org.slug}/${branches[0].slug}/admin/start`;
+    }
+    return `/app/${ctx.org.slug}/admin`;
+  }
   for (const b of await listBranches(ctx.orgId)) {
     try {
       await staffContext({ userId }, ctx.org.slug, b.slug, { requestId: newRequestId() });

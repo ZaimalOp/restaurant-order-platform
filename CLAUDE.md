@@ -55,6 +55,7 @@ pnpm db:backup         # all data to backups/ (--pg-dump for pg_dump)
 pnpm db:restore-test   # prove the newest backup restores
 pnpm db:restore <file> # load a backup into an empty database
 pnpm preview           # production build around the local database (light on memory)
+# Public pages: /app/signup (self sign-up, D-70), /app/forgot and /app/reset (password reset)
 pnpm cloud:setup       # prepare Supabase; --check only looks
 pnpm cloud:password    # write the database password into .env.live correctly; --ask, --copy
                        # add --production to any db: script for .env.live

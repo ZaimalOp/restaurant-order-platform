@@ -44,6 +44,12 @@ Expenses and supplier bills can carry a photo of the bill (private storage, loca
 
 The founder named the product **QRServing** and owns qrserving.com (to be linked later). The name comes from `NEXT_PUBLIC_PRODUCT_NAME` (rule 15): changed in `.env.example`, `.env.local`, `.env.live`, the code default, the e2e and Vercel settings, CLAUDE.md and the masterplan. Repository, Vercel project and database keep their technical names (`restaurant-order-platform`); the address stays tablefloww.vercel.app until the domain is linked (RUNBOOK: "After changing the site's address").
 
+## Restaurants start on their own (2026-12-03)
+
+Self sign-up with a 14-day trial, Getting started checklist ending in the owner's own Go live, and Forgot password by email (D-70). Checked: typecheck, lint, boundaries, unit, integration (sign-up and reset tests), isolation; end-to-end 24 pass, including: a new restaurant signs up on the marketing page, adds a dish, publishes, goes live and takes a guest order from table 1, and the checklist reaches 4 of 4.
+
+Founder's plan from 2026-12-03, in this order, each end to end (screens, server, Urdu, tests, demo, live): owner daily summary and theft alerts; staff screens that keep working without internet; prep forecast and suggested supplier orders; supplier price tracking and supplier-bill line reading; menu pricing coach; WhatsApp messages for guests and owners; staff shifts, attendance and payroll; food safety checklists. Not now: PRA/FBR POS integration (founder: harder to set up).
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.
@@ -87,6 +93,9 @@ The founder chose seven of the twelve suggested improvements. All seven are buil
 - **Live with Gemini since 2026-11-29**: the founder put the key in Vercel. Checked on the live demo table: "kuch spicy dikhao 900 tak, chicken" got a Roman Urdu answer from the model (not the offline fallback) naming three real menu items under Rs 900, in about 15 s. On Google's free plan Google may read the questions; the privacy page says so. The Anthropic adapter is still untried with a real key.
 
 ## Blockers: what only the founder can do
+
+- **Email for password resets** (D-70): a Resend account (free plan) and, once qrserving.com is linked, its DNS records, then `RESEND_API_KEY` and `EMAIL_FROM` (for example `QRServing <noreply@qrserving.com>`) in Vercel. Until then "Forgot password" offers the WhatsApp support number (`NEXT_PUBLIC_CONTACT_WHATSAPP`).
+- **Domain qrserving.com**: add it to the Vercel project, then follow RUNBOOK "After changing the site's address" (the sweeper address must change too).
 
 1. **Supabase** project (Mumbai): URL, publishable key, secret key, the two connection addresses, all into `.env.live`.
 2. **GitHub**: private repository, so CI runs.

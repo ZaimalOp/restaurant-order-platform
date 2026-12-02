@@ -32,6 +32,9 @@ const schema = z.object({
         .filter(Boolean),
     ),
   DEMO_ACCESS_CODE: optional,
+  /** Email (D-70): password resets and owner summaries. Without a key, emails are only written to the log. */
+  RESEND_API_KEY: optional,
+  EMAIL_FROM: optional,
   AI_PROVIDER: z.string().default('mock'),
   AI_API_KEY: optional,
   AI_MODEL_CHAT: optional,
@@ -59,7 +62,9 @@ export function env(): Env {
     throw new Error(`Invalid environment:\n${lines.join('\n')}\nSee .env.example.`);
   }
   const e = parsed.data;
-  const usesSupabase = Boolean(e.NEXT_PUBLIC_SUPABASE_URL && e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY && e.SUPABASE_SECRET_KEY);
+  const usesSupabase = Boolean(
+    e.NEXT_PUBLIC_SUPABASE_URL && e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY && e.SUPABASE_SECRET_KEY,
+  );
   // Local login and local file storage are for development and rehearsals, never silently for production.
   if (e.NODE_ENV === 'production' && !usesSupabase && !e.ALLOW_LOCAL_PROVIDERS) {
     throw new Error('Production needs Supabase settings. For a local rehearsal set ALLOW_LOCAL_PROVIDERS=true.');
