@@ -5,7 +5,8 @@
     "expenses": "Expenses",
     "stock": "Stock",
     "bills": "Supplier bills",
-    "suppliers": "Suppliers"
+    "suppliers": "Suppliers",
+    "summary": "Daily summary"
   },
   "stockOff": "Stock is switched off for this branch",
   "stockOffHint": "Turn on stock in Branch settings to use this page.",
@@ -309,5 +310,88 @@
     "lowRead": "The photo was hard to read. Check every field carefully.",
     "demoRead": "Demo AI: these are sample values, not read from your photo. With a real AI key the photo is read.",
     "billNo": "Bill {no}"
+  },
+  "digest": {
+    "title": "{branch}: summary for {date}",
+    "line": "Sales {sales}, net profit {profit}, {bills, plural, one {# bill} other {# bills}}",
+    "up": "(up {pct}% on the same day last week)",
+    "down": "(down {pct}% on the same day last week)",
+    "alerts": "{n, plural, one {# thing to check} other {# things to check}}",
+    "noAlerts": "Nothing unusual",
+    "emailHello": "Good morning. Here is {restaurant}, {branch}, for {date}.",
+    "top": "Best sellers: {dishes}",
+    "rating": "Guests rated the visit {rating} out of 5 ({n, plural, one {# rating} other {# ratings}}).",
+    "alertsTitle": "To check:",
+    "emailFooter": "Sent by {product}. Change the time or stop it under Back office, Daily summary.",
+    "alert": {
+      "closed_unpaid": "Tables closed by a manager with {amount} not paid ({count}). By: {who}.",
+      "void": "{count, plural, one {# bill} other {# bills}} voided, {amount}. By: {who}.",
+      "discount": "Discounts {amount} on {count, plural, one {# bill} other {# bills}}. By: {who}.",
+      "refund": "{count, plural, one {# refund} other {# refunds}}, {amount}. By: {who}.",
+      "cancel_cooked": "{count, plural, one {# order} other {# orders}} cancelled after cooking, {amount}. By: {who}.",
+      "stock_missing": "Stock missing at the count, {amount} at cost (most: {detail}).",
+      "waste_spike": "Waste {amount} at cost, much more than usual (mostly: {detail}).",
+      "reopen": "{count} paid bills reopened, {amount}. By: {who}."
+    }
+  },
+  "alerts": {
+    "title": "Things to check",
+    "none": "Nothing unusual in this period.",
+    "severity": {
+      "critical": "Check now",
+      "warning": "Check",
+      "info": "For your information"
+    },
+    "by": "By: {who}",
+    "usual": "Usual for a period this long: {amount}",
+    "kind": {
+      "closed_unpaid": "{count, plural, one {# table} other {# tables}} closed with {amount} unpaid",
+      "void": "{count, plural, one {# bill} other {# bills}} voided ({amount})",
+      "discount": "Discounts of {amount} on {count, plural, one {# bill} other {# bills}}",
+      "refund": "{count, plural, one {# refund} other {# refunds}} ({amount})",
+      "cancel_cooked": "{count, plural, one {# order} other {# orders}} cancelled after cooking ({amount})",
+      "stock_missing": "Stock worth {amount} missing at the count",
+      "waste_spike": "Waste of {amount}, far above usual",
+      "reopen": "{count} paid bills reopened ({amount})"
+    },
+    "why": {
+      "closed_unpaid": "A manager closed a table that had served food not paid for. Ask why, and match it with the cash.",
+      "void": "A voided bill is not collected. Check the reason on each one in Cashier, day close.",
+      "discount": "Compare with the usual. Check who gave them and whether the reasons make sense.",
+      "refund": "Money given back to guests. Check each refund was for a real problem.",
+      "cancel_cooked": "Food was made and then not sold. Check the reasons in the kitchen history.",
+      "stock_missing": "Less on the shelf than the system expected. Check recipes, waste entries and who has access to the store.",
+      "waste_spike": "More thrown away than in a normal period. Check storage and how much is being made ahead.",
+      "reopen": "Paid bills opened again to change them. Check what was changed."
+    }
+  },
+  "summary": {
+    "title": "Daily summary",
+    "hint": "Every morning the owner and managers get yesterday in one message: sales, profit, best sellers, and anything that looks wrong.",
+    "day": "Day",
+    "sendMe": "Send it to me now",
+    "testSent": "Sent: {pushed, plural, =0 {no phone} one {# phone} other {# phones}}, {emailed, plural, =0 {no email} one {# email} other {# emails}}.",
+    "testNowhere": "Nowhere to send it: turn on phone alerts on this device, or set up email for this site.",
+    "sales": "Sales",
+    "profit": "Net profit",
+    "bills": "Bills",
+    "rating": "Guest rating",
+    "ratings": "{n, plural, one {# rating} other {# ratings}}",
+    "up": "Up {pct}% on last week",
+    "down": "Down {pct}% on last week",
+    "noLastWeek": "Nothing to compare with",
+    "topDishes": "Best sellers",
+    "noSales": "No sales on this day.",
+    "toCheck": "Things to check",
+    "asSent": "As it arrives on the phone",
+    "emailPreview": "The email",
+    "settings": "When and where",
+    "enabled": "Send the morning summary",
+    "enabledHint": "Days with no bills are skipped.",
+    "hour": "Time",
+    "push": "Phone alert",
+    "pushHint": "To owners and managers who turned on alerts on their phone.",
+    "email": "Email",
+    "emailHint": "To owners and managers who log in with an email, once email is set up for this site."
   }
 }

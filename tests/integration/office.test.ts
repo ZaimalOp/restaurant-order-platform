@@ -303,3 +303,66 @@ describe('receipt photos (D-69)', () => {
     expect(r).toMatchObject({ demo: true, amountPaisa: 485_000, category: 'repairs' }); // the mock says it is a sample
   });
 });
+
+describe('things to check and the morning summary (D-71)', () => {
+  async function servedVisit(t: number) {
+    const s = await resolveGuest(b.tokens[t], `a${t}`);
+    const { visit, order } = await placeOrder(s.ctx, { tableId: s.table.id, input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 2)] }, source: 'guest_qr', device: { hash: s.device, locale: 'en' } });
+    await drain();
+    const k = await b.ctx('kitchen');
+    for (const tk of await ticketsOfOrder(k, order.id)) for (const a of ['acknowledge', 'start', 'ready'] as const) await ticketAction(k, tk.id, a);
+    await markServed(await b.ctx('waiter'), order.id);
+    return { visit, order };
+  }
+
+  it('a table closed unpaid, a void and a discount are named, with who did them and how much', async () => {
+    const { alertsFor } = await import('@/modules/analytics');
+    const { closeVisit } = await import('@/pipeline/visits');
+    const { discountBill, voidBill } = await import('@/pipeline/billing');
+    const cashier = await b.ctx('cashier');
+    const manager = await b.ctx('branch_manager');
+    // 1. Served, never billed, closed by the manager.
+    const one = await servedVisit(0);
+    await closeVisit(manager, one.visit.id, { override: true, reason: 'Guest left', billingEnabled: true });
+    // 2. Billed and voided.
+    const two = await servedVisit(1);
+    const voided = await issueBill(cashier, two.visit.id, 'cash');
+    await voidBill(manager, voided.id, 'Entered on the wrong table');
+    // 3. Discounted and paid.
+    const three = await servedVisit(2);
+    const { prepareBill } = await import('@/pipeline/billing');
+    const bill = await prepareBill(cashier, three.visit.id, 'cash');
+    await discountBill(cashier, bill.id, { type: 'discount_percent', value: 1000, reason: 'Regular guest' });
+    const today = await todayOf();
+    const alerts = await alertsFor(manager, today, today);
+    const kinds = alerts.map((a) => a.kind);
+    expect(kinds[0]).toBe('closed_unpaid'); // most serious first
+    expect(alerts[0]).toMatchObject({ severity: 'critical', count: 1, amountPaisa: one.order.itemsTotalPaisa });
+    expect(alerts[0].people[0].name).toBeTruthy();
+    expect(alerts.find((a) => a.kind === 'void')).toMatchObject({ count: 1, amountPaisa: voided.totalPaisa, detail: 'Entered on the wrong table' });
+    expect(alerts.find((a) => a.kind === 'discount')?.count).toBe(1);
+  });
+
+  it('the summary is sent once a day, skips an empty day, and reads as words', async () => {
+    const { dailyDigest } = await import('@/modules/analytics');
+    const { digestText, sendDigest } = await import('@/pipeline/digest');
+    const manager = await b.ctx('branch_manager');
+    const today = await todayOf();
+    expect(await sendDigest(manager, addDays(today, -30))).toMatchObject({ sent: false }); // nothing happened that day
+    const { visit } = await servedVisit(0);
+    const cashier = await b.ctx('cashier');
+    const bill = await issueBill(cashier, visit.id, 'cash');
+    await recordPayment(cashier, { billId: bill.id, method: 'cash', amountPaisa: bill.totalPaisa, idempotencyKey: newKey() });
+    const d = await dailyDigest(manager, today);
+    expect(d).toMatchObject({ bills: 1, salesPaisa: bill.totalPaisa - bill.taxPaisa });
+    expect(d.topDishes[0].quantity).toBe(2);
+    const text = await digestText(d, { restaurant: 'Test', branch: 'Main', product: 'QRServing' });
+    // Money is written with a non-breaking space after "Rs", so the line never splits between them.
+    expect(text.push).toMatch(/^Sales Rs\s[\d,]+, net profit /);
+    expect(text.push).toContain(', 1 bill');
+    expect(text.push).toContain('Nothing unusual');
+    expect(text.email).toContain('Best sellers:');
+    expect((await sendDigest(manager, today)).sent).toBe(true);
+    expect((await sendDigest(manager, today)).sent).toBe(false); // once
+  });
+});

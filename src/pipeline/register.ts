@@ -23,6 +23,7 @@ import { expireTrials } from '@/modules/platform';
 import { getVisit } from '@/modules/session';
 import { pollProviderAttempt } from './billing';
 import { backgroundContext } from './context';
+import { sendDueDigests } from './digest';
 import { runMenuImport } from './import';
 import { earnStamp } from './loyalty';
 import { returnStockForItem, returnStockForOrder, takeStockForOrder } from './stock';
@@ -222,6 +223,8 @@ export function registerPipeline(): void {
     },
   });
   registerJob({ name: 'trial-expiry', everySeconds: 3600, run: () => expireTrials() });
+  // The owner's morning summary of yesterday (D-71): each branch at its own hour, once a day.
+  registerJob({ name: 'owner-digest', everySeconds: 900, run: () => sendDueDigests() });
   // Monthly bills (D-68): rent, salaries and the like are posted on their day, once.
   registerJob({
     name: 'expenses-recurring',

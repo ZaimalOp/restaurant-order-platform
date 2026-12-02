@@ -1,6 +1,6 @@
-import { date, index, integer, jsonb, pgTable, primaryKey, uuid } from 'drizzle-orm/pg-core';
+import { date, index, integer, jsonb, pgTable, primaryKey, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import { branchId, orgId, paisa, ts } from '@/core/db/columns';
+import { branchId, createdAt, orgId, paisa, pk, tenantKey, ts } from '@/core/db/columns';
 
 export interface TimingStat {
   n: number;
@@ -44,4 +44,20 @@ export const itemDailyMetrics = pgTable(
     revenuePaisa: paisa('revenue_paisa').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.branchId, t.businessDate, t.itemId] }), index('item_daily_metrics_org_idx').on(t.orgId, t.businessDate)],
+);
+
+/** Morning summaries already sent (D-71): one per branch per business day, so a second sweep sends nothing. */
+export const ownerDigests = pgTable(
+  'owner_digests',
+  {
+    id: pk(),
+    orgId: orgId(),
+    branchId: branchId(),
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    alerts: integer('alerts').notNull().default(0),
+    pushed: integer('pushed').notNull().default(0),
+    emailed: integer('emailed').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [tenantKey('owner_digests', t), uniqueIndex('owner_digests_day_key').on(t.orgId, t.branchId, t.businessDate)],
 );

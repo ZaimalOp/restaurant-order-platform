@@ -134,6 +134,20 @@
       "when": 1796246381047,
       "tag": "0018_self_signup_lockdown",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796251529395,
+      "tag": "0019_owner_digests",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796251530948,
+      "tag": "0020_owner_digests_tenancy",
+      "breakpoints": true
     }
   ]
 }

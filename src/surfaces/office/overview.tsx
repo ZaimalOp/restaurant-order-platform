@@ -13,6 +13,7 @@ import { formatDay } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { budgetUsedBps } from '@/modules/expenses/client';
 import { Bars, Def, Panel, TableToggle } from '../reports/charts';
+import { AlertList } from './alerts';
 import { usePeriod } from './shared';
 
 type Data = Json<StaffOutput<'office.summary'>>;
@@ -27,10 +28,19 @@ export function Overview() {
   // A whole 30 days by default: early in a month, rent and salaries would make any café look like a loss.
   const { range, valid, picker } = usePeriod('30');
   const q = useStaffQuery('office.summary', range, { enabled: valid, staleTime: 30_000 });
+  const alerts = useStaffQuery('office.alerts', range, { enabled: valid, staleTime: 30_000 });
+  // Only what needs a look (D-71): routine items stay on the Daily summary page.
+  const serious = (alerts.data?.alerts ?? []).filter((a) => a.severity !== 'info');
   return (
     <>
       <PageHeader title={t('overview.title')} hint={t('overview.hint')} />
       {picker}
+      {serious.length ? (
+        <section aria-label={t('alerts.title')} className="mb-5">
+          <h2 className="mb-2 text-lg font-bold">{t('alerts.title')}</h2>
+          <AlertList alerts={serious} />
+        </section>
+      ) : null}
       {q.isPending ? (
         <SkeletonList rows={3} />
       ) : !q.data ? (

@@ -5,7 +5,7 @@ import { writeAudit, writePlatformAudit } from '@/core/audit';
 import { canGrantRole, defaultPermissions, ORG_WIDE_ROLES, ROLE_KEYS, type Permission, type RoleKey } from '@/core/auth/permissions';
 import { hashSecret, verifySecret } from '@/core/auth/passwords';
 import { authProvider } from '@/core/auth/provider';
-import { db, isUniqueViolation, one, withTx, type Conn, type Tx } from '@/core/db';
+import { db, isUniqueViolation, one, rawSql, withTx, type Conn, type Tx } from '@/core/db';
 import { env } from '@/core/env';
 import { AppError, forbidden, notFound } from '@/core/errors';
 import { newId } from '@/core/ids';
@@ -201,6 +201,20 @@ export async function listStaff(ctx: TenantContext) {
     .leftJoin(profiles, eq(profiles.userId, memberships.userId))
     .where(and(eq(memberships.orgId, ctx.orgId), own ? eq(memberships.branchId, ctx.branchId as string) : undefined))
     .orderBy(asc(memberships.status), asc(profiles.displayName));
+}
+
+/**
+ * Who gets the owner's daily summary for a branch (D-71): active owners and admins of the restaurant, and the
+ * branch's managers. Email only for people who log in with a real one (not the made-up address behind a username).
+ */
+export async function summaryRecipients(orgId: string, branchId: string): Promise<{ userId: string; name: string; email: string | null }[]> {
+  const rows = await rawSql()<{ user_id: string; name: string | null; email: string | null }[]>`
+    select m.user_id, p.display_name as name, u.email from memberships m
+    left join profiles p on p.user_id = m.user_id left join auth.users u on u.id = m.user_id
+    where m.org_id = ${orgId} and m.status = 'active'
+      and (m.role_key in ('org_owner', 'org_admin') or (m.role_key = 'branch_manager' and m.branch_id = ${branchId}))`;
+  const fake = `@${env().STAFF_EMAIL_DOMAIN}`.toLowerCase();
+  return rows.map((r) => ({ userId: r.user_id, name: r.name ?? '', email: r.email && !r.email.toLowerCase().endsWith(fake) ? r.email : null }));
 }
 
 export async function countStaff(orgId: string): Promise<number> {

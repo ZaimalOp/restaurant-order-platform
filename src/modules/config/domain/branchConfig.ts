@@ -112,6 +112,14 @@ export const branchConfigSchema = z.strictObject({
     minBillPaisa: z.number().int().min(0).max(10_000_000),
     rewardPaisa: z.number().int().min(100).max(10_000_000),
   }),
+  /** The owner's morning summary of yesterday, with anything that looks wrong (D-71). */
+  digest: z.strictObject({
+    enabled: z.boolean(),
+    /** Local hour it is sent, 0–23. */
+    hour: z.number().int().min(0).max(23),
+    push: z.boolean(),
+    email: z.boolean(),
+  }),
   security: z.strictObject({ autoLockMinutes: z.number().int().min(0).max(240) }),
   businessDay: z.strictObject({ startsAt: hhmm, timezone: z.string().min(1).max(60).refine(isTimeZone, 'Unknown time zone') }),
   hours: z.partialRecord(z.enum(WEEKDAYS), z.array(z.strictObject({ open: hhmm, close: hhmm })).max(4)),
@@ -181,6 +189,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
   takeaway: { enabled: false, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
   inventory: { enabled: false, autoSoldOut: true },
   loyalty: { enabled: false, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
+  digest: { enabled: true, hour: 9, push: true, email: true },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },
   hours: {},

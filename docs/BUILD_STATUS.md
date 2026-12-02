@@ -50,6 +50,23 @@ Self sign-up with a 14-day trial, Getting started checklist ending in the owner'
 
 Founder's plan from 2026-12-03, in this order, each end to end (screens, server, Urdu, tests, demo, live): owner daily summary and theft alerts; staff screens that keep working without internet; prep forecast and suggested supplier orders; supplier price tracking and supplier-bill line reading; menu pricing coach; WhatsApp messages for guests and owners; staff shifts, attendance and payroll; food safety checklists. Not now: PRA/FBR POS integration (founder: harder to set up).
 
+## In progress: owner daily summary and theft alerts (D-71), 2026-12-03
+
+Written, NOT yet pushed or live:
+- Alert rules: tables closed unpaid, voids, unusual discounts, refunds, food cancelled after cooking, missing stock, waste spikes, reopened bills (`src/modules/analytics/alerts.ts`).
+- Daily summary (`digest.ts`) and its hourly sender (`src/pipeline/digest.ts`, job `owner-digest`): phone alert and email, once a day per branch (`owner_digests`, migrations 0019–0020).
+- Branch setting `digest`: on, 9:00, phone and email.
+- Back office "Daily summary" tab and an alerts panel on Overview. English and Urdu text.
+- Demo history now records discounts with who gave them, plus one table closed unpaid and one voided bill yesterday.
+- Integration tests: `office.test.ts` (9 pass). Typecheck passes.
+
+Exact next step:
+1. `pnpm db:reset:demo` locally; open Back office, Overview and Daily summary as the demo owner and look at the screens.
+2. `pnpm check`, then `pnpm test:e2e`.
+3. Write D-71 in DECISIONS.
+4. `pnpm db:migrate --production`, push, then `pnpm db:reset:demo --production` and check live.
+5. Then the founder's list: staff screens without internet, prep forecast, supplier prices, menu pricing coach, WhatsApp, shifts and payroll, food safety.
+
 ## Exact next step
 
 1. **First deployment, under way with the founder** (`docs/RUNBOOK.md`). Agreed on 2026-11-25: Supabase free plan in "ZaimalOp's Org", Mumbai; private GitHub repository `restaurant-order-platform`; first address `https://tablefloww.vercel.app` (the one without `-psi` belongs to another Vercel account); product name stays TableFlow for now.

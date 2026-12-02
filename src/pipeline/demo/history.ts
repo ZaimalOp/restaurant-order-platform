@@ -62,6 +62,11 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
     await memberWithRole(ctx.orgId, ctx.branchId, 'waiter', 1),
   ].filter((x) => x !== null);
   const cashier = await memberWithRole(ctx.orgId, ctx.branchId, 'cashier');
+  const manager = await memberWithRole(ctx.orgId, ctx.branchId, 'branch_manager');
+  // Names as the audit log keeps them, for the owner's "things to check" (D-71).
+  const nameOf = async (userId: string | undefined) => (userId ? ((await rawSql()<{ n: string }[]>`select display_name as n from profiles where user_id = ${userId}`)[0]?.n ?? null) : null);
+  const cashierName = await nameOf(cashier?.userId);
+  const managerName = await nameOf(manager?.userId);
   const today = businessDate(clock.now(), ctx.branch.businessDayStartsAt, ctx.branch.timezone);
   const rand = rng(parseInt(ctx.branchId.slice(0, 8), 16));
   const between = (a: number, b: number) => a + rand() * (b - a);
@@ -87,11 +92,16 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   const R: Record<string, unknown>[] = [];
   const T: Record<string, unknown>[] = [];
   const F: Record<string, unknown>[] = [];
+  /** Discounts with who gave them, and a few things for the owner to check yesterday (D-71). */
+  const A: Record<string, unknown>[] = [];
+  const AU: Record<string, unknown>[] = [];
+  const leakDay = addDays(today, -1);
+  let leaks = 0;
   const C: Record<string, unknown>[] = [];
   const at = (d: Date, s: number) => new Date(d.getTime() + s * 1000);
 
   const cutoff = clock.now().getTime() - 5 * 60_000;
-  const all = [V, O, I, B, L, P, R, T, F];
+  const all = [V, O, I, B, L, P, R, T, F, A, AU];
 
   // Day 0 is today up to now, so "Today" is never empty in a pitch. Every visit is closed: tables stay free.
   for (let d = days; d >= 0; d--) {
@@ -256,12 +266,21 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         updated_at: closed,
       });
       if (!lines.length) continue;
+      const audit = (action: string, entityType: string, entityId: string, reason: string, when: Date, who: { userId?: string } | null, name: string | null) =>
+        AU.push({ ...base, actor_type: 'staff', actor_id: who?.userId ?? null, actor_name: name, action, entity_type: entityType, entity_id: entityId, before: null, after: null, reason, ip_hash: null, user_agent: null, support_session_id: null, via_demo: false, created_at: when });
+      // Yesterday, once: a manager closes a table whose food was served and never paid for.
+      const leak = date === leakDay && leaks < 2 && hour >= 19 ? ++leaks : 0;
+      if (leak === 1) {
+        audit('visit.close_override', 'visit', visitId, 'Guest left without paying', closed, manager, managerName);
+        continue;
+      }
       const billId = randomUUID();
       const m = rand();
       const method = m < 0.48 ? 'cash' : m < 0.7 ? 'card_counter' : 'static_qr';
       const input = {
         lines: lines.map((l) => ({ id: l.id, unitPaisa: l.unitPaisa, quantity: l.quantity })),
-        adjustments: rand() < 0.06 ? [{ type: 'discount_percent' as const, value: 1000 }] : [],
+        // A normal day has a few 10% discounts; yesterday the cashier gave many more (D-71).
+        adjustments: rand() < (date === leakDay ? 0.4 : 0.06) ? [{ type: 'discount_percent' as const, value: 1000 }] : [],
         serviceChargeBps: config.billing.serviceCharge.enabled ? config.billing.serviceCharge.rateBps : 0,
         tax: { rateBps: method === 'cash' ? 1600 : 800, inclusive: false, baseIncludesServiceCharge: false },
         rounding: config.billing.rounding,
@@ -273,7 +292,7 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         session_id: visitId,
         bill_number: ++billNo,
         business_date: date,
-        status: 'PAID',
+        status: leak === 2 ? 'VOIDED' : 'PAID',
         mode: 'internal',
         subtotal_paisa: r.subtotalPaisa,
         discount_paisa: r.discountPaisa,
@@ -281,16 +300,21 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
         tax_paisa: r.taxPaisa,
         rounding_paisa: r.roundingPaisa,
         total_paisa: r.totalPaisa,
-        paid_paisa: r.totalPaisa,
+        paid_paisa: leak === 2 ? 0 : r.totalPaisa,
         tax_basis_method: method,
         calc_input: JSON.stringify({ ...input, taxIsIncluded: r.taxIsIncluded }),
         receipt_token: randomToken(24),
         issued_at: issued,
         issued_by: cashier?.userId ?? null,
-        paid_at: paid,
+        paid_at: leak === 2 ? null : paid,
+        voided_at: leak === 2 ? paid : null,
+        void_reason: leak === 2 ? 'Entered on the wrong table' : null,
         created_at: issued,
         updated_at: paid,
       });
+      if (leak === 2) audit('bill.void', 'bill', billId, 'Entered on the wrong table', paid, manager, managerName);
+      if (input.adjustments.length)
+        A.push({ org_id: ctx.orgId, bill_id: billId, type: 'discount_percent', value: 1000, amount_paisa: r.discountPaisa, reason: 'Regular guest', source: 'staff', applied_by: cashier?.userId ?? null, created_at: issued });
       lines.forEach((l, k) =>
         L.push({
           org_id: ctx.orgId,
@@ -305,7 +329,7 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
           sort_order: k,
         }),
       );
-      if (r.totalPaisa > 0)
+      if (r.totalPaisa > 0 && leak !== 2)
         P.push({
           ...base,
           bill_id: billId,
@@ -342,6 +366,8 @@ export async function seedHistory(ctx: BranchContext, days: number): Promise<{ o
   await insert('service_requests', R);
   await insert('staff_tasks', T);
   await insert('guest_feedback', F);
+  await insert('bill_adjustments', A);
+  await insert('audit_logs', AU);
   await insert('branch_counters', C);
   for (let d = days; d >= 0; d--) await rollupDay(ctx, addDays(today, -d));
   return { orders: O.length };
