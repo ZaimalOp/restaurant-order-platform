@@ -8,10 +8,10 @@ import { Button, Card, cn, Field, IconButton, PageHeader, Select, TextField, Tog
 import { toast } from '@/components/ui/toast';
 import type { RoleKey } from '@/core/auth/permissions';
 import { useErrorText } from '@/core/client/api';
-import { formatPaisa } from '@/core/money';
 import { PRESETS, type PresetKey } from '@/modules/config/client';
 import { guestUrl, QrImage } from '../admin/tables';
 import { usePlatformCommand, usePlatformQuery } from './api';
+import { priceText } from './pages';
 
 const STEPS = ['details', 'plan', 'branch', 'tables', 'owner', 'payments', 'menu', 'preview', 'live'] as const;
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, 40);
@@ -21,6 +21,7 @@ const STAFF_ROLES: RoleKey[] = ['branch_manager', 'cashier', 'waiter', 'kitchen_
 /** A new restaurant, fully set up in under 30 minutes (§12). Steps 1-6 are one all-or-nothing command. */
 export function Wizard() {
   const t = useTranslations('platform.wizard');
+  const tp = useTranslations('platform.plans');
   const ts = useTranslations('admin.settings');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -121,7 +122,7 @@ export function Wizard() {
                 .map((p) => (
                   <button key={p.id} type="button" aria-pressed={planCode === p.code} onClick={() => setF({ ...f, planCode: p.code })} className={cn('press rounded-xl border-2 p-4 text-start', planCode === p.code ? 'border-brand bg-brand-soft' : 'border-line')}>
                     <span className="block font-bold">{p.name}</span>
-                    <span className="text-muted">{formatPaisa(p.monthlyFeePaisa, locale)}</span>
+                    <span className="text-muted">{priceText(tp, p, locale)}</span>
                   </button>
                 ))}
             </div>

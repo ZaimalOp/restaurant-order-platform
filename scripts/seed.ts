@@ -9,7 +9,7 @@ const { ensureProfile } = await import('../src/modules/identity');
 const { randomBytes } = await import('node:crypto');
 
 await seedPlans();
-console.log(`Plans: ${PLANS.map((p) => p.code).join(', ')} (fees are 0 until you set them in /platform)`);
+console.log(`Plans: ${PLANS.map((p) => p.code).join(', ')} (prices of D-81 on plans never priced; change them in /platform)`);
 for (const email of env().PLATFORM_ADMIN_EMAILS) {
   const auth = authProvider();
   let id = await auth.findUserByEmail(email);

@@ -86,6 +86,8 @@ import {
   findOrg,
   getSubscription,
   listBranches,
+  monthlyFor,
+  setupFor,
   updateBranch,
   updateBranding,
 } from '@/modules/platform';
@@ -879,12 +881,15 @@ export const managementOps = {
     input: none,
     run: async (ctx) => {
       const s = await getSubscription(ctx.orgId);
+      const branchCount = (await listBranches(ctx.orgId)).filter((b) => b.status !== 'closed').length;
       return s
         ? {
             status: s.status,
             plan: s.plan.name,
-            monthlyFeePaisa: s.plan.monthlyFeePaisa,
-            setupFeePaisa: s.plan.setupFeePaisa,
+            // What this restaurant pays, for its branches today (D-81).
+            monthlyFeePaisa: monthlyFor(s.plan, branchCount),
+            setupFeePaisa: setupFor(s.plan, branchCount),
+            branches: branchCount,
             currentPeriodEnd: s.currentPeriodEnd,
             limits: s.plan.entitlements.limits,
             payments: s.payments.map((p) => ({

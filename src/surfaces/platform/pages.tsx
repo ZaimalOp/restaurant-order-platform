@@ -145,7 +145,7 @@ export function PlansPage() {
               {p.name}
               <IconButton label={p.name} icon={Pencil} onClick={() => setEdit(p)} />
             </p>
-            <p className="text-muted">{t('perMonth', { amount: formatPaisa(p.monthlyFeePaisa, locale) })}</p>
+            <p className="text-muted">{priceText(t, p, locale)}</p>
             <p className="mt-2 text-sm text-muted">
               {t('features')}: {Object.values(p.entitlements.flags).filter(Boolean).length}/{FLAG_KEYS.length}
             </p>
@@ -168,6 +168,9 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
     name: plan.name ?? '',
     setupFeePaisa: (plan.setupFeePaisa ?? 0) as number | null,
     monthlyFeePaisa: (plan.monthlyFeePaisa ?? 0) as number | null,
+    branchFeePaisa: (plan.branchFeePaisa ?? 0) as number | null,
+    includedBranches: plan.includedBranches ?? 1,
+    setupPerBranch: plan.setupPerBranch ?? false,
     active: plan.active ?? true,
     flags: (plan.entitlements?.flags ?? {}) as Record<string, boolean>,
     limits: { branches: 1, tables: 40, staff: 20, ai_messages_month: 2000, ai_messages_day: 200, ...plan.entitlements?.limits },
@@ -183,7 +186,7 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
         <Button
           busy={save.isPending}
           disabled={!/^[a-z0-9_-]{2,40}$/.test(f.code) || !f.name.trim()}
-          onClick={() => save.mutate({ id: plan.id, code: f.code, name: f.name.trim(), setupFeePaisa: f.setupFeePaisa ?? 0, monthlyFeePaisa: f.monthlyFeePaisa ?? 0, active: f.active, entitlements: { flags: f.flags, limits: f.limits } }, { onSuccess: onClose, onError: (e) => toast(errText(e), 'error') })}
+          onClick={() => save.mutate({ id: plan.id, code: f.code, name: f.name.trim(), setupFeePaisa: f.setupFeePaisa ?? 0, monthlyFeePaisa: f.monthlyFeePaisa ?? 0, branchFeePaisa: f.branchFeePaisa ?? 0, includedBranches: f.includedBranches, setupPerBranch: f.setupPerBranch, active: f.active, entitlements: { flags: f.flags, limits: f.limits } }, { onSuccess: onClose, onError: (e) => toast(errText(e), 'error') })}
         >
           {tc('save')}
         </Button>
@@ -194,6 +197,11 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
         <TextField label={t('code')} dir="ltr" value={f.code} disabled={Boolean(plan.id)} onChange={(e) => setF({ ...f, code: e.target.value.toLowerCase() })} />
         <MoneyField label={t('setup')} value={f.setupFeePaisa} onValue={(v) => setF({ ...f, setupFeePaisa: v })} />
         <MoneyField label={t('monthly')} value={f.monthlyFeePaisa} onValue={(v) => setF({ ...f, monthlyFeePaisa: v })} />
+        <MoneyField label={t('branchFee')} hint={t('branchFeeHint')} value={f.branchFeePaisa} onValue={(v) => setF({ ...f, branchFeePaisa: v })} />
+        <TextField label={t('includedBranches')} type="number" min={0} max={100} value={f.includedBranches} onChange={(e) => setF({ ...f, includedBranches: Math.max(0, Math.round(Number(e.target.value))) })} />
+        <div className="sm:col-span-2">
+          <Toggle label={t('setupPerBranch')} checked={f.setupPerBranch} onChange={(setupPerBranch) => setF({ ...f, setupPerBranch })} />
+        </div>
         <div className="sm:col-span-2">
           <Toggle label={t('active')} checked={f.active} onChange={(active) => setF({ ...f, active })} />
         </div>
@@ -345,4 +353,21 @@ export function DemoPage() {
       />
     </>
   );
+}
+
+/** "Rs 9,999 a month + Rs 3,999 per extra branch", "Rs 6,999 per branch a month" (D-81). */
+export function priceText(
+  t: (key: string, values?: Record<string, string | number>) => string,
+  p: { monthlyFeePaisa: number; branchFeePaisa?: number; includedBranches?: number; setupFeePaisa?: number; setupPerBranch?: boolean },
+  locale: string,
+): string {
+  const branch = p.branchFeePaisa ?? 0;
+  const monthly =
+    branch && !p.monthlyFeePaisa
+      ? t('perBranchMonth', { amount: formatPaisa(branch, locale) })
+      : branch
+        ? t('perMonthPlusBranch', { amount: formatPaisa(p.monthlyFeePaisa, locale), branch: formatPaisa(branch, locale), n: p.includedBranches ?? 1 })
+        : t('perMonth', { amount: formatPaisa(p.monthlyFeePaisa, locale) });
+  if (!p.setupFeePaisa) return monthly;
+  return `${monthly} · ${t(p.setupPerBranch ? 'setupEachBranch' : 'setupOnce', { amount: formatPaisa(p.setupFeePaisa, locale) })}`;
 }

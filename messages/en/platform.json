@@ -209,7 +209,15 @@
     "active": "Offered to new restaurants",
     "features": "Features",
     "limits": "Limits",
-    "perMonth": "{amount} a month"
+    "perMonth": "{amount} a month",
+    "branchFee": "Each extra branch, a month (Rs)",
+    "branchFeeHint": "Charged for each branch beyond those included. With no monthly fee, it is the price per branch.",
+    "includedBranches": "Branches included in the monthly fee",
+    "setupPerBranch": "Set-up fee is per branch",
+    "perBranchMonth": "{amount} per branch a month",
+    "perMonthPlusBranch": "{amount} a month + {branch} per extra branch",
+    "setupOnce": "set-up {amount}",
+    "setupEachBranch": "set-up {amount} per branch"
   },
   "system": {
     "title": "System",

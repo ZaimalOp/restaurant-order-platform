@@ -57,6 +57,11 @@ export const plans = pgTable('plans', {
   entitlements: jsonb('entitlements').$type<PlanEntitlements>().notNull(),
   setupFeePaisa: paisa('setup_fee_paisa').notNull().default(0),
   monthlyFeePaisa: paisa('monthly_fee_paisa').notNull().default(0),
+  /** Per branch a month beyond `includedBranches` (D-81): Growth Rs 3,999 per extra branch, Chain Rs 6,999 per branch. */
+  branchFeePaisa: paisa('branch_fee_paisa').notNull().default(0),
+  includedBranches: integer('included_branches').notNull().default(1),
+  /** The set-up fee is charged for each branch rather than once. */
+  setupPerBranch: boolean('setup_per_branch').notNull().default(false),
   active: boolean('active').notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

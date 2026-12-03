@@ -209,7 +209,15 @@
     "active": "نئے ریسٹورنٹ کے لیے دستیاب",
     "features": "سہولیات",
     "limits": "حدود",
-    "perMonth": "ماہانہ {amount}"
+    "perMonth": "ماہانہ {amount}",
+    "branchFee": "ہر اضافی برانچ، ماہانہ (روپے)",
+    "branchFeeHint": "شامل برانچوں سے زیادہ ہر برانچ پر۔ ماہانہ فیس نہ ہو تو یہی فی برانچ قیمت ہے۔",
+    "includedBranches": "ماہانہ فیس میں شامل برانچیں",
+    "setupPerBranch": "سیٹ اپ فیس فی برانچ ہے",
+    "perBranchMonth": "{amount} فی برانچ ماہانہ",
+    "perMonthPlusBranch": "{amount} ماہانہ + {branch} ہر اضافی برانچ",
+    "setupOnce": "سیٹ اپ {amount}",
+    "setupEachBranch": "سیٹ اپ {amount} فی برانچ"
   },
   "system": {
     "title": "سسٹم",

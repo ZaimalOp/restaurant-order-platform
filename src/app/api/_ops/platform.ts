@@ -211,7 +211,7 @@ export const platformOps = {
   'platform.savePlan': op({
     kind: 'command',
     admin: true,
-    input: z.object({ id: id.optional(), code: z.string().trim().regex(/^[a-z0-9_-]{2,40}$/), name, entitlements: z.object({ flags: z.record(z.string(), z.boolean()), limits }), setupFeePaisa: paisa, monthlyFeePaisa: paisa, active: z.boolean() }),
+    input: z.object({ id: id.optional(), code: z.string().trim().regex(/^[a-z0-9_-]{2,40}$/), name, entitlements: z.object({ flags: z.record(z.string(), z.boolean()), limits }), setupFeePaisa: paisa, monthlyFeePaisa: paisa, branchFeePaisa: paisa.default(0), includedBranches: z.number().int().min(0).max(100).default(1), setupPerBranch: z.boolean().default(false), active: z.boolean() }),
     run: async (a, i) => ({ id: (await savePlan(a, i)).id }),
   }),
   'platform.system': op({ kind: 'query', input: none, run: async () => ({ outbox: await outboxOverview(), ai: await aiUsageByOrg(), limits: await rateLimitHits(), payments: await webhooksToReview(), sentry: Boolean(env().SENTRY_DSN), provider: env().AI_PROVIDER, supabase: env().usesSupabase }) }),

@@ -212,7 +212,7 @@ export async function listPlans() {
 
 export async function savePlan(
   actor: PlatformActor,
-  input: { id?: string; code: string; name: string; entitlements: PlanEntitlements; setupFeePaisa: number; monthlyFeePaisa: number; active: boolean },
+  input: { id?: string; code: string; name: string; entitlements: PlanEntitlements; setupFeePaisa: number; monthlyFeePaisa: number; branchFeePaisa: number; includedBranches: number; setupPerBranch: boolean; active: boolean },
 ) {
   return withTx(async (tx) => {
     const { id, ...values } = input;
