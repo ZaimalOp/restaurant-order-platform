@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyRound, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
+import { KeyRound, Pencil, Plus, ShieldCheck, ShieldOff, UserCheck, UserX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -25,7 +25,9 @@ export function TeamAdmin() {
   const [edit, setEdit] = useState<Person | null>(null);
   const [password, setPassword] = useState<Person | null>(null);
   const [off, setOff] = useState<Person | null>(null);
+  const [twoStep, setTwoStep] = useState<Person | null>(null);
   const active = useStaffCommand('staff.active', { invalidate: CHANGED });
+  const resetTwoStep = useStaffCommand('staff.resetTwoStep', { invalidate: CHANGED });
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
   const manager = me.data?.actor.role === 'branch_manager';
@@ -51,9 +53,15 @@ export function TeamAdmin() {
               </div>
               {on ? null : <Pill tone="done">{t('inactive')}</Pill>}
               {p.hasPin ? <span className="text-sm text-muted">{t('pinSet')}</span> : null}
+              {p.twoStep ? (
+                <Pill tone="ready" icon={ShieldCheck}>
+                  {t('twoStepOn')}
+                </Pill>
+              ) : null}
               <span className="flex">
                 <IconButton label={`${t('edit')}: ${p.name}`} icon={Pencil} onClick={() => setEdit(p)} />
                 <IconButton label={`${t('resetPassword')}: ${p.name}`} icon={KeyRound} onClick={() => setPassword(p)} />
+                {p.twoStep ? <IconButton label={`${t('twoStepReset')}: ${p.name}`} icon={ShieldOff} onClick={() => setTwoStep(p)} /> : null}
                 {on ? <IconButton label={`${t('deactivate')}: ${p.name}`} icon={UserX} onClick={() => setOff(p)} /> : <IconButton label={`${t('activate')}: ${p.name}`} icon={UserCheck} onClick={() => active.mutate({ membershipId: p.membershipId, active: true }, { onError: (e) => toast(errText(e), 'error') })} />}
               </span>
             </div>
@@ -63,6 +71,22 @@ export function TeamAdmin() {
       {adding ? <AddPerson manager={manager} onClose={() => setAdding(false)} /> : null}
       {edit ? <EditPerson person={edit} manager={manager} onClose={() => setEdit(null)} /> : null}
       {password ? <NewPassword person={password} onClose={() => setPassword(null)} /> : null}
+      <ConfirmDialog
+        open={twoStep !== null}
+        onOpenChange={(o) => !o && setTwoStep(null)}
+        title={`${t('twoStepReset')}: ${twoStep?.name ?? ''}`}
+        body={t('twoStepResetBody')}
+        confirmLabel={t('twoStepReset')}
+        danger
+        busy={resetTwoStep.isPending}
+        onConfirm={() => {
+          if (twoStep)
+            resetTwoStep.mutate(
+              { membershipId: twoStep.membershipId },
+              { onSuccess: () => (toast(t('twoStepResetDone')), setTwoStep(null)), onError: (e) => toast(errText(e), 'error') },
+            );
+        }}
+      />
       <ConfirmDialog
         open={off !== null}
         onOpenChange={(o) => !o && setOff(null)}

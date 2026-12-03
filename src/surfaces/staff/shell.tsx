@@ -25,9 +25,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TabGlide } from '@/components/motion';
 import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
-import { useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
+import { ApiError, useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { useLink } from '@/core/client/realtime';
 import { ClockButton } from './clock-button';
+import { TwoStepButton } from './two-step';
 import { useLogout } from './logout';
 
 // ── Connection state (§11.1) ────────────────────────────────────────────────
@@ -140,6 +141,10 @@ export function StaffShell({
       </div>
     );
   }
+  if (me.isError && me.error instanceof ApiError && me.error.code === 'MFA_REQUIRED') {
+    if (typeof window !== 'undefined') window.location.replace('/app/login');
+    return <SkeletonList className="m-4" />;
+  }
   if (me.isError) {
     return (
       <div className={cn('min-h-dvh bg-paper p-6 text-ink', dark && 'kds')}>
@@ -248,6 +253,7 @@ export function StaffShell({
                 <p className="me-auto text-sm text-muted">{me.data.actor.name}</p>
                 <LanguageToggle />
                 <PinControls hasPin={me.data.hasPin} />
+                {me.data.actor.role !== 'kitchen_device' && me.data.actor.role !== 'support' ? <TwoStepButton /> : null}
                 {me.data.actor.role !== 'kitchen_device' && me.data.actor.role !== 'support' ? <ClockButton /> : null}
                 <Button variant="secondary" onClick={onLogout}>
                   {t('logout')}

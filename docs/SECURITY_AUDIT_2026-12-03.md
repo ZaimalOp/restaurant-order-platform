@@ -7,7 +7,7 @@
 | # | Severity | Where | Risk | Status |
 |---|---|---|---|---|
 | F1 | High | `src/core/auth/provider.ts:113` | Supabase session cookies (access and 30-day refresh token) were set with the library's defaults, which are readable by browser JavaScript. Any XSS bug would let an attacker steal a staff session for weeks. | Fixed: cookies forced `HttpOnly; Secure; SameSite=Lax`. Live updates now get only a short-lived access token from `me.realtime` (`provider.ts:171`, `src/core/client/realtime.tsx`), renewed a minute before it expires. |
-| F2 | Medium | Restaurant accounts | No second factor for owners and managers, who see money, payroll and guests' contact details. (The founder console already requires TOTP in production, `src/core/auth/mfa.ts:25`.) | Open: optional TOTP for restaurant owners and admins is the recommended next step. |
+| F2 | Medium | Restaurant accounts | No second factor for owners and managers, who see money, payroll and guests' contact details. (The founder console already requires TOTP in production, `src/core/auth/mfa.ts:25`.) | Fixed (D-83): optional two-step login (authenticator app) for every staff account. |
 | F3 | Medium | Vercel project settings | Seven server secrets are stored as "Encrypted" rather than "Sensitive", so anyone with read access to the project's settings can read them (Vercel flags them `readable-secret`). | Founder: re-add `DATABASE_URL`, `DIRECT_DATABASE_URL`, `SUPABASE_SECRET_KEY`, `GUEST_COOKIE_SECRET`, `CRON_SECRET`, `PAYMENT_MOCK_SECRET`, `VAPID_PRIVATE_KEY` as type Sensitive (same values), then redeploy. |
 | F4 | Medium | `src/app/api/_ops/staff/management.ts:694` | A real restaurant given the online-payment feature could pick the demo payment provider (rule 7 integrity). | Fixed: the demo provider is refused for any restaurant that is not the demo. |
 | F5 | Low | `src/modules/payments/providers-pk.ts:176` | Easypaisa verification followed redirects, so a redirect from an allowed host could lead the server elsewhere (SSRF). | Fixed: `redirect: 'error'`. |
@@ -26,7 +26,7 @@
 6. **BOLA/IDOR:** every operation is in one registry, and the isolation suite runs every operation with another restaurant's ids and checks nothing leaks or changes (`tests/isolation/isolation.test.ts:326`, 197 tests).
 7. **Rate limiting:** login failures per IP and per account (`src/app/api/auth/[action]/route.ts:89`), sign-up, reset, orders, AI, receipts, PIN tries (5 then 5-minute lock), offer codes, staff commands (`src/core/ratelimit/index.ts`).
 8. **Password hashing:** staff accounts live in Supabase Auth (bcrypt). PINs use scrypt (F8).
-9. **MFA:** founder console requires TOTP in production (`mfa.ts:25`). Restaurant accounts: F2.
+9. **MFA:** founder console requires TOTP in production (`mfa.ts:25`); restaurant staff can turn on two-step login (D-83), checked on every request (`src/app/api/_lib/http.ts`, `principalOf`) and page (`src/app/_lib/session.ts`, `requireUser`).
 10. **Server-side permissions:** every staff request goes through `authorize(ctx, permission, { module })` (`src/app/api/staff/[org]/[branch]/[op]/route.ts:29`, `src/core/auth/authorize.ts:31`).
 11. **Database RLS:** RLS is enabled and browser roles are revoked on every table (`drizzle/0001_tenancy_rls.sql:44`). Checked on the live database: 99 of 99 tables have RLS, `anon` has no grants, and `authenticated` can read only 5 tables through membership policies.
 12. **JWT secret strength:** Supabase signs the JWTs. Our own HMAC secrets are 256-bit random values (F7).

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { writeAudit, writePlatformAudit } from '@/core/audit';
 import {
@@ -11,6 +11,7 @@ import {
   type RoleKey,
 } from '@/core/auth/permissions';
 import { hashSecret, verifySecret } from '@/core/auth/passwords';
+import { newTotpSecret, openSecret, sealSecret, verifyTotp } from '@/core/auth/totp';
 import { authProvider } from '@/core/auth/provider';
 import { db, isUniqueViolation, one, rawSql, withTx, type Conn, type Tx } from '@/core/db';
 import { env } from '@/core/env';
@@ -278,6 +279,7 @@ export async function listStaff(ctx: TenantContext) {
       status: memberships.status,
       createdAt: memberships.createdAt,
       hasPin: sql<boolean>`exists (select 1 from staff_pins p where p.org_id = ${memberships.orgId} and p.user_id = ${memberships.userId})`,
+      twoStep: sql<boolean>`${profiles.totpConfirmedAt} is not null`,
     })
     .from(memberships)
     .leftJoin(profiles, eq(profiles.userId, memberships.userId))
@@ -516,4 +518,74 @@ export async function memberWithRole(
     )
     .orderBy(asc(memberships.createdAt), asc(memberships.id));
   return rows[nth] ?? null;
+}
+
+// ── Two-step login (D-83) ───────────────────────────────────────────────────
+type TwoStep = { totpSecret: string | null; totpConfirmedAt: Date | null; totpLastStep: number | null };
+
+async function twoStepOf(userId: string, conn: Conn = db()): Promise<TwoStep | null> {
+  const [row] = await conn
+    .select({ totpSecret: profiles.totpSecret, totpConfirmedAt: profiles.totpConfirmedAt, totpLastStep: profiles.totpLastStep })
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  return row ?? null;
+}
+
+/** True when this person has turned on two-step login. */
+export async function twoStepOn(userId: string): Promise<boolean> {
+  return Boolean((await twoStepOf(userId))?.totpConfirmedAt);
+}
+
+/** Starts setting it up: a new secret, kept sealed and unconfirmed until a code from the app proves it. */
+export async function startTwoStep(userId: string): Promise<string> {
+  if (await twoStepOn(userId)) throw new AppError('CONFLICT', 'Two-step login is already on');
+  const secret = newTotpSecret();
+  await db()
+    .update(profiles)
+    .set({ totpSecret: sealSecret(env().GUEST_COOKIE_SECRET, secret), totpLastStep: null, updatedAt: clock.now() })
+    .where(eq(profiles.userId, userId));
+  return secret;
+}
+
+/** Checks a code from the authenticator app. Each code works once. Turns it on the first time. */
+export async function checkTwoStep(userId: string, code: string): Promise<boolean> {
+  const row = await twoStepOf(userId);
+  if (!row?.totpSecret) throw new AppError('CONFLICT', 'Set up two-step login first');
+  const step = verifyTotp(openSecret(env().GUEST_COOKIE_SECRET, row.totpSecret), code, clock.now(), row.totpLastStep);
+  if (step === null) return false;
+  const [won] = await db()
+    .update(profiles)
+    .set({ totpLastStep: step, totpConfirmedAt: row.totpConfirmedAt ?? clock.now(), updatedAt: clock.now() })
+    .where(and(eq(profiles.userId, userId), row.totpLastStep === null ? isNull(profiles.totpLastStep) : lt(profiles.totpLastStep, step)))
+    .returning({ userId: profiles.userId });
+  return Boolean(won);
+}
+
+async function clearTwoStep(conn: Conn, userId: string): Promise<void> {
+  await conn
+    .update(profiles)
+    .set({ totpSecret: null, totpConfirmedAt: null, totpLastStep: null, updatedAt: clock.now() })
+    .where(eq(profiles.userId, userId));
+}
+
+/** The person turns it off with a current code (so a stolen open session cannot). */
+export async function turnOffTwoStep(ctx: TenantContext, code: string): Promise<void> {
+  if (ctx.actor.type !== 'staff') throw forbidden();
+  const userId = ctx.actor.userId;
+  if (!(await checkTwoStep(userId, code))) throw new AppError('WRONG_PIN', 'Wrong code');
+  await withTx(async (tx) => {
+    await clearTwoStep(tx, userId);
+    await writeAudit(tx, ctx, { action: 'staff.two_step_off', entityType: 'profile', entityId: userId });
+  });
+}
+
+/** Someone lost their phone: an owner or admin (or a manager, for their own branch's staff) turns it off for them. */
+export async function resetTwoStep(ctx: TenantContext, membershipId: string): Promise<void> {
+  await withTx(async (tx) => {
+    const m = await guardTarget(tx, ctx, membershipId);
+    if ((await membershipsOf(m.userId)).some((x) => x.orgId !== ctx.orgId))
+      throw forbidden('This person also works for another restaurant; ask support to reset it');
+    await clearTwoStep(tx, m.userId);
+    await writeAudit(tx, ctx, { action: 'staff.two_step_reset', entityType: 'membership', entityId: membershipId });
+  });
 }

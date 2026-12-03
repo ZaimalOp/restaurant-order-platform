@@ -1,15 +1,21 @@
 import { z } from 'zod';
 
+import QRCode from 'qrcode';
+
+import { grantMfa } from '@/core/auth/mfa';
 import { realtimeToken } from '@/core/auth/provider';
+import { totpUri } from '@/core/auth/totp';
 
 import { can } from '@/core/auth/authorize';
 import { withTx } from '@/core/db';
 import { AppError } from '@/core/errors';
+import { env } from '@/core/env';
 import { flagsFor, isEnabled } from '@/core/flags';
+import { rateLimit } from '@/core/ratelimit';
 import { writeAudit } from '@/core/audit';
 import { signal } from '@/core/realtime';
 import { getConfig, METHOD_TYPES, REQUEST_TYPES } from '@/modules/config';
-import { accessIn, checkPin, hasPin, setOwnPin } from '@/modules/identity';
+import { accessIn, checkPin, checkTwoStep, hasPin, setOwnPin, startTwoStep, turnOffTwoStep, twoStepOn } from '@/modules/identity';
 import { countPrint } from '@/modules/kitchen';
 import { currentMenu, setAvailability, soldOutIds } from '@/modules/menu';
 import { placeOrderSchema } from '@/modules/ordering';
@@ -74,6 +80,50 @@ export const operationOps = {
   }),
   /** The live-updates connection's access token (security audit 2026-12-03): session cookies are HttpOnly. */
   'me.realtime': branchOp({ kind: 'query', permission: null, input: none, run: async () => ({ access: await realtimeToken() }) }),
+  /** Two-step login (D-83): whether it is on for me. */
+  'me.twoStep': orgOp({
+    kind: 'query',
+    permission: null,
+    input: none,
+    run: async (ctx) => ({ on: ctx.actor.type === 'staff' ? await twoStepOn(ctx.actor.userId) : false }),
+  }),
+  /** A new secret and its QR code for the authenticator app; nothing changes until a code confirms it. */
+  'me.twoStepStart': orgOp({
+    kind: 'command',
+    permission: null,
+    input: none,
+    run: async (ctx) => {
+      if (ctx.actor.type !== 'staff') throw new AppError('FORBIDDEN');
+      const secret = await startTwoStep(ctx.actor.userId);
+      const account = ctx.actor.name || 'staff';
+      const qr = await QRCode.toDataURL(totpUri(secret, `${account} (${ctx.org.name})`, env().NEXT_PUBLIC_PRODUCT_NAME), { width: 320, margin: 1 });
+      return { secret, qr };
+    },
+  }),
+  'me.twoStepConfirm': orgOp({
+    kind: 'command',
+    permission: null,
+    input: z.object({ code: z.string().trim().regex(/^\d{6}$/) }),
+    run: async (ctx, i) => {
+      if (ctx.actor.type !== 'staff') throw new AppError('FORBIDDEN');
+      await rateLimit('totpPerUser', ctx.actor.userId);
+      if (!(await checkTwoStep(ctx.actor.userId, i.code))) throw new AppError('WRONG_PIN', 'Wrong code');
+      // This device has just proved it, so turning it on does not log the person out.
+      await grantMfa(ctx.actor.userId, 'staff');
+      return { on: true };
+    },
+  }),
+  'me.twoStepOff': orgOp({
+    kind: 'command',
+    permission: null,
+    input: z.object({ code: z.string().trim().regex(/^\d{6}$/) }),
+    run: async (ctx, i) => {
+      if (ctx.actor.type !== 'staff') throw new AppError('FORBIDDEN');
+      await rateLimit('totpPerUser', ctx.actor.userId);
+      await turnOffTwoStep(ctx, i.code);
+      return { on: false };
+    },
+  }),
   'me.setPin': orgOp({ kind: 'command', permission: null, input: z.object({ pin: z.string().regex(/^\d{4,6}$/) }), run: async (ctx, i) => setOwnPin(ctx, i.pin) }),
   'me.checkPin': orgOp({ kind: 'command', permission: null, input: z.object({ pin: z.string().regex(/^\d{4,6}$/) }), run: async (ctx, i) => ({ ok: await checkPin(ctx, i.pin) }) }),
 

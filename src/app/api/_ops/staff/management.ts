@@ -38,14 +38,7 @@ import {
   saveArea,
   updateTable,
 } from '@/modules/floor';
-import {
-  countStaff,
-  createStaff,
-  listStaff,
-  resetStaffPassword,
-  setStaffActive,
-  updateStaff,
-} from '@/modules/identity';
+import { countStaff, createStaff, listStaff, resetStaffPassword, resetTwoStep, setStaffActive, updateStaff } from '@/modules/identity';
 import {
   archiveStockItem,
   dishCosts,
@@ -870,6 +863,14 @@ export const managementOps = {
     input: z.object({ membershipId: id, active: z.boolean() }),
     refs: { membershipId: 'membership' },
     run: (ctx, i) => setStaffActive(ctx, i.membershipId, i.active),
+  }),
+  /** Someone lost the phone with their authenticator app: turn their two-step login off (D-83). */
+  'staff.resetTwoStep': branchOp({
+    kind: 'command',
+    permission: 'org.staff.manage',
+    input: z.object({ membershipId: id }),
+    refs: { membershipId: 'membership' },
+    run: async (ctx, i) => (await resetTwoStep(ctx, i.membershipId), { ok: true }),
   }),
   'staff.password': branchOp({
     kind: 'command',

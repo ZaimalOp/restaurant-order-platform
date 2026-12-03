@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { addItem, DEMO_CODE, guest, noErrors, qrToken, setLang, SIZES, staff } from './helpers';
+import { createHmac } from 'node:crypto';
+
+import { addItem, DEMO_CODE, demoPassword, guest, noErrors, qrToken, setLang, SIZES, staff } from './helpers';
 
 // Live screens keep connections open: close each test's browsers before the next.
 test.afterEach(async ({ browser }) => {
@@ -564,4 +566,51 @@ test('guests get the Wi-Fi, a sign-up code and games; the owner sees team, guest
   await o.page.getByRole('tab', { name: 'Record' }).click();
   await expect(o.page.getByText(/food safety record/)).toBeVisible();
   noErrors(o);
+});
+
+/** RFC 6238, as an authenticator app computes it (the server's own copy is server-only). */
+function totp(secret: string, stepsAhead = 0): string {
+  const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = [...secret].map((c) => B32.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + stepsAhead));
+  const h = createHmac('sha1', key).update(counter).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+test('two-step login: turned on with a code, asked for after the password, reset by the owner', async ({ browser, baseURL }) => {
+  const z = await staff(browser, baseURL!, 'dha.waiter2');
+  const origin = { origin: baseURL! };
+  const api = (op: string) => `/api/staff/demo-cafe/dha/${op}`;
+  try {
+    const start = await z.ctx.request.post(api('me.twoStepStart'), { data: {}, headers: origin });
+    expect(start.ok()).toBeTruthy();
+    const { secret } = (await start.json()).data as { secret: string };
+    const on = await z.ctx.request.post(api('me.twoStepConfirm'), { data: { code: totp(secret) }, headers: origin });
+    expect(on.ok(), await on.text()).toBeTruthy();
+
+    // A new login: the password alone is not enough.
+    await z.ctx.request.post('/api/auth/logout', { headers: origin });
+    const login = await z.ctx.request.post('/api/auth/login', { data: { org: 'demo-cafe', username: 'dha.waiter2', password: demoPassword }, headers: origin });
+    expect((await login.json()).data.code).toBe(true);
+    expect((await z.ctx.request.get(api('me.branch'))).status()).toBe(401);
+    await z.page.goto('/app/demo-cafe/dha/waiter');
+    await expect(z.page).toHaveURL(/\/app\/login/);
+    await z.page.getByLabel('6-digit code').fill('000000');
+    await z.page.getByRole('button', { name: 'Continue' }).click();
+    await expect(z.page.getByText(/That code is not right/)).toBeVisible();
+    await z.page.getByLabel('6-digit code').fill(totp(secret, 1));
+    await z.page.getByRole('button', { name: 'Continue' }).click();
+    await expect(z.page).not.toHaveURL(/\/app\/login/);
+    expect((await z.ctx.request.get(api('me.branch'))).ok()).toBeTruthy();
+  } finally {
+    // Whatever happened, the demo waiter is left with a password-only login for the other tests.
+    const o = await staff(browser, baseURL!, 'owner');
+    const list = (await (await o.ctx.request.get('/api/staff/demo-cafe/dha/staff.list')).json()).data as { username: string | null; membershipId: string; twoStep: boolean }[];
+    const m = list.find((p) => p.username === 'dha.waiter2');
+    if (m?.twoStep) await o.ctx.request.post('/api/staff/demo-cafe/dha/staff.resetTwoStep', { data: { membershipId: m.membershipId }, headers: { origin: baseURL! } });
+    await o.ctx.close();
+  }
 });

@@ -86,3 +86,7 @@ A migration that adds tenant tables calls `SELECT app.adopt_tables();` (RLS on, 
 ## Staff PIN on a shared clock-in screen (D-77)
 
 The clock-in screen runs on a logged-in staff device and asks for the person's own PIN, checked on the server with the same five-try lock as screen unlocking (`checkPinOf`). The screen shows only names and who is in.
+
+## Two-step login for staff (D-83)
+
+The authenticator secret is sealed with the server key on the person's profile; codes are checked server-side with a one-time step (a code cannot be replayed) and rate-limited per user (8 tries in 5 minutes). The `staff_mfa` cookie is HttpOnly, signed with the user's id and an expiry, and cleared at logout. Every staff API request and page checks it. Turning it off needs a current code; a reset by someone else follows the same role rules as resetting a password and is audited.

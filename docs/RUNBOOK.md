@@ -104,3 +104,7 @@ The database calls the site every 15 seconds (`sweep`, pg_cron + pg_net) at the 
 3. Make a permanent access token (System user with `whatsapp_business_messaging`).
 4. In Vercel, Production: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` (the phone number ID, not the number), `WHATSAPP_SUMMARY_TEMPLATE=daily_summary`. Redeploy.
 5. Each owner or manager needs their mobile number on their profile (sign-up asks for it). Test from Back office, Daily summary, Send it to me now.
+
+## An owner lost the phone with their authenticator app (D-83)
+
+Another owner or admin can reset it on the Team page (shield icon). If there is no one else: `pnpm reset:two-step <their email> --production`. They log in with their password only and can turn two-step login on again from their menu. The reset is in the audit log.

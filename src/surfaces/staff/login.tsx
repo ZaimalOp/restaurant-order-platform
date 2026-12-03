@@ -8,12 +8,13 @@ import { Button, Card, ErrorNote, Segmented, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
 import { TileWall } from '../marketing/tile-wall';
 
-export function LoginForm({ next, product }: { next: string; product: string }) {
+export function LoginForm({ next, product, codeStep = false }: { next: string; product: string; codeStep?: boolean }) {
   const t = useTranslations('staff');
   const te = useTranslations('errors');
   const [mode, setMode] = useState<'email' | 'username'>('email');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needCode, setNeedCode] = useState(codeStep);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,6 +32,12 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
         ),
       });
       if (res.ok) {
+        const body = (await res.json().catch(() => null)) as { data?: { code?: boolean } } | null;
+        if (body?.data?.code) {
+          setNeedCode(true);
+          setBusy(false);
+          return;
+        }
         window.location.assign(next);
         return;
       }
@@ -63,6 +70,10 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
         className="enter-pop rounded-[2rem] border-transparent p-7 shadow-lift-3"
         style={{ '--i': 2 } as CSSProperties}
       >
+        {needCode ? (
+          <CodeStep next={next} />
+        ) : (
+          <>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('loginTitle')}</h1>
         <p className="mt-1 mb-5 text-sm text-muted">{t('loginHint')}</p>
         <Segmented
@@ -133,7 +144,74 @@ export function LoginForm({ next, product }: { next: string; product: string }) 
             {t('signup.newRestaurant')}
           </Link>
         </div>
+          </>
+        )}
       </Card>
     </div>
+  );
+}
+
+/** The second step (D-83): the 6-digit code from the authenticator app, once a month on each device. */
+function CodeStep({ next }: { next: string }) {
+  const t = useTranslations('staff.twoStep');
+  const te = useTranslations('errors');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/code', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      if (res.ok) {
+        window.location.assign(next);
+        return;
+      }
+      const c = ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
+      setError(c === 'WRONG_PIN' || c === 'VALIDATION' ? t('wrong') : te.has(c) ? te(c) : te('INTERNAL'));
+    } catch {
+      setError(te('NETWORK'));
+    }
+    setCode('');
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('loginTitle')}</h1>
+      <p className="text-sm text-muted">{t('loginHint')}</p>
+      <TextField
+        label={t('code')}
+        name="code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        required
+        dir="ltr"
+        autoFocus
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+      />
+      {error ? <ErrorNote message={error} /> : null}
+      <Button type="submit" size="lg" busy={busy} disabled={code.length !== 6} className="w-full">
+        {t('continue')}
+      </Button>
+      <p className="text-sm text-muted">{t('lostPhone')}</p>
+      <button
+        type="button"
+        className="text-sm font-semibold text-brand-strong underline"
+        onClick={async () => {
+          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+          window.location.replace('/app/login');
+        }}
+      >
+        {t('otherAccount')}
+      </button>
+    </form>
   );
 }

@@ -179,5 +179,27 @@
     },
     "inUse": "In use",
     "addUnit": "Add"
+  },
+  "twoStep": {
+    "button": "Two-step login",
+    "on": "Two-step login is on",
+    "title": "Two-step login",
+    "intro": "After your password, you also type a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or similar). Someone who learns your password still cannot get in. You type the code once a month on each phone or computer.",
+    "step1": "1. Open your authenticator app and scan this code.",
+    "manual": "Or type this key into the app:",
+    "step2": "2. Type the 6-digit code the app shows.",
+    "code": "6-digit code",
+    "turnOn": "Turn on",
+    "turnedOn": "Two-step login is on.",
+    "start": "Set it up",
+    "offHint": "To turn it off, type a current code from your app.",
+    "turnOff": "Turn off",
+    "turnedOff": "Two-step login is off.",
+    "wrong": "That code is not right. Codes change every 30 seconds; type the newest one.",
+    "loginTitle": "Enter your code",
+    "loginHint": "Open your authenticator app and type the 6-digit code for this account.",
+    "continue": "Continue",
+    "lostPhone": "Lost your phone? Ask your restaurant owner to reset your two-step login on the Team page.",
+    "otherAccount": "Use another account"
   }
 }

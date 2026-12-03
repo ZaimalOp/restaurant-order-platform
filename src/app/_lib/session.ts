@@ -3,18 +3,22 @@ import '@/bootstrap';
 
 import { notFound, redirect } from 'next/navigation';
 
+import { hasMfa } from '@/core/auth/mfa';
 import { landingScreen } from '@/core/auth/permissions';
 import { authProvider, type AuthUser } from '@/core/auth/provider';
 import { env } from '@/core/env';
 import { isAppError } from '@/core/errors';
 import { requireBranch, type TenantContext } from '@/core/tenant';
 import { getConfig } from '@/modules/config';
+import { twoStepOn } from '@/modules/identity';
 import { listBranches } from '@/modules/platform';
 import { newRequestId, staffContext } from '@/pipeline/context';
 
 export async function requireUser(): Promise<AuthUser> {
   const user = await authProvider().current();
   if (!user) redirect('/app/login');
+  // Two-step login (D-83): the login page asks for the code, then sends the person on.
+  if ((await twoStepOn(user.userId)) && !(await hasMfa(user.userId, 'staff'))) redirect('/app/login');
   return user;
 }
 

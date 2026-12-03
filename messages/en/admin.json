@@ -547,7 +547,11 @@
     "resetPassword": "New password",
     "everywhere": "All branches",
     "created": "Login created. Code: {code}",
-    "pinSet": "PIN set"
+    "pinSet": "PIN set",
+    "twoStepOn": "Two-step on",
+    "twoStepReset": "Reset two-step login",
+    "twoStepResetBody": "For someone who lost their phone. They log in with their password only, and can turn two-step login on again from their menu.",
+    "twoStepResetDone": "Two-step login reset."
   },
   "org": {
     "title": "Restaurant",

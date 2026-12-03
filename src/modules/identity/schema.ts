@@ -9,6 +9,11 @@ export const profiles = pgTable('profiles', {
   displayName: text('display_name').notNull(),
   phone: text('phone'),
   locale: text('locale').notNull().default('en'),
+  /** Two-step login (D-83): the authenticator secret, sealed with the server key; on once confirmed. */
+  totpSecret: text('totp_secret'),
+  totpConfirmedAt: ts('totp_confirmed_at'),
+  /** The last 30-second step used, so a code works once. */
+  totpLastStep: integer('totp_last_step'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 
+import { forgetMfa, grantMfa, hasMfa } from '@/core/auth/mfa';
 import { authProvider } from '@/core/auth/provider';
 import { completePasswordReset, requestPasswordReset } from '@/core/auth/reset';
 import { env } from '@/core/env';
@@ -8,7 +9,7 @@ import { AppError } from '@/core/errors';
 import { rawSql } from '@/core/db';
 import { sha256 } from '@/core/ids';
 import { assertNotLimited, rateLimit } from '@/core/ratelimit';
-import { ensureProfile, findUsername } from '@/modules/identity';
+import { checkTwoStep, ensureProfile, findUsername, twoStepOn } from '@/modules/identity';
 import { findOrgBySlug, upsertPlatformUser } from '@/modules/platform';
 import { assertSameOrigin, errorResponse, json, metaOf, readInput } from '../../_lib/http';
 
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
     const auth = authProvider();
     if (action === 'logout') {
       await auth.signOut();
+      await forgetMfa('staff');
       return json({ data: { ok: true } });
     }
     // ── A restaurant starts on its own (D-70) ──────────────────────────────
@@ -80,6 +82,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
       await completePasswordReset(r.token, r.password);
       return json({ data: { ok: true } });
     }
+    if (action === 'code') {
+      // The second step (D-83): the session from the password, plus a code from the authenticator app.
+      const user = await auth.current();
+      if (!user) throw new AppError('UNAUTHENTICATED');
+      const { code } = await readInput(req, z.object({ code: z.string().trim().regex(/^\d{6}$/) }));
+      await rateLimit('totpPerUser', user.userId);
+      if (!(await checkTwoStep(user.userId, code))) throw new AppError('WRONG_PIN', 'Wrong code');
+      await grantMfa(user.userId, 'staff');
+      return json({ data: { ok: true } });
+    }
     if (action !== 'login') throw new AppError('NOT_FOUND');
     const i = await readInput(req, login);
     const ip = meta.ipHash ?? 'x';
@@ -105,7 +117,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
       await upsertPlatformUser(user.userId, user.email);
       await ensureProfile(user.userId, user.email.split('@')[0]);
     }
-    return json({ data: { ok: true } });
+    const code = (await twoStepOn(user.userId)) && !(await hasMfa(user.userId, 'staff'));
+    return json({ data: { ok: true, code } });
   } catch (e) {
     return errorResponse(e, meta, { action });
   }

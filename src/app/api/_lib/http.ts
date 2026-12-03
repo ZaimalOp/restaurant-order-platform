@@ -4,6 +4,7 @@ import '@/bootstrap';
 import { after } from 'next/server';
 import { ZodError, type ZodType } from 'zod';
 
+import { hasMfa } from '@/core/auth/mfa';
 import { authProvider } from '@/core/auth/provider';
 import { isForeignKeyViolation, isUniqueViolation } from '@/core/db';
 import { AppError, isAppError } from '@/core/errors';
@@ -11,6 +12,7 @@ import { log } from '@/core/logging';
 import { flushErrors } from '@/core/logging/sentry';
 import { dispatchOutbox } from '@/core/outbox';
 import { hashIp, newRequestId, type Principal, type RequestMeta } from '@/pipeline/context';
+import { twoStepOn } from '@/modules/identity';
 import { readPaneToken } from '@/pipeline/demo/pane';
 
 export function metaOf(req: Request): RequestMeta {
@@ -63,6 +65,8 @@ export async function principalOf(req: Request): Promise<Principal> {
   }
   const user = await authProvider().current();
   if (!user) throw new AppError('UNAUTHENTICATED');
+  // Two-step login (D-83): a session without this device's second step reaches nothing.
+  if ((await twoStepOn(user.userId)) && !(await hasMfa(user.userId, 'staff'))) throw new AppError('MFA_REQUIRED');
   return { userId: user.userId, email: user.email };
 }
 
