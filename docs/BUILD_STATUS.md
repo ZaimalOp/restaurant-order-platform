@@ -74,6 +74,7 @@ Last updated 2026-12-03. The founder's list is built, end to end, each with a br
 - [x] Guest Wi-Fi, loyalty points, sign-up offer codes with expiry and a Guests list for follow-ups (D-79). Settings `wifi`, `loyalty.mode`, `welcomeOffer`, off by default.
 - [x] Games while waiting (D-80). Setting `guestApp.games`, on by default.
 - Migrations 0021–0026. Demo seeds all of it (Gulberg stamps, DHA points).
+- Checks 2026-12-03: `pnpm check` passed (109 unit, 128 integration, 196 isolation); `pnpm test:e2e` 26/26 passed. Live: migrations 0021–0026 applied, live demo rebuilt, deploy `d33c41e` READY; on the live guest page the Wi-Fi card, sign-up offer and games show after ordering, and the memory game plays.
 
 Next: watch the live site after this deploy (founder: try the guest Orders tab at a table, the clock-in screen, Back office → Team & pay and Guests, Food safety). Then the founder-only blockers below.
 
