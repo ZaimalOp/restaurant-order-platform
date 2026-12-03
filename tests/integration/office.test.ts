@@ -417,3 +417,42 @@ describe('plan ahead (D-73)', () => {
     expect(c.costPaisa).toBe(13_000);
   });
 });
+
+describe('supplier prices (D-74)', () => {
+  it('tracks the price per kg on each bill, flags a rise of 10% or more, and names the cheapest supplier', async () => {
+    const { priceHistory, alertsFor } = await import('@/modules/analytics');
+    const { readSupplierBill } = await import('@/modules/ai');
+    await setConfig(b, { inventory: { enabled: true } });
+    const ctx = await owner();
+    const chicken = await inv.saveStockItem(ctx, { nameEn: 'Chicken', unit: 'g', costPer1000Paisa: 90_000 });
+    const a = await inv.saveSupplier(ctx, { name: 'Bilal Poultry' });
+    const c = await inv.saveSupplier(ctx, { name: 'City Poultry' });
+    const today = await todayOf();
+    const bill = (supplierId: string, on: string, kg: number, rupees: number) =>
+      inv.addPurchase(ctx, {
+        supplierId,
+        purchasedOn: on,
+        lines: [{ stockItemId: chicken.id, quantity: kg * 1000, costPaisa: rupees * 100 }],
+        paidPaisa: rupees * 100,
+        payWay: 'cash',
+        idempotencyKey: newKey(),
+      });
+    await bill(c.id, addDays(today, -10), 10, 8_800); // Rs 880/kg
+    await bill(a.id, addDays(today, -5), 10, 9_000); // Rs 900/kg
+    await bill(a.id, today, 10, 10_000); // Rs 1,000/kg: +11%
+    const [p] = await priceHistory(ctx, 90);
+    expect(p).toMatchObject({ id: chicken.id, changeBps: 1111, lowPaisa: 88_000, highPaisa: 100_000 });
+    expect(p.last).toMatchObject({ per1000Paisa: 100_000, supplier: 'Bilal Poultry' });
+    expect(p.suppliers[0]).toMatchObject({ supplier: 'City Poultry', averagePaisa: 88_000 });
+    const rise = (await alertsFor(ctx, today, today)).find((x) => x.kind === 'price_rise');
+    expect(rise).toMatchObject({ severity: 'warning', count: 1 });
+    expect(rise?.detail).toContain('Chicken +11% (Bilal Poultry)');
+    // A bill photo is read against the restaurant's own ingredients; the mock says it is a sample.
+    const read = await readSupplierBill(ctx, { data: Buffer.from('x'), mediaType: 'image/jpeg' }, [
+      { id: chicken.id, name: 'Chicken', unit: 'g' },
+    ]);
+    expect(read.demo).toBe(true);
+    expect(read.lines[0]).toMatchObject({ stockItemId: chicken.id, quantity: 5000, costPaisa: 250_000 });
+    expect(read.lines[1].stockItemId).toBeNull(); // index 1 is not in a one-item list
+  });
+});

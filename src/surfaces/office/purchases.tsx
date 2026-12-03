@@ -28,7 +28,7 @@ import { pick } from '@/core/i18n';
 import { formatDay } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { PAY_WAY_KEYS, type PayWay } from '@/modules/expenses/client';
-import { ReceiptField } from './receipt';
+import { ReceiptField, type BillReading } from './receipt';
 import { freshKey, OFFICE_QUERIES, QtyField, useOpenReceipt, usePeriod, useQty, useToday } from './shared';
 
 type Purchase = Json<StaffOutput<'purchases.list'>>['purchases'][number];
@@ -276,6 +276,35 @@ export function PurchaseDialog({
     })),
   );
   const total = lines.reduce((s, l) => s + (l.cost ?? 0), 0);
+  /** The AI's reading of the bill photo fills the form (D-74); lines it could not match stay for the person. */
+  const fillBill = (r: BillReading) => {
+    const said = (r.supplier ?? '').toLowerCase();
+    const match = said
+      ? suppliers.find(
+          (x) => !x.archivedAt && (said.includes(x.name.toLowerCase()) || x.name.toLowerCase().includes(said)),
+        )
+      : undefined;
+    setF((x) => ({
+      ...x,
+      supplierId: x.supplierId || match?.id || '',
+      billNo: x.billNo || r.billNo || '',
+      purchasedOn: r.date && r.date <= today ? r.date : x.purchasedOn,
+    }));
+    const merged = new Map<string, { quantity: number | null; cost: number | null }>();
+    for (const l of r.lines) {
+      if (!l.stockItemId) continue;
+      const m = merged.get(l.stockItemId) ?? { quantity: 0, cost: 0 };
+      merged.set(l.stockItemId, {
+        quantity: l.quantity === null || m.quantity === null ? null : m.quantity + l.quantity,
+        cost: l.costPaisa === null || m.cost === null ? null : m.cost + l.costPaisa,
+      });
+    }
+    if (!merged.size) return;
+    const base = Math.max(...lines.map((x) => x.n)) + 1;
+    setLines(
+      [...merged].map(([stockItemId, v], k) => ({ n: base + k, stockItemId, quantity: v.quantity, cost: v.cost })),
+    );
+  };
   const [paid, setPaid] = useState<number | null>(null);
   const paidNow = f.supplierId ? (paid ?? total) : total;
   const unit = (id: string) => stock.find((i) => i.id === id)?.unit ?? 'g';
@@ -325,7 +354,7 @@ export function PurchaseDialog({
       }
     >
       <div className="mb-4">
-        <ReceiptField upload={receipt} onUpload={setReceipt} />
+        <ReceiptField upload={receipt} onUpload={setReceipt} onReadBill={fillBill} />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label={t('bills.supplier')}>

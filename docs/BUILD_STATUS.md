@@ -58,9 +58,13 @@ Alerts for tables closed unpaid, voids, unusual discounts, refunds, food cancell
 
 Staff screens open and show their last data without internet; safe actions wait on the device and are sent when the connection is back (D-72), checked end to end (a kitchen tablet accepts a ticket offline, it is sent on reconnect). Plan ahead: expected portions, ingredient needs and per-supplier orders for any coming day (D-73). Checks: all pass; end-to-end 25 pass.
 
+## Supplier prices and bill reading (2026-12-03)
+
+Price per kg on every supplier bill, change on the last delivery, cheapest supplier; a rise of 10 %+ is a thing to check; supplier bills can be filled from a photo (D-74).
+
 ## Exact next step
 
-Next from the founder's list: supplier price tracking and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
+Next from the founder's list: (done: supplier price tracking and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
 
 ## Earlier next steps (kept for reference)
 

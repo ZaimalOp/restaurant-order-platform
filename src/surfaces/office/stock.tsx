@@ -37,7 +37,7 @@ import { waNumber } from './suppliers';
 type Data = Json<StaffOutput<'stock.overview'>>;
 type Item = Data['items'][number];
 type Supplier = Json<StaffOutput<'suppliers.list'>>['suppliers'][number];
-type View = 'levels' | 'reorder' | 'plan' | 'count' | 'history';
+type View = 'levels' | 'reorder' | 'plan' | 'prices' | 'count' | 'history';
 
 /** Stock for the owner (D-68): what is on the shelf and what it is worth, what to buy, a full count, and history. */
 export function StockOffice() {
@@ -86,6 +86,7 @@ export function StockOffice() {
           { value: 'levels', label: t('stock.levels') },
           { value: 'reorder', label: t('stock.reorder'), count: reorder.length || undefined },
           { value: 'plan', label: t('plan.tab') },
+          { value: 'prices', label: t('prices.tab') },
           { value: 'count', label: t('stock.count') },
           { value: 'history', label: t('stock.history') },
         ]}
@@ -94,6 +95,8 @@ export function StockOffice() {
         <EmptyState icon={Boxes} title={t('stock.empty')} hint={t('stock.emptyHint')} />
       ) : view === 'levels' ? (
         <Levels d={d} suppliers={sup.data.suppliers} />
+      ) : view === 'prices' ? (
+        <Prices />
       ) : view === 'plan' ? (
         <PlanAhead items={d.items} suppliers={sup.data.suppliers} onDeliver={setDraft} />
       ) : view === 'reorder' ? (
@@ -688,6 +691,98 @@ function PlanAhead({
             ) : null}
           </section>
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What each ingredient has cost on supplier bills (D-74): the latest price, the change on the delivery before,
+ * the range, and who has been cheapest. Biggest rises first.
+ */
+function Prices() {
+  const t = useTranslations('office.prices');
+  const locale = useLocale();
+  const errText = useErrorText();
+  const [days, setDays] = useState(90);
+  const q = useStaffQuery('office.prices', { days }, { staleTime: 60_000 });
+  const money = (p: number, unit: string) =>
+    t(`per.${unit}`, { price: formatPaisa(Math.round(p / 100) * 100, locale) });
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted">{t('hint')}</p>
+        <Field label={t('period')} className="w-44">
+          {(p) => (
+            <Select {...p} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              {[30, 90, 180, 365].map((n) => (
+                <option key={n} value={n}>
+                  {t('lastDays', { n })}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
+      {q.isPending ? (
+        <SkeletonList rows={3} />
+      ) : !q.data ? (
+        <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />
+      ) : !q.data.items.length ? (
+        <EmptyState icon={Boxes} title={t('empty')} hint={t('emptyHint')} />
+      ) : (
+        <Table head={[t('item'), t('last'), t('change'), t('range'), t('cheapest')]}>
+          {q.data.items.map((x) => {
+            const up = (x.changeBps ?? 0) > 0;
+            const best = x.suppliers[0];
+            return (
+              <tr key={x.id}>
+                <Td className="font-medium">{pick(locale, x.nameEn, x.nameUr)}</Td>
+                <Td>
+                  <span className="font-semibold tnum">{money(x.last.per1000Paisa, x.unit)}</span>
+                  <span className="block text-sm text-muted">
+                    {[x.last.supplier, x.last.on].filter(Boolean).join(' · ')}
+                  </span>
+                </Td>
+                <Td
+                  className={cn(
+                    'font-semibold tnum',
+                    x.changeBps === null
+                      ? 'text-muted'
+                      : (x.changeBps ?? 0) >= 1000
+                        ? 'text-s-alert'
+                        : up
+                          ? 'text-s-prep'
+                          : 'text-s-ready',
+                  )}
+                >
+                  {x.changeBps === null ? (
+                    '—'
+                  ) : (
+                    <span dir="ltr">{`${up ? '+' : ''}${(x.changeBps / 100).toFixed(0)}%`}</span>
+                  )}
+                </Td>
+                <Td className="text-sm tnum">
+                  {x.lowPaisa === x.highPaisa
+                    ? money(x.lowPaisa, x.unit)
+                    : `${money(x.lowPaisa, x.unit)} – ${money(x.highPaisa, x.unit)}`}
+                </Td>
+                <Td className="text-sm">
+                  {best ? (
+                    <>
+                      <span className="font-medium">{best.supplier ?? t('noSupplier')}</span>
+                      <span className="block text-muted tnum">
+                        {t('average', { price: money(best.averagePaisa, x.unit), n: best.bills })}
+                      </span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </Td>
+              </tr>
+            );
+          })}
+        </Table>
       )}
     </div>
   );

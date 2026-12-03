@@ -6,11 +6,11 @@ import { AppError, notFound } from '@/core/errors';
 import { rateLimit } from '@/core/ratelimit';
 import { assertOrgPath, storage } from '@/core/storage';
 import { storeReceiptImage } from '@/core/storage/images';
-import { readReceipt } from '@/modules/ai';
+import { readReceipt, readSupplierBill } from '@/modules/ai';
 import { addDays, businessDayRange } from '@/core/time';
 import { env } from '@/core/env';
 import { staffId } from '@/core/tenant';
-import { alertsFor, dailyDigest, forecast, profit } from '@/modules/analytics';
+import { alertsFor, dailyDigest, forecast, priceHistory, profit } from '@/modules/analytics';
 import { summaryRecipients } from '@/modules/identity';
 import { digestText, sendDigestTo, summaryDay } from '@/pipeline/digest';
 import {
@@ -77,6 +77,23 @@ const receiptLink = async (path: string | null) => {
   if (!path) throw notFound('No receipt photo');
   return { url: await storage().signedUrl(path, 300) };
 };
+
+/** A receipt or bill photo the person just uploaded, checked and made small enough for the AI to read. */
+async function receiptPhoto(ctx: { orgId: string }, path: string): Promise<{ data: Buffer; mediaType: 'image/jpeg' }> {
+  assertOrgPath(path, ctx.orgId);
+  if (!path.startsWith(`org/${ctx.orgId}/uploads/receipt/`)) throw new AppError('FORBIDDEN', 'Not a receipt upload');
+  await rateLimit('receiptReadPerOrg', ctx.orgId);
+  const raw = await storage().read('private', path);
+  const data = await sharp(raw, { limitInputPixels: 60_000_000 })
+    .rotate()
+    .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 85 })
+    .toBuffer()
+    .catch(() => {
+      throw new AppError('UPLOAD_REJECTED', 'This file is not a photo we can read');
+    });
+  return { data, mediaType: 'image/jpeg' };
+}
 
 /** A CSV cell: quoted, with formula characters neutralised so a spreadsheet never runs it. */
 const cell = (v: unknown) => {
@@ -190,22 +207,27 @@ export const officeOps = {
     kind: 'command',
     permission: 'finance.manage',
     input: z.object({ path: z.string().max(200) }),
+    run: async (ctx, i) => readReceipt(ctx, await receiptPhoto(ctx, i.path)),
+  }),
+  /** Reads a supplier's bill line by line against this restaurant's ingredients (D-74); it only fills the form. */
+  'purchases.readBill': branchOp({
+    kind: 'command',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z.object({ path: z.string().max(200) }),
     run: async (ctx, i) => {
-      assertOrgPath(i.path, ctx.orgId);
-      if (!i.path.startsWith(`org/${ctx.orgId}/uploads/receipt/`))
-        throw new AppError('FORBIDDEN', 'Not a receipt upload');
-      await rateLimit('receiptReadPerOrg', ctx.orgId);
-      const raw = await storage().read('private', i.path);
-      const data = await sharp(raw, { limitInputPixels: 60_000_000 })
-        .rotate()
-        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 85 })
-        .toBuffer()
-        .catch(() => {
-          throw new AppError('UPLOAD_REJECTED', 'This file is not a photo we can read');
-        });
-      return readReceipt(ctx, { data, mediaType: 'image/jpeg' });
+      const photo = await receiptPhoto(ctx, i.path);
+      const items = (await stockOverview(ctx)).items.map((x) => ({ id: x.id, name: x.nameEn, unit: x.unit }));
+      return readSupplierBill(ctx, photo, items);
     },
+  }),
+  /** What each ingredient cost on supplier bills, and who sells it cheapest (D-74). */
+  'office.prices': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z.object({ days: z.number().int().min(7).max(400).default(90) }),
+    run: async (ctx, i) => ({ items: await priceHistory(ctx, i.days) }),
   }),
   'expenses.void': branchOp({
     kind: 'command',

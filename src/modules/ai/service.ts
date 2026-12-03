@@ -694,12 +694,10 @@ export function toRows(json: unknown): ImportRow[] {
       if (!nameEn) continue;
       const key = `r${++n}`;
       const same = `${c.name.trim().toLowerCase()}|${nameEn.toLowerCase()}`;
-      const variants = i.variants
-        .slice(0, 12)
-        .map((v) => ({
-          nameEn: v.name.trim().slice(0, 60) || 'Regular',
-          pricePaisa: v.price === null ? null : Math.round(v.price * 100),
-        }));
+      const variants = i.variants.slice(0, 12).map((v) => ({
+        nameEn: v.name.trim().slice(0, 60) || 'Regular',
+        pricePaisa: v.price === null ? null : Math.round(v.price * 100),
+      }));
       const pricePaisa = i.price === null ? null : Math.round(i.price * 100);
       const low = new Set(i.low_confidence);
       if (pricePaisa === null && !variants.some((v) => v.pricePaisa !== null)) low.add('price');
@@ -891,5 +889,116 @@ export async function readReceipt(
     category: r.data.category,
     confidence: r.data.confidence,
     demo: provider.key === 'mock',
+  };
+}
+
+// ── Reading a supplier's bill line by line (D-74) ────────────────────────────
+const BILL_UNITS = ['kg', 'g', 'litre', 'ml', 'pcs', 'dozen'] as const;
+const billSchema = {
+  type: 'object',
+  properties: {
+    supplier: { type: ['string', 'null'], description: 'Who issued the bill (the shop or supplier name), or null.' },
+    billNo: { type: ['string', 'null'] },
+    date: { type: ['string', 'null'], description: 'YYYY-MM-DD, or null.' },
+    lines: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          itemIndex: {
+            type: ['integer', 'null'],
+            description: "Index in the restaurant's ingredient list that this line is, or null when none matches.",
+          },
+          description: { type: 'string', description: 'The line as written on the bill.' },
+          quantity: { type: ['number', 'null'] },
+          unit: { type: 'string', enum: [...BILL_UNITS] },
+          totalRupees: { type: ['number', 'null'], description: 'The amount for this line in rupees.' },
+        },
+        required: ['itemIndex', 'description', 'quantity', 'unit', 'totalRupees'],
+      },
+    },
+  },
+  required: ['supplier', 'billNo', 'date', 'lines'],
+} as const;
+const billOut = z.object({
+  supplier: z.string().trim().max(120).nullable().catch(null),
+  billNo: z.string().trim().max(40).nullable().catch(null),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .catch(null),
+  lines: z
+    .array(
+      z.object({
+        itemIndex: z.number().int().min(0).nullable().catch(null),
+        description: z.string().trim().max(120).catch(''),
+        quantity: z.number().positive().max(1_000_000).nullable().catch(null),
+        unit: z.enum(BILL_UNITS).catch('pcs'),
+        totalRupees: z.number().min(0).max(100_000_000).nullable().catch(null),
+      }),
+    )
+    .max(60)
+    .catch([]),
+});
+/** One line read off a supplier's bill, in the restaurant's own units; null where it could not be read or matched. */
+export interface BillLineReading {
+  stockItemId: string | null;
+  description: string;
+  quantity: number | null;
+  costPaisa: number | null;
+}
+
+/**
+ * Reads a supplier's bill (D-74) against the restaurant's own ingredient list, so each line comes back as an
+ * ingredient, a quantity in its unit (kilos to grams, litres to millilitres, dozens to pieces) and what it cost.
+ * A unit that does not fit the ingredient (litres of flour) leaves the quantity empty for the person to type.
+ */
+export async function readSupplierBill(
+  ctx: TenantContext,
+  image: { data: Buffer; mediaType: 'image/jpeg' },
+  items: { id: string; name: string; unit: 'g' | 'ml' | 'pc' }[],
+): Promise<{
+  supplier: string | null;
+  billNo: string | null;
+  date: string | null;
+  lines: BillLineReading[];
+  demo: boolean;
+}> {
+  const provider = llm();
+  if (!provider.vision) throw new AppError('AI_UNAVAILABLE', 'This AI provider cannot read photos');
+  if (!(await budgetLeft(ctx))) throw new AppError('AI_UNAVAILABLE', 'The AI allowance for today is used up');
+  const list = items
+    .map((x, n) => `${n}: ${x.name} (${x.unit === 'g' ? 'kg' : x.unit === 'ml' ? 'litres' : 'pieces'})`)
+    .join('\n');
+  const instruction = `This is a photo of a supplier's bill or delivery slip for a restaurant in Pakistan (English or Urdu, printed or handwritten). Read every line: what it is, the quantity and unit, and the amount. Match each line to one of the restaurant's ingredients by its index, or null when none fits. Never guess a number you cannot see.\n\nIngredients:\n${list}`;
+  const { json, usage } = await provider.vision({
+    images: [image],
+    instruction,
+    jsonSchema: billSchema as unknown as Record<string, unknown>,
+  });
+  await addUsage(db(), ctx, usage, provider.cost(usage));
+  const r = billOut.safeParse(json);
+  if (!r.success) throw new AppError('AI_UNAVAILABLE', 'The bill could not be read');
+  const toBase = (q: number | null, unit: (typeof BILL_UNITS)[number], base: 'g' | 'ml' | 'pc'): number | null => {
+    if (q === null) return null;
+    if (base === 'g') return unit === 'kg' ? Math.round(q * 1000) : unit === 'g' ? Math.round(q) : null;
+    if (base === 'ml') return unit === 'litre' ? Math.round(q * 1000) : unit === 'ml' ? Math.round(q) : null;
+    return unit === 'pcs' ? Math.round(q) : unit === 'dozen' ? Math.round(q * 12) : null;
+  };
+  return {
+    supplier: r.data.supplier,
+    billNo: r.data.billNo,
+    date: r.data.date,
+    demo: provider.key === 'mock',
+    lines: r.data.lines.map((l) => {
+      const item = l.itemIndex !== null ? items[l.itemIndex] : undefined;
+      return {
+        stockItemId: item?.id ?? null,
+        description: l.description,
+        quantity: item ? toBase(l.quantity, l.unit, item.unit) : null,
+        costPaisa: l.totalRupees === null ? null : Math.round(l.totalRupees * 100),
+      };
+    }),
   };
 }

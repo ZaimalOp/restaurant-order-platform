@@ -11,6 +11,7 @@ import type { StaffOutput } from '@/core/client/types';
 import { useUpload } from '../admin/upload';
 
 export type Reading = Json<StaffOutput<'expenses.readReceipt'>>;
+export type BillReading = Json<StaffOutput<'purchases.readBill'>>;
 
 /**
  * A photo of the bill (D-69): taken with the phone's camera or picked from the gallery, shown at once from the
@@ -24,6 +25,7 @@ export function ReceiptField({
   removed,
   onRemove,
   onRead,
+  onReadBill,
 }: {
   upload: string | null;
   onUpload: (path: string | null) => void;
@@ -32,11 +34,14 @@ export function ReceiptField({
   removed?: boolean;
   onRemove?: (removed: boolean) => void;
   onRead?: (r: Reading) => void;
+  /** Reads a supplier's bill line by line instead (D-74). */
+  onReadBill?: (r: BillReading) => void;
 }) {
   const t = useTranslations('office');
   const errText = useErrorText();
   const send = useUpload('receipt');
   const read = useStaffCommand('expenses.readReceipt');
+  const readBill = useStaffCommand('purchases.readBill');
   const ref = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -122,29 +127,46 @@ export function ReceiptField({
           ) : null}
         </div>
       </div>
-      {upload && onRead ? (
+      {upload && (onRead || onReadBill) ? (
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <Button
             size="sm"
             icon={Sparkles}
-            busy={read.isPending}
+            busy={read.isPending || readBill.isPending}
             onClick={() =>
-              read.mutate(
-                { path: upload },
-                {
-                  onSuccess: (r) => {
-                    onRead(r);
-                    setNote(
-                      r.demo
-                        ? t('receipt.demoRead')
-                        : r.confidence === 'low'
-                          ? t('receipt.lowRead')
-                          : t('receipt.didRead'),
-                    );
-                  },
-                  onError: (e) => toast(errText(e), 'error'),
-                },
-              )
+              onReadBill
+                ? readBill.mutate(
+                    { path: upload },
+                    {
+                      onSuccess: (r) => {
+                        onReadBill(r);
+                        setNote(
+                          r.demo
+                            ? t('receipt.demoRead')
+                            : r.lines.some((l) => !l.stockItemId || l.quantity === null)
+                              ? t('receipt.lowRead')
+                              : t('receipt.didRead'),
+                        );
+                      },
+                      onError: (e) => toast(errText(e), 'error'),
+                    },
+                  )
+                : read.mutate(
+                    { path: upload },
+                    {
+                      onSuccess: (r) => {
+                        onRead?.(r);
+                        setNote(
+                          r.demo
+                            ? t('receipt.demoRead')
+                            : r.confidence === 'low'
+                              ? t('receipt.lowRead')
+                              : t('receipt.didRead'),
+                        );
+                      },
+                      onError: (e) => toast(errText(e), 'error'),
+                    },
+                  )
             }
           >
             {t('receipt.read')}

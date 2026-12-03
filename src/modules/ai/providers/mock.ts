@@ -415,6 +415,20 @@ export const mockLLM: LLMProvider = {
   },
   async vision(req) {
     // A receipt is read with its own schema (D-69); the mock cannot see the photo, so it says so in the payee.
+    // A supplier's bill (D-74): two sample lines for the first two ingredients, clearly a sample.
+    if ('lines' in ((req.jsonSchema.properties as Record<string, unknown> | undefined) ?? {}))
+      return {
+        json: {
+          supplier: 'Sample bill (demo AI)',
+          billNo: null,
+          date: null,
+          lines: [
+            { itemIndex: 0, description: 'Sample line 1', quantity: 5, unit: 'kg', totalRupees: 2500 },
+            { itemIndex: 1, description: 'Sample line 2', quantity: 2, unit: 'kg', totalRupees: 1200 },
+          ],
+        },
+        usage: { inputTokens: 0, outputTokens: 0 },
+      };
     if ('totalRupees' in ((req.jsonSchema.properties as Record<string, unknown> | undefined) ?? {}))
       return {
         json: {

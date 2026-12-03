@@ -331,7 +331,8 @@
       "cancel_cooked": "{count, plural, one {# order} other {# orders}} cancelled after cooking, {amount}. By: {who}.",
       "stock_missing": "Stock missing at the count, {amount} at cost (most: {detail}).",
       "waste_spike": "Waste {amount} at cost, much more than usual (mostly: {detail}).",
-      "reopen": "{count} paid bills reopened, {amount}. By: {who}."
+      "reopen": "{count} paid bills reopened, {amount}. By: {who}.",
+      "price_rise": "Price rises: {detail}."
     }
   },
   "alerts": {
@@ -352,7 +353,8 @@
       "cancel_cooked": "{count, plural, one {# order} other {# orders}} cancelled after cooking ({amount})",
       "stock_missing": "Stock worth {amount} missing at the count",
       "waste_spike": "Waste of {amount}, far above usual",
-      "reopen": "{count} paid bills reopened ({amount})"
+      "reopen": "{count} paid bills reopened ({amount})",
+      "price_rise": "{count, plural, one {# ingredient} other {# ingredients}} cost 10% or more than last time: {detail}"
     },
     "why": {
       "closed_unpaid": "A manager closed a table that had served food not paid for. Ask why, and match it with the cash.",
@@ -362,7 +364,8 @@
       "cancel_cooked": "Food was made and then not sold. Check the reasons in the kitchen history.",
       "stock_missing": "Less on the shelf than the system expected. Check recipes, waste entries and who has access to the store.",
       "waste_spike": "More thrown away than in a normal period. Check storage and how much is being made ahead.",
-      "reopen": "Paid bills opened again to change them. Check what was changed."
+      "reopen": "Paid bills opened again to change them. Check what was changed.",
+      "price_rise": "Ask the supplier why, and compare with the cheapest supplier under Stock, Prices."
     }
   },
   "summary": {
@@ -417,5 +420,25 @@
     "order": "Order now",
     "orderHint": "Rounded up to whole half-kilos and litres, about {cost} at your usual prices. Send it to each supplier.",
     "orderNone": "You have enough for this. Nothing to order."
+  },
+  "prices": {
+    "tab": "Prices",
+    "hint": "What each ingredient cost on your supplier bills, biggest rises first. A rise of 10% or more also shows under Things to check.",
+    "period": "Period",
+    "lastDays": "Last {n} days",
+    "empty": "No supplier bills in this period",
+    "emptyHint": "Prices appear here as you enter supplier bills.",
+    "item": "Ingredient",
+    "last": "Latest price",
+    "change": "Change",
+    "range": "Lowest – highest",
+    "cheapest": "Cheapest supplier",
+    "noSupplier": "Paid on the spot",
+    "average": "average {price} on {n, plural, one {# bill} other {# bills}}",
+    "per": {
+      "g": "{price}/kg",
+      "ml": "{price}/L",
+      "pc": "{price}/1,000"
+    }
   }
 }
