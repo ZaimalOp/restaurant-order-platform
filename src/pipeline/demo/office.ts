@@ -13,6 +13,8 @@ import {
 } from '@/modules/expenses';
 import { monthRange, prevMonth } from '@/modules/expenses/client';
 import { addSupplierPayment, listSuppliers, saveStockItem, saveSupplier, stockOverview } from '@/modules/inventory';
+import { branchStaff } from '@/modules/identity';
+import { addAdvance, setPayRate } from '@/modules/people';
 import { assertDemo } from '../context';
 
 /** Demo café suppliers (D-68). No phone numbers: a WhatsApp link must never reach a real stranger. */
@@ -267,4 +269,65 @@ export async function seedBackOffice(ctx: BranchContext): Promise<void> {
     }
   }
   await postDueRecurring(ctx);
+}
+
+/**
+ * The demo team's month (D-77) and the guests who signed up for the offer (D-79). Shifts for the last 30 days with
+ * one day off a week, monthly salaries, and an advance. No month is paid through payroll here: the demo already
+ * books salaries as a monthly expense, and paying both would count wages twice.
+ */
+export async function seedTeam(ctx: BranchContext): Promise<void> {
+  assertDemo(ctx);
+  const sql = rawSql();
+  const o = ctx.orgId;
+  const b = ctx.branchId;
+  const today = businessDate(clock.now(), ctx.branch.businessDayStartsAt, ctx.branch.timezone);
+  const start = (date: string, hour: number) =>
+    new Date(businessDayStart(date, ctx.branch.businessDayStartsAt, ctx.branch.timezone).getTime() + (hour - 5) * 3_600_000);
+  const staff = (await branchStaff(ctx)).filter((p) => ['branch_manager', 'cashier', 'waiter', 'kitchen'].includes(p.roleKey));
+  const salary: Record<string, number> = { branch_manager: 6_500_000, cashier: 4_000_000, waiter: 3_500_000, kitchen: 4_500_000 };
+  for (const [n, p] of staff.entries()) {
+    await setPayRate(ctx, { userId: p.userId, monthlyPaisa: salary[p.roleKey] ?? 3_500_000, workingDays: 26 });
+    // Morning or evening shift, a day off each week, and the odd late arrival.
+    const evening = n % 2 === 1;
+    for (let d = 30; d >= 1; d--) {
+      const day = addDays(today, -d);
+      if ((d + n) % 7 === 0) continue;
+      const late = (d * 7 + n * 3) % 11 === 0 ? 0.5 : 0;
+      const from = start(day, (evening ? 15 : 9) + late);
+      const to = new Date(from.getTime() + (8.5 - late + ((d + n) % 3) * 0.25) * 3_600_000);
+      await sql`insert into attendance (org_id, branch_id, user_id, clock_in, clock_out, work_date)
+        values (${o}, ${b}, ${p.userId}, ${from}, ${to}, ${day}::date)`;
+    }
+  }
+  // Today's morning team is in now.
+  for (const [n, p] of staff.entries())
+    if (n % 2 === 0)
+      await sql`insert into attendance (org_id, branch_id, user_id, clock_in, work_date)
+        values (${o}, ${b}, ${p.userId}, ${new Date(Math.min(clock.now().getTime() - 60_000, start(today, 9).getTime()))}, ${today}::date)
+        on conflict do nothing`;
+  const waiter = staff.find((p) => p.roleKey === 'waiter');
+  if (waiter) await addAdvance(ctx, { userId: waiter.userId, amountPaisa: 500_000, givenOn: addDays(today, -5), note: 'Family wedding' });
+
+  // Guests who signed up (D-79). Numbers that cannot be dialled and example.com addresses, so no stranger is reached.
+  const guests = [
+    ['Ayesha Khan', 3, -12, null],
+    ['Bilal Ahmed', 9, -20, -6],
+    ['Fatima Malik', 40, -3, null],
+    ['Hamza Riaz', 120, -25, -18],
+    ['Zainab Ali', 1, -8, null],
+    ['Usman Tariq', 200, -40, null],
+  ] as const;
+  for (const [n, [name, birthdayIn, signedUp, usedOn]] of guests.entries()) {
+    const birthday = `${1985 + n * 3}${addDays(today, birthdayIn).slice(4)}`;
+    const signed = addDays(today, signedUp);
+    const code = `DEMO-${b.slice(0, 2).toUpperCase().replace(/[^A-Z2-9]/g, 'Q')}${'ABCDEFGH'[n]}${n + 2}`;
+    await sql`insert into guest_signups (org_id, branch_id, name, phone, email, birthday, consent_at, code, title_en, title_ur,
+        reward_paisa, min_bill_paisa, valid_from, valid_to, redeemed_at, redeemed_branch_id, device_hash, created_at)
+      values (${o}, ${b}, ${name}, ${`+9200000${b.slice(0, 2)}${n}`.replace(/[^+0-9]/g, '1')}, ${`${name.split(' ')[0].toLowerCase()}@example.com`},
+        ${birthday}::date, ${start(signed, 20)}, ${code}, 'A free appetizer on your next visit', 'اگلی بار ایک ایپیٹائزر مفت',
+        60000, 0, ${addDays(signed, 1)}::date, ${addDays(signed, 30)}::date,
+        ${usedOn === null ? null : start(addDays(today, usedOn), 21)}, ${usedOn === null ? null : b}, 'demo', ${start(signed, 20)})
+      on conflict do nothing`;
+  }
 }

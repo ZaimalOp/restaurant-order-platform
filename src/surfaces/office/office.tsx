@@ -7,6 +7,8 @@ import {
   Sunrise,
   ReceiptText,
   Truck,
+  UserRound,
+  Users,
   WalletCards,
   type LucideIcon,
 } from 'lucide-react';
@@ -28,6 +30,8 @@ const VIEWS = {
   stock: dynamic(() => import('./stock').then((m) => m.StockOffice), { loading }),
   bills: dynamic(() => import('./purchases').then((m) => m.Purchases), { loading }),
   suppliers: dynamic(() => import('./suppliers').then((m) => m.Suppliers), { loading }),
+  team: dynamic(() => import('./team').then((m) => m.Team), { loading }),
+  guests: dynamic(() => import('./guests').then((m) => m.Guests), { loading }),
 } as const satisfies Record<OfficeTab, unknown>;
 
 const NAV: { key: OfficeTab; icon: LucideIcon; stock?: boolean }[] = [
@@ -38,6 +42,8 @@ const NAV: { key: OfficeTab; icon: LucideIcon; stock?: boolean }[] = [
   { key: 'stock', icon: Boxes, stock: true },
   { key: 'bills', icon: ReceiptText, stock: true },
   { key: 'suppliers', icon: Truck },
+  { key: 'team', icon: Users },
+  { key: 'guests', icon: UserRound },
 ];
 
 /** The back office (D-68): profit, expenses, stock, supplier bills and suppliers, for owners and managers. */

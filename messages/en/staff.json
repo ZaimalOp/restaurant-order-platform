@@ -22,7 +22,8 @@
     "admin": "Branch",
     "orgAdmin": "Restaurant",
     "reports": "Reports",
-    "office": "Back office"
+    "office": "Back office",
+    "clock": "Clock in"
   },
   "live": "Live",
   "reconnecting": "Reconnecting",
@@ -95,5 +96,25 @@
     "off": "No internet. This screen shows what it had. {n, plural, =0 {Nothing waiting.} one {# action saved on this device} other {# actions saved on this device}}{n, plural, =0 {} other {; they will be sent when the connection is back.}}",
     "sending": "Back online. Sending {n, plural, one {# saved action} other {# saved actions}}…"
   },
-  "offlineLogout": "{n} actions are still waiting to be sent from this device. If you log out now they are lost. Log out anyway?"
+  "offlineLogout": "{n} actions are still waiting to be sent from this device. If you log out now they are lost. Log out anyway?",
+  "clock": {
+    "title": "Clock in and out",
+    "hint": "Tap your name, then type your own PIN.",
+    "welcome": "Welcome {name}, clocked in at {time}.",
+    "bye": "Thanks {name}, clocked out at {time}.",
+    "inSince": "In since {time}",
+    "notIn": "Not in",
+    "noStaff": "No staff yet",
+    "typeToStart": "Type your PIN to clock in",
+    "typeToLeave": "Type your PIN to clock out",
+    "noPin": "You have no PIN yet. Set one in the staff menu on your own phone first.",
+    "digits": "{n} digits typed",
+    "back": "Delete a digit",
+    "ok": "OK",
+    "notMe": "Not me",
+    "clockIn": "Clock in",
+    "clockedIn": "Clocked in.",
+    "clockedOut": "Clocked out.",
+    "clockOutSince": "Clock out (in since {time})"
+  }
 }

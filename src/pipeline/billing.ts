@@ -10,7 +10,8 @@ import { signal } from '@/core/realtime';
 import type { BranchContext } from '@/core/tenant';
 import { addAdjustment, addLoyaltyReward, applyPaid, draftBill, getBill, liveBillOfVisit, lockBill, moveBill, removeAdjustment, setExternalRef, setTaxBasis, type BillRow, type FullBill } from '@/modules/billing';
 import { getConfig, getConfigVersion, getPaymentMethod, type BranchConfig, type MethodType, type MethodDetails } from '@/modules/config';
-import { giveBackReward, memberOfVisit, spendReward } from '@/modules/loyalty';
+import { calendarToday, codeProblem, giveBackCode, giveBackReward, memberOfVisit, rewardCost, signupByCode, spendReward, useCode } from '@/modules/loyalty';
+import { rateLimit } from '@/core/ratelimit';
 import { activeOrderCount, allocateBillNumber } from '@/modules/ordering';
 import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, recordWebhook, refundsOfBill, type AttemptRow, type MerchantAccount, type ProviderEvent } from '@/modules/payments';
 import { completeTaskTx } from '@/modules/service';
@@ -69,7 +70,9 @@ export async function discountBill(ctx: BranchContext, billId: string, i: { type
 export async function undoDiscount(ctx: BranchContext, billId: string, adjustmentId: string): Promise<FullBill> {
   return withTx(async (tx) => {
     const bill = await lockBill(tx, ctx, billId);
-    if (bill.adjustments.find((a) => a.id === adjustmentId)?.source === 'loyalty') await giveBackReward(tx, ctx, billId);
+    const source = bill.adjustments.find((a) => a.id === adjustmentId)?.source;
+    if (source === 'loyalty') await giveBackReward(tx, ctx, billId);
+    if (source === 'offer') await giveBackCode(tx, ctx, billId);
     const out = await removeAdjustment(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), adjustmentId);
     await signal(tx, ctx, 'bills', 'bill', billId);
     return out;
@@ -84,10 +87,32 @@ export async function redeemLoyalty(ctx: BranchContext, billId: string): Promise
     const bill = await lockBill(tx, ctx, billId);
     const member = await memberOfVisit(ctx, bill.sessionId, tx);
     if (!member) throw new AppError('NOT_FOUND', 'No stamp card on this visit');
-    await spendReward(tx, ctx, { memberId: member.id, billId, stamps: config.loyalty.stampsForReward });
+    await spendReward(tx, ctx, { memberId: member.id, billId, stamps: rewardCost(config.loyalty) });
     const out = await addLoyaltyReward(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), config.loyalty.rewardPaisa);
     await signal(tx, ctx, 'bills', 'bill', billId);
     return out;
+  });
+}
+
+/**
+ * The cashier types a guest's sign-up code (D-79). The terms are the ones the code was made with; it works once,
+ * between its dates, at any branch of the restaurant. Wrong codes count against the branch's limit.
+ */
+export async function redeemOfferCode(ctx: BranchContext, billId: string, code: string): Promise<{ bill: FullBill; name: string; titleEn: string; titleUr: string | null }> {
+  const row = await signupByCode(ctx, code);
+  const problem = codeProblem(row, calendarToday(ctx));
+  if (problem) {
+    if (problem === 'unknown') await rateLimit('offerCodePerBranch', ctx.branchId);
+    throw new AppError('VALIDATION', 'This code cannot be used', { reason: problem, validFrom: row?.validFrom, validTo: row?.validTo });
+  }
+  const offer = row!;
+  return withTx(async (tx) => {
+    const bill = await lockBill(tx, ctx, billId);
+    if (bill.totalPaisa < offer.minBillPaisa) throw new AppError('VALIDATION', 'The bill is under the minimum for this code', { reason: 'min', minBillPaisa: offer.minBillPaisa });
+    await useCode(tx, ctx, offer.id, billId);
+    const out = await addLoyaltyReward(tx, ctx, bill, await configOfVisit(tx, ctx, bill.sessionId), offer.rewardPaisa, 'offer');
+    await signal(tx, ctx, 'bills', 'bill', billId);
+    return { bill: out, name: offer.name, titleEn: offer.titleEn, titleUr: offer.titleUr };
   });
 }
 

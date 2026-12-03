@@ -23,7 +23,7 @@ const s = (path: string, options: readonly string[], numeric?: boolean): F => ({
 
 /** One description drives every settings form; the server validates the whole section with Zod (§9). */
 const FORMS = {
-  guestApp: [b('enabled'), s('defaultLocale', ['en', 'ur']), { path: 'languages', kind: { type: 'multi', options: ['en', 'ur'] } } as F, b('showPhotos'), b('menuViewableWhenOrderingClosed'), b('showPoweredBy')],
+  guestApp: [b('enabled'), s('defaultLocale', ['en', 'ur']), { path: 'languages', kind: { type: 'multi', options: ['en', 'ur'] } } as F, b('showPhotos'), b('menuViewableWhenOrderingClosed'), b('showPoweredBy'), b('games')],
   session: [s('opening', ['guest_with_staff_approval', 'staff_opens', 'guest_auto']), n('pendingApprovalExpiryMinutes', 1, 240, 'minutes'), n('idleWarningMinutes', 10, 1440, 'minutes')],
   ordering: [b('qrOrderingEnabled'), s('scope', ['all_orders', 'after_first_order']), n('maxItemsPerOrder', 1, 200), n('maxQuantityPerLine', 1, 100), n('maxOrdersPerVisitPerHour', 1, 100), b('allowItemNotes'), n('noteMaxLength', 0, 500), b('guestCanCancelBeforeAccepted'), b('allowOrdersAfterBillRequested'), b('respectOpeningHours')],
   kitchen: [b('acceptStep'), b('itemLevelStatus'), n('overdueAfterMinutes', 1, 240, 'minutes'), b('sound'), b('print.enabled'), b('print.autoPrintOnSubmit'), s('print.paperWidthMm', ['58', '80'], true)],
@@ -32,7 +32,24 @@ const FORMS = {
   feedback: [{ path: 'reviewUrl', kind: { type: 'text' } } as F, s('alertAtOrBelow', ['0', '1', '2', '3', '4'], true)],
   takeaway: [b('enabled'), b('orderAhead'), n('leadMinutes', 5, 180, 'minutes'), n('aheadHours', 1, 24)],
   inventory: [b('enabled'), b('autoSoldOut')],
-  loyalty: [b('enabled'), n('stampsForReward', 2, 30), { path: 'minBillPaisa', kind: { type: 'money' } } as F, { path: 'rewardPaisa', kind: { type: 'money' } } as F],
+  loyalty: [
+    b('enabled'),
+    s('mode', ['stamps', 'points']),
+    { ...n('stampsForReward', 2, 30), when: (v) => v.mode !== 'points' },
+    { ...n('rupeesPerPoint', 1, 10_000), when: (v) => v.mode === 'points' },
+    { ...n('pointsForReward', 10, 100_000), when: (v) => v.mode === 'points' },
+    { path: 'minBillPaisa', kind: { type: 'money' } } as F,
+    { path: 'rewardPaisa', kind: { type: 'money' } } as F,
+  ],
+  welcomeOffer: [
+    b('enabled'),
+    { path: 'titleEn', kind: { type: 'text' } } as F,
+    { path: 'titleUr', kind: { type: 'text', dir: 'rtl' } } as F,
+    { path: 'rewardPaisa', kind: { type: 'money' } } as F,
+    { path: 'minBillPaisa', kind: { type: 'money' } } as F,
+    n('validDays', 1, 365),
+  ],
+  wifi: [b('enabled'), { path: 'network', kind: { type: 'text' } } as F, { path: 'password', kind: { type: 'text' } } as F],
   security: [n('autoLockMinutes', 0, 240, 'minutes')],
   businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'text' } } as F],
 } as const satisfies Partial<Record<keyof BranchConfig, readonly F[]>>;
@@ -108,7 +125,7 @@ function GroupForm({ group, settings }: { group: Group; settings: Settings }) {
       }
     >
       <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
-        {(FORMS[group] as readonly F[]).map((f) => (
+        {(FORMS[group] as readonly F[]).filter((f) => !f.when || f.when(value as never)).map((f) => (
           <SettingField key={f.path} group={group} f={f} value={get(value, f.path)} onChange={(v) => setValue(set(value, f.path, v))} />
         ))}
       </div>

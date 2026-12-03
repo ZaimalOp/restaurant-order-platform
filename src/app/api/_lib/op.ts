@@ -58,7 +58,8 @@ export type RefKind =
   | 'purchase'
   | 'supplierPayment'
   | 'shift'
-  | 'advance';
+  | 'advance'
+  | 'signup';
 
 export function branchOp<I extends z.ZodType, O>(def: Omit<StaffOp<I, O, 'branch'>, 'scope'>): StaffOp<I, O, 'branch'> {
   return { scope: 'branch', ...def };

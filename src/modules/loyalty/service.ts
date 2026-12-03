@@ -65,19 +65,20 @@ export async function linkVisit(tx: Tx, ctx: TenantContext, visitId: string, mem
     .onConflictDoUpdate({ target: [loyaltyLinks.branchId, loyaltyLinks.sessionId], set: { memberId } });
 }
 
-/** One stamp per paid bill, however often this is called. Returns the card after. */
-export async function addStamp(tx: Tx, ctx: TenantContext, i: { memberId: string; billId: string }): Promise<{ added: boolean; member: MemberRow }> {
+/** One earning per paid bill (a stamp, or the bill's points), however often this is called. Returns the card after. */
+export async function addStamp(tx: Tx, ctx: TenantContext, i: { memberId: string; billId: string; count?: number }): Promise<{ added: boolean; member: MemberRow }> {
+  const count = i.count ?? 1;
   const b = requireBranch(ctx);
   const [event] = await tx
     .insert(loyaltyEvents)
-    .values({ orgId: b.orgId, branchId: b.branchId, memberId: i.memberId, type: 'stamp', stamps: 1, billId: i.billId, actorId: actorId(ctx), createdAt: clock.now() })
+    .values({ orgId: b.orgId, branchId: b.branchId, memberId: i.memberId, type: 'stamp', stamps: count, billId: i.billId, actorId: actorId(ctx), createdAt: clock.now() })
     .onConflictDoNothing()
     .returning({ id: loyaltyEvents.id });
   if (!event) return { added: false, member: one(await tx.select().from(loyaltyMembers).where(and(eq(loyaltyMembers.orgId, b.orgId), eq(loyaltyMembers.id, i.memberId))), 'Card not found') };
   const member = one(
     await tx
       .update(loyaltyMembers)
-      .set({ stamps: sql`${loyaltyMembers.stamps} + 1`, visits: sql`${loyaltyMembers.visits} + 1`, lastVisitAt: clock.now(), version: sql`${loyaltyMembers.version} + 1` })
+      .set({ stamps: sql`${loyaltyMembers.stamps} + ${count}`, visits: sql`${loyaltyMembers.visits} + 1`, lastVisitAt: clock.now(), version: sql`${loyaltyMembers.version} + 1` })
       .where(and(eq(loyaltyMembers.orgId, b.orgId), eq(loyaltyMembers.id, i.memberId)))
       .returning(),
     'Card not found',

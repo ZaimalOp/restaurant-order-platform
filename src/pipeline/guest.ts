@@ -203,6 +203,12 @@ export async function guestState(s: GuestScope) {
       : null,
     ai: { enabled: flags['ai.assistant'] && s.config.ai.assistantEnabled, welcomeEn: s.config.ai.welcomeMessageEn, welcomeUr: s.config.ai.welcomeMessageUr, cart: s.config.ai.allowCartSuggestions, voice: flags['ai.voice'] },
     loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit?.id ?? null) : null,
+    // The Wi-Fi only to a table that is open now (D-79): not to anyone who once scanned the code.
+    wifi: live && s.config.wifi.enabled && s.config.wifi.network ? { network: s.config.wifi.network, password: s.config.wifi.password } : null,
+    offer: s.config.welcomeOffer.enabled
+      ? { titleEn: s.config.welcomeOffer.titleEn, titleUr: s.config.welcomeOffer.titleUr, rewardPaisa: s.config.welcomeOffer.rewardPaisa, minBillPaisa: s.config.welcomeOffer.minBillPaisa, validDays: s.config.welcomeOffer.validDays }
+      : null,
+    games: s.config.guestApp.games,
     feedback: {
       ask: flags['guest.feedback'] && Boolean(visit) && (visit?.status === 'PAID' || visit?.status === 'CLOSED') && !(await hasFeedback(ctx, visit!.id)),
       // Offered to every guest who rates, whatever the stars (D-57).

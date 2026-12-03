@@ -2,7 +2,7 @@ import 'server-only';
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 
 import { writeAudit } from '@/core/audit';
-import { db, one, withTx, type Conn, type Tx } from '@/core/db';
+import { db, isUniqueViolation, one, withTx, type Conn, type Tx } from '@/core/db';
 import { AppError, notFound } from '@/core/errors';
 import { actorId, type BranchContext } from '@/core/tenant';
 import { businessDate, clock } from '@/core/time';
@@ -165,7 +165,7 @@ export async function saveShift(
     });
     return row;
   }).catch((e: unknown) => {
-    if (String((e as { code?: string })?.code) === '23505')
+    if (isUniqueViolation(e, 'attendance_open_key'))
       throw new AppError('CONFLICT', 'This person already has an open shift; close it first');
     throw e;
   });

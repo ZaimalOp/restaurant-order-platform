@@ -222,9 +222,11 @@
       "security": "Screen lock",
       "businessDay": "Business day",
       "feedback": "After the meal",
-      "loyalty": "Stamp card",
+      "loyalty": "Loyalty",
       "takeaway": "Takeaway",
-      "inventory": "Stock"
+      "inventory": "Stock",
+      "wifi": "Guest Wi-Fi",
+      "welcomeOffer": "Sign-up offer"
     },
     "f": {
       "guestApp_enabled": "Phone menu is on",
@@ -283,7 +285,20 @@
       "takeaway_leadMinutes": "Earliest pickup",
       "takeaway_aheadHours": "How far ahead (hours)",
       "inventory_enabled": "Stock and recipes",
-      "inventory_autoSoldOut": "Sold out at zero"
+      "inventory_autoSoldOut": "Sold out at zero",
+      "guestApp_games": "Games while guests wait",
+      "loyalty_mode": "How guests collect",
+      "loyalty_rupeesPerPoint": "Rupees for one point",
+      "loyalty_pointsForReward": "Points for a reward",
+      "wifi_enabled": "Show the Wi-Fi to guests",
+      "wifi_network": "Network name",
+      "wifi_password": "Password",
+      "welcomeOffer_enabled": "Offer a reward for signing up",
+      "welcomeOffer_titleEn": "What the offer is (English)",
+      "welcomeOffer_titleUr": "What the offer is (Urdu)",
+      "welcomeOffer_rewardPaisa": "Most it takes off the bill",
+      "welcomeOffer_minBillPaisa": "Smallest bill it works on",
+      "welcomeOffer_validDays": "Days the code works"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
@@ -304,7 +319,15 @@
       "takeaway_enabled": "From the takeaway QR or link. New takeaway orders follow the same approval rule as tables.",
       "takeaway_leadMinutes": "For an order placed now.",
       "inventory_enabled": "Ingredients come off stock with every order sent to the kitchen.",
-      "inventory_autoSoldOut": "When an ingredient runs out, the dishes that need it are marked sold out. Mark them available again after a delivery."
+      "inventory_autoSoldOut": "When an ingredient runs out, the dishes that need it are marked sold out. Mark them available again after a delivery.",
+      "guestApp_games": "Three small games on the order screen: memory cards, noughts and crosses, and catch the food. Nothing is saved or shared.",
+      "loyalty_mode": "Stamps: one per paid visit. Points: more for bigger bills.",
+      "loyalty_rupeesPerPoint": "100 means a Rs 2,450 bill earns 24 points.",
+      "wifi_enabled": "Guests see the network, the password and a code to join with the camera, only while they have a table open.",
+      "welcomeOffer_enabled": "Guests give their name, mobile, email and birthday and get a code for their next visit. You can see everyone who signed up in Guests, to send them offers.",
+      "welcomeOffer_titleEn": "For example: A free appetizer on your next visit.",
+      "welcomeOffer_rewardPaisa": "A free appetizer: set this to your dearest appetizer’s price. The cashier takes off up to this much.",
+      "welcomeOffer_validDays": "The code works from the next day for this many days."
     },
     "o": {
       "guestApp_defaultLocale": {
@@ -363,6 +386,10 @@
         "2": "2 stars or fewer",
         "3": "3 stars or fewer",
         "4": "4 stars or fewer"
+      },
+      "loyalty_mode": {
+        "stamps": "Stamps (one per visit)",
+        "points": "Points (by amount spent)"
       }
     }
   },

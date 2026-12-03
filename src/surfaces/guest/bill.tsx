@@ -310,11 +310,45 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
     return () => clearTimeout(t);
   }, []);
   const reward = formatPaisa(loyalty.rewardPaisa, locale);
-  const rule =
-    loyalty.minBillPaisa > 0
+  const points = loyalty.mode === 'points';
+  const rule = points
+    ? t('pointRule', { rupees: formatPaisa(loyalty.rupeesPerPoint * 100, locale), n: loyalty.stampsForReward, reward })
+    : loyalty.minBillPaisa > 0
       ? t('stampRule', { min: formatPaisa(loyalty.minBillPaisa, locale), n: loyalty.stampsForReward, reward })
       : t('stampRuleAny', { n: loyalty.stampsForReward, reward });
   const card = loyalty.card;
+  if (card && points) {
+    const pct = Math.min(100, Math.round((card.stamps * 100) / card.needed));
+    return (
+      <section className="enter rounded-3xl border border-line bg-card p-5 shadow-lift-1" aria-labelledby="stamp-h">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="stamp-h" className="text-lg font-bold">
+            {t('pointCard')}
+          </h2>
+          <span className="text-sm text-muted" dir="ltr">
+            {`${card.name ? `${card.name} · ` : ''}••${card.last4}`}
+          </span>
+        </div>
+        <p className="mt-3 font-display text-3xl font-extrabold tnum">
+          {t('pointCount', { n: card.stamps, of: card.needed })}
+        </p>
+        <div
+          className="my-3 h-3 overflow-hidden rounded-full bg-sunk"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={card.needed}
+          aria-valuenow={Math.min(card.stamps, card.needed)}
+          aria-label={t('pointCard')}
+        >
+          <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+        </div>
+        <p className={cn('font-semibold', card.ready && 'text-s-ready')}>
+          {card.ready ? t('rewardReady', { reward }) : t('pointsLeft', { n: card.needed - card.stamps, reward })}
+        </p>
+        <p className="mt-1 text-sm text-muted">{rule}</p>
+      </section>
+    );
+  }
   if (card) {
     return (
       <section className="enter rounded-3xl border border-line bg-card p-5 shadow-lift-1" aria-labelledby="stamp-h">
@@ -360,7 +394,7 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
     <section className="rounded-3xl border border-line bg-card p-5 shadow-lift-1" aria-labelledby="stamp-h">
       <h2 id="stamp-h" className="flex items-center gap-2 text-lg font-bold">
         <Stamp className="size-5 text-brand-strong" aria-hidden />
-        {t('stampJoinTitle')}
+        {points ? t('pointJoinTitle') : t('stampJoinTitle')}
       </h2>
       <p className="mt-1 text-sm text-muted">{rule}</p>
       <form

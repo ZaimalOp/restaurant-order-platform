@@ -26,6 +26,7 @@ import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/compone
 import { LanguageToggle } from '@/components/language';
 import { useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { useLink } from '@/core/client/realtime';
+import { ClockButton } from './clock';
 import { useLogout } from './logout';
 
 // ── Connection state (§11.1) ────────────────────────────────────────────────
@@ -92,7 +93,7 @@ export function StaleBanner() {
   );
 }
 
-type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports' | 'office';
+type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports' | 'office' | 'clock';
 const SCREENS: { key: Exclude<Screen, 'reports'>; icon: LucideIcon; need: string }[] = [
   { key: 'floor', icon: Table2, need: 'task.assign' },
   { key: 'kitchen', icon: ChefHat, need: 'kitchen.view' },
@@ -245,6 +246,7 @@ export function StaffShell({
                 <p className="me-auto text-sm text-muted">{me.data.actor.name}</p>
                 <LanguageToggle />
                 <PinControls hasPin={me.data.hasPin} />
+                {me.data.actor.role !== 'kitchen_device' && me.data.actor.role !== 'support' ? <ClockButton /> : null}
                 <Button variant="secondary" onClick={onLogout}>
                   {t('logout')}
                 </Button>

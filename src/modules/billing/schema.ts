@@ -83,7 +83,7 @@ export const billAdjustments = pgTable(
     amountPaisa: paisa('amount_paisa').notNull().default(0),
     reason: text('reason').notNull(),
     /** 'loyalty' for a stamp-card reward (D-59): not counted against the cashier's discount limit. */
-    source: text('source').$type<'staff' | 'loyalty'>().notNull().default('staff'),
+    source: text('source').$type<'staff' | 'loyalty' | 'offer'>().notNull().default('staff'),
     appliedBy: uuid('applied_by'),
     createdAt: createdAt(),
   },
@@ -91,7 +91,7 @@ export const billAdjustments = pgTable(
     tenantKey('bill_adjustments', t),
     index('bill_adjustments_bill_idx').on(t.orgId, t.billId),
     oneOf('bill_adjustments_type_check', t.type, ['discount_percent', 'discount_amount', 'service_charge', 'comp']),
-    oneOf('bill_adjustments_source_check', t.source, ['staff', 'loyalty']),
+    oneOf('bill_adjustments_source_check', t.source, ['staff', 'loyalty', 'offer']),
     check('bill_adjustments_value_check', sql`${t.value} >= 0`),
   ],
 );

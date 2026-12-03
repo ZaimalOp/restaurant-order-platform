@@ -15,6 +15,9 @@ export const LIMITS = {
   orderPerDevice: { limit: 6, windowSeconds: 60 },
   /** Stamp-card sign-ups: a person types their own number a few times at most (D-59). */
   loyaltyPerDevice: { limit: 5, windowSeconds: 600 },
+  /** Wrong sign-up codes typed at one till (D-79): guessing gets nowhere. */
+  offerCodePerBranch: { limit: 20, windowSeconds: 600 },
+  offerSignupPerDevice: { limit: 3, windowSeconds: 3600 },
   orderPerTable: { limit: 20, windowSeconds: 60 },
   guestReadPerDevice: { limit: 240, windowSeconds: 60 },
   requestPerTable: { limit: 12, windowSeconds: 60 },

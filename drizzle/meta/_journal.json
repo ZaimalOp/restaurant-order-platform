@@ -162,6 +162,20 @@
       "when": 1796257818002,
       "tag": "0022_staff_pay_tenancy",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796299083618,
+      "tag": "0023_guest_signups",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796299085394,
+      "tag": "0024_guest_signups_tenancy",
+      "breakpoints": true
     }
   ]
 }

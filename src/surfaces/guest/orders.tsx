@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
 import { GuestError, guestCommand, type State } from './api';
+import { GuestExtras } from './extras';
 
 const STEPS = ['SUBMITTED', 'PREPARING', 'READY', 'SERVED'] as const;
 const STEP_ICON = [Bell, Flame, CircleCheck, UtensilsCrossed] as const;
@@ -99,6 +100,7 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
           );
         })}
       </div>
+      <GuestExtras token={token} state={state} />
       <ConfirmDialog
         open={cancel !== null}
         onOpenChange={(v) => !v && setCancel(null)}

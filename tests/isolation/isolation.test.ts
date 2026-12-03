@@ -234,6 +234,14 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     clockOut: new Date('2026-01-05T13:00:00Z'),
   });
   const advance = await people.addAdvance(ctx, { userId: waiterId, amountPaisa: 100_000, givenOn: '2026-01-05' });
+  const signup = await (await import('@/modules/loyalty')).signUpGuest(ctx, {
+    name: 'Private guest',
+    phone: `+92300${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`,
+    email: 'private@example.com',
+    birthday: '1990-01-01',
+    deviceHash: 'isolation',
+    terms: { titleEn: 'Free starter', titleUr: '', rewardPaisa: 50_000, minBillPaisa: 0, validDays: 30 },
+  });
   const q = async (text: string) => (await rawSql().unsafe<{ id: string }[]>(text))[0]?.id ?? ANY;
   const item = b.menu.items.find((i) => i.id === b.item.burger)!;
   return {
@@ -275,6 +283,7 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     supplierPayment: payment.id,
     shift: shift.id,
     advance: advance.id,
+    signup: signup.id,
   };
 }
 

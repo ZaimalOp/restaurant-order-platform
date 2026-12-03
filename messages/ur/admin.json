@@ -222,9 +222,11 @@
       "security": "سکرین لاک",
       "businessDay": "کاروباری دن",
       "feedback": "کھانے کے بعد",
-      "loyalty": "اسٹیمپ کارڈ",
+      "loyalty": "لائلٹی",
       "takeaway": "ٹیک اوے",
-      "inventory": "اسٹاک"
+      "inventory": "اسٹاک",
+      "wifi": "مہمانوں کا وائی فائی",
+      "welcomeOffer": "سائن اپ آفر"
     },
     "f": {
       "guestApp_enabled": "فون مینو آن ہے",
@@ -283,7 +285,20 @@
       "takeaway_leadMinutes": "سب سے جلدی لینے کا وقت",
       "takeaway_aheadHours": "کتنا آگے تک (گھنٹے)",
       "inventory_enabled": "اسٹاک اور ترکیبیں",
-      "inventory_autoSoldOut": "صفر پر ختم"
+      "inventory_autoSoldOut": "صفر پر ختم",
+      "guestApp_games": "انتظار میں گیمز",
+      "loyalty_mode": "مہمان کیسے جمع کریں",
+      "loyalty_rupeesPerPoint": "ایک پوائنٹ کے روپے",
+      "loyalty_pointsForReward": "انعام کے لیے پوائنٹس",
+      "wifi_enabled": "مہمانوں کو وائی فائی دکھائیں",
+      "wifi_network": "نیٹ ورک کا نام",
+      "wifi_password": "پاس ورڈ",
+      "welcomeOffer_enabled": "سائن اپ پر انعام دیں",
+      "welcomeOffer_titleEn": "آفر کیا ہے (انگریزی)",
+      "welcomeOffer_titleUr": "آفر کیا ہے (اردو)",
+      "welcomeOffer_rewardPaisa": "بل سے زیادہ سے زیادہ کمی",
+      "welcomeOffer_minBillPaisa": "کم از کم بل",
+      "welcomeOffer_validDays": "کوڈ کتنے دن چلے"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "بند ہو تو مہمان کو مختصر پیغام نظر آئے گا۔",
@@ -304,7 +319,15 @@
       "takeaway_enabled": "ٹیک اوے QR یا لنک سے۔ نئے ٹیک اوے آرڈر میزوں والے منظوری کے اصول پر چلتے ہیں۔",
       "takeaway_leadMinutes": "ابھی دیے گئے آرڈر کے لیے۔",
       "inventory_enabled": "کچن میں جانے والے ہر آرڈر کے ساتھ اجزاء اسٹاک سے کم ہوتے ہیں۔",
-      "inventory_autoSoldOut": "جزو ختم ہونے پر اس سے بننے والی ڈشز ختم دکھائی جاتی ہیں۔ وصولی کے بعد انہیں دوبارہ دستیاب کریں۔"
+      "inventory_autoSoldOut": "جزو ختم ہونے پر اس سے بننے والی ڈشز ختم دکھائی جاتی ہیں۔ وصولی کے بعد انہیں دوبارہ دستیاب کریں۔",
+      "guestApp_games": "آرڈر سکرین پر تین چھوٹی گیمز: یادداشت کے کارڈ، زیرو کاٹا اور کھانا پکڑیں۔ کچھ محفوظ یا شیئر نہیں ہوتا۔",
+      "loyalty_mode": "اسٹیمپ: ہر ادا شدہ وزٹ پر ایک۔ پوائنٹس: بڑے بل پر زیادہ۔",
+      "loyalty_rupeesPerPoint": "100 کا مطلب: 2,450 روپے کے بل پر 24 پوائنٹس۔",
+      "wifi_enabled": "مہمانوں کو نیٹ ورک، پاس ورڈ اور کیمرے سے جڑنے کا کوڈ صرف میز کھلی ہونے تک نظر آتا ہے۔",
+      "welcomeOffer_enabled": "مہمان نام، موبائل، ای میل اور سالگرہ دیتے ہیں اور اگلی بار کے لیے کوڈ پاتے ہیں۔ سائن اپ کرنے والے سب \"مہمان\" میں نظر آتے ہیں تاکہ آپ آفرز بھیج سکیں۔",
+      "welcomeOffer_titleEn": "مثلاً: اگلی بار ایک ایپیٹائزر مفت۔",
+      "welcomeOffer_rewardPaisa": "مفت ایپیٹائزر: اپنے سب سے مہنگے ایپیٹائزر کی قیمت لکھیں۔ کیشیئر زیادہ سے زیادہ اتنا کم کرے گا۔",
+      "welcomeOffer_validDays": "کوڈ اگلے دن سے اتنے دن چلتا ہے۔"
     },
     "o": {
       "guestApp_defaultLocale": {
@@ -363,6 +386,10 @@
         "2": "2 ستارے یا کم",
         "3": "3 ستارے یا کم",
         "4": "4 ستارے یا کم"
+      },
+      "loyalty_mode": {
+        "stamps": "اسٹیمپ (ہر وزٹ پر ایک)",
+        "points": "پوائنٹس (خرچ کے حساب سے)"
       }
     }
   },

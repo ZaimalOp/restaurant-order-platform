@@ -260,12 +260,13 @@ export async function addAdjustment(tx: Tx, ctx: TenantContext, bill: FullBill, 
 }
 
 /** A stamp-card reward as a fixed discount (D-59). The pipeline spends the stamps in the same transaction. */
-export async function addLoyaltyReward(tx: Tx, ctx: TenantContext, bill: FullBill, config: BranchConfig, amountPaisa: number): Promise<FullBill> {
+export async function addLoyaltyReward(tx: Tx, ctx: TenantContext, bill: FullBill, config: BranchConfig, amountPaisa: number, source: 'loyalty' | 'offer' = 'loyalty'): Promise<FullBill> {
   if (bill.status !== 'DRAFT') throw new AppError('CONFLICT', 'Reopen the bill first');
-  await tx.insert(billAdjustments).values({ orgId: ctx.orgId, billId: bill.id, type: 'discount_amount', value: amountPaisa, reason: 'Loyalty reward', source: 'loyalty', appliedBy: staffId(ctx), createdAt: clock.now() });
+  if (source === 'offer' && bill.adjustments.some((a) => a.source === 'offer')) throw new AppError('CONFLICT', 'An offer code is already on this bill');
+  await tx.insert(billAdjustments).values({ orgId: ctx.orgId, billId: bill.id, type: 'discount_amount', value: Math.min(amountPaisa, bill.totalPaisa), reason: source === 'offer' ? 'Sign-up offer' : 'Loyalty reward', source, appliedBy: staffId(ctx), createdAt: clock.now() });
   const fresh = await lockBill(tx, ctx, bill.id);
   await recompute(tx, ctx, fresh, config, (bill.taxBasisMethod as MethodType) ?? null);
-  await writeAudit(tx, ctx, { action: 'bill.loyalty_reward', entityType: 'bill', entityId: bill.id, after: { amountPaisa } });
+  await writeAudit(tx, ctx, { action: source === 'offer' ? 'bill.offer_code' : 'bill.loyalty_reward', entityType: 'bill', entityId: bill.id, after: { amountPaisa } });
   return getBill(ctx, bill.id, tx);
 }
 

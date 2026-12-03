@@ -428,8 +428,8 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
               key={a.id}
               k={
                 <span className="inline-flex items-center gap-1.5">
-                  {a.source === 'loyalty' ? t('loyaltyReward') : a.type === 'comp' ? t('comp') : a.type === 'discount_percent' ? `${t('discount')} ${a.value / 100}%` : t('discount')}
-                  {a.source === 'loyalty' ? null : <span className="text-sm text-muted">{a.reason}</span>}
+                  {a.source === 'loyalty' ? t('loyaltyReward') : a.source === 'offer' ? t('offerReward') : a.type === 'comp' ? t('comp') : a.type === 'discount_percent' ? `${t('discount')} ${a.value / 100}%` : t('discount')}
+                  {a.source === 'loyalty' || a.source === 'offer' ? null : <span className="text-sm text-muted">{a.reason}</span>}
                   {draft ? (
                     <button type="button" aria-label={`${tc('remove')}: ${a.reason}`} className="press grid size-7 place-items-center rounded-md hover:bg-sunk" onClick={() => undo.mutate({ billId: bill.id, adjustmentId: a.id }, { onError: fail })}>
                       <X className="size-4" aria-hidden />
@@ -449,6 +449,7 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
         <p className="mt-2 text-sm text-muted">{t('notTaxInvoice')}</p>
       </Chit>
       {d.loyalty?.on ? <StampCardDesk d={d} perms={perms} /> : null}
+      {d.offers && draft && perms.has('bill.discount') && !bill.adjustments.some((a) => a.source === 'offer') ? <OfferCodeDesk billId={bill.id} /> : null}
 
       {(draft || bill.status === 'ISSUED') && d.billing.methods.length > 1 ? (
         <Field label={t('payBy')} hint={d.billing.taxVariesByMethod ? t('taxNote') : undefined}>
@@ -865,6 +866,57 @@ function DayEnd() {
         </Table>
       )}
     </div>
+  );
+}
+
+/** A guest's sign-up code (D-79): typed as the guest shows it, checked and taken off the bill on the server. */
+function OfferCodeDesk({ billId }: { billId: string }) {
+  const t = useTranslations('cashier');
+  const locale = useLocale();
+  const errText = useErrorText();
+  const redeem = useStaffCommand('offers.redeem', { invalidate: REFRESH });
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <Card className="p-4">
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setProblem(null);
+          redeem.mutate(
+            { billId, code },
+            {
+              onSuccess: (r) => (toast(t('offerUsed', { name: r.name, offer: pick(locale, r.titleEn, r.titleUr) })), setCode('')),
+              onError: (err) => {
+                const reason = (err as { details?: { reason?: string } }).details?.reason;
+                setProblem(reason && t.has(`offerProblem.${reason}`) ? t(`offerProblem.${reason}`) : errText(err));
+              },
+            },
+          );
+        }}
+      >
+        <TextField
+          label={t('offerCode')}
+          hint={t('offerCodeHint')}
+          value={code}
+          dir="ltr"
+          autoCapitalize="characters"
+          autoComplete="off"
+          maxLength={12}
+          className="min-w-40 flex-1"
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+        <Button type="submit" icon={Gift} busy={redeem.isPending} disabled={code.replace(/[^A-Za-z0-9]/g, '').length !== 8}>
+          {t('offerApply')}
+        </Button>
+      </form>
+      {problem ? (
+        <p role="alert" className="mt-2 text-sm font-semibold text-s-alert">
+          {problem}
+        </p>
+      ) : null}
+    </Card>
   );
 }
 

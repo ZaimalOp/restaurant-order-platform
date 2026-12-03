@@ -11,7 +11,7 @@ import { placeOrderSchema } from '@/modules/ordering';
 import { isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/session';
 import { claimPayment, guestChooseMethod, startProviderPayment } from '@/pipeline/billing';
 import { guestMenu, guestState, type GuestScope } from '@/pipeline/guest';
-import { joinLoyalty } from '@/pipeline/loyalty';
+import { joinLoyalty, signUpForOffer } from '@/pipeline/loyalty';
 import { guestCancelOrder, placeOrder } from '@/pipeline/orders';
 import { createServiceRequest, leaveFeedback, requestBill } from '@/pipeline/visits';
 
@@ -142,6 +142,22 @@ export const guestOps = {
       const visit = s.visit ?? (await lastVisitOfDevice(s.ctx, s.table.id, s.device));
       if (!visit) throw new AppError('VISIT_CLOSED');
       return joinLoyalty(s.ctx, { visit, phone: i.phone, name: i.name, consent: i.consent });
+    },
+  }),
+  /** Sign up for the next-visit offer (D-79): name, mobile, email and birthday, with consent. */
+  offerSignup: guestOp({
+    kind: 'command',
+    input: z.object({
+      name: z.string().trim().min(2).max(60),
+      phone: z.string().trim().min(10).max(24),
+      email: z.email().max(120),
+      birthday: z.iso.date().refine((d) => d >= '1900-01-01' && d <= new Date().toISOString().slice(0, 10), 'Birthday'),
+      consent: z.literal(true),
+    }),
+    run: async (s, i) => {
+      await notBlocked(s);
+      await rateLimit('offerSignupPerDevice', `${s.ctx.orgId}:${s.device}`);
+      return signUpForOffer(s.ctx, { name: i.name, phone: i.phone, email: i.email, birthday: i.birthday, deviceHash: s.device });
     },
   }),
   feedback: guestOp({

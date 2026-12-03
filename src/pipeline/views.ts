@@ -235,6 +235,8 @@ export async function visitDetail(ctx: BranchContext, visitId: string) {
     },
     guests,
     loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit.id) : null,
+    // Sign-up codes (D-79): the box shows while the branch offers them.
+    offers: (await getConfig(ctx)).config.welcomeOffer.enabled,
     billing: {
       enabled: flags['billing.enabled'],
       split: flags['billing.split'],

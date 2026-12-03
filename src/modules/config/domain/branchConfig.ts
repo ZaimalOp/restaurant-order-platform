@@ -20,6 +20,8 @@ export const branchConfigSchema = z.strictObject({
     showPhotos: z.boolean(),
     menuViewableWhenOrderingClosed: z.boolean(),
     showPoweredBy: z.boolean(),
+    /** Small games guests can play while their food is cooking (D-80). */
+    games: z.boolean(),
   }),
   session: z.strictObject({
     opening: z.enum(['guest_with_staff_approval', 'staff_opens', 'guest_auto']),
@@ -117,12 +119,35 @@ export const branchConfigSchema = z.strictObject({
   }),
   /** Stock and recipe costing (D-62). */
   inventory: z.strictObject({ enabled: z.boolean(), autoSoldOut: z.boolean() }),
-  /** Stamp card by phone number (D-59). Money in paisa. */
+  /** Stamp card or points by phone number (D-59, D-79). Money in paisa. */
   loyalty: z.strictObject({
     enabled: z.boolean(),
+    /** Stamps: one per paid visit. Points: one for every `rupeesPerPoint` rupees on a paid bill. */
+    mode: z.enum(['stamps', 'points']),
+    rupeesPerPoint: z.number().int().min(1).max(10_000),
+    pointsForReward: z.number().int().min(10).max(100_000),
     stampsForReward: z.number().int().min(2).max(30),
     minBillPaisa: z.number().int().min(0).max(10_000_000),
     rewardPaisa: z.number().int().min(100).max(10_000_000),
+  }),
+  /** The branch Wi-Fi, shown to guests only while they have a table open (D-79). */
+  wifi: z.strictObject({
+    enabled: z.boolean(),
+    network: text(64),
+    password: text(64),
+  }),
+  /**
+   * Sign up for an offer on the next visit (D-79): the guest gives name, mobile, email and birthday and gets a code
+   * the cashier takes off a later bill, within the days the restaurant chooses.
+   */
+  welcomeOffer: z.strictObject({
+    enabled: z.boolean(),
+    titleEn: text(80),
+    titleUr: text(80),
+    /** The most the code takes off the bill (a free appetizer up to this price, say). */
+    rewardPaisa: z.number().int().min(100).max(10_000_000),
+    minBillPaisa: z.number().int().min(0).max(10_000_000),
+    validDays: z.number().int().min(1).max(365),
   }),
   /** The owner's morning summary of yesterday, with anything that looks wrong (D-71). */
   digest: z.strictObject({
@@ -162,6 +187,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     showPhotos: true,
     menuViewableWhenOrderingClosed: true,
     showPoweredBy: true,
+    games: true,
   },
   session: { opening: 'guest_with_staff_approval', pendingApprovalExpiryMinutes: 15, idleWarningMinutes: 180 },
   ordering: {
@@ -218,7 +244,24 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
   feedback: { reviewUrl: '', alertAtOrBelow: 2 },
   takeaway: { enabled: false, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
   inventory: { enabled: false, autoSoldOut: true },
-  loyalty: { enabled: false, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
+  loyalty: {
+    enabled: false,
+    mode: 'stamps',
+    rupeesPerPoint: 100,
+    pointsForReward: 500,
+    stampsForReward: 8,
+    minBillPaisa: 50_000,
+    rewardPaisa: 30_000,
+  },
+  wifi: { enabled: false, network: '', password: '' },
+  welcomeOffer: {
+    enabled: false,
+    titleEn: 'A free appetizer on your next visit',
+    titleUr: 'اگلی بار ایک ایپیٹائزر مفت',
+    rewardPaisa: 60_000,
+    minBillPaisa: 0,
+    validDays: 30,
+  },
   digest: { enabled: true, hour: 9, push: true, email: true, whatsapp: true },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },

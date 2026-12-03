@@ -112,5 +112,17 @@
   "stampAgreed": "The guest agreed to keep a stamp card with this number.",
   "stampSave": "Add stamp card",
   "rewardAfterBill": "Reward ready: {reward} off. Make the bill to use it.",
-  "guestWillPay": "Guest will pay by {method}"
+  "guestWillPay": "Guest will pay by {method}",
+  "offerReward": "Sign-up offer",
+  "offerUsed": "{name}: {offer}. Taken off the bill.",
+  "offerCode": "Sign-up code",
+  "offerCodeHint": "The 8-letter code on the guest’s phone, like K7QM-4XPA.",
+  "offerApply": "Use code",
+  "offerProblem": {
+    "unknown": "No such code. Check each letter.",
+    "used": "This code was used already.",
+    "early": "This code starts tomorrow: it is for the next visit.",
+    "expired": "This code has expired.",
+    "min": "The bill is under the minimum for this code."
+  }
 }
