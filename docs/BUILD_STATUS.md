@@ -68,7 +68,20 @@ Advice per dish with suggested prices and what they add a month; one tap to use 
 
 ## Exact next step
 
-Next from the founder's list: (done: supplier price tracking, menu pricing coach, WhatsApp and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
+Last updated 2026-12-03. Founder said "wind it up all". Done from the list: supplier price tracking, menu coach, WhatsApp.
+
+**In progress: staff attendance and payroll (D-77).** Server side is built and committed locally (not pushed; migrations 0021/0022 not yet applied live):
+- `src/modules/people` (schema, client maths, service: clock in/out, PIN clock on a shared screen, shifts, pay rates, advances, payroll, payslips).
+- `src/pipeline/payroll.ts` `paySalary` (payslip + Salaries expense, idempotent key per person and month).
+- Operations `clock.*` and `people.*` in `src/app/api/_ops/staff/people.ts`; isolation refs `shift`, `advance`; error code `WRONG_PIN` (en/ur).
+- Typecheck and boundaries pass. Full `pnpm check` not run yet.
+
+Next, in order:
+1. Screens: Back office tab `team` (who is in, shifts with fix/add, monthly pay with rate/advance/pay), a shared clock-in page `/app/[org]/[branch]/clock` (names + PIN pad), a clock in/out button in the staff shell. English + Urdu in `messages/*/office.json`. Log D-77 in DECISIONS.
+2. Integration test `tests/integration/people.test.ts` (clock twice is one shift, wrong PIN, payroll maths, pay once, expense booked); unit test for `salaryForDays`/`netPay`; demo data (pay rates, 30 days of shifts, an advance; do not pay via payroll in the demo, the demo already has a monthly Salaries expense).
+3. `pnpm check`, commit, push, `pnpm db:migrate --production`, `pnpm db:reset:demo --production`.
+4. Food safety checklists (D-78): daily checklists and fridge temperature logs, same pattern.
+5. Full `pnpm test:e2e`, live check of offline, Plan ahead, prices, coach, WhatsApp receipt, attendance.
 
 ## Earlier next steps (kept for reference)
 

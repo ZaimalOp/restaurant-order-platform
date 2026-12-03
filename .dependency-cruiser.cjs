@@ -22,6 +22,7 @@ const EXTRA = {
   loyalty: ['platform', 'config'],
   inventory: ['platform', 'config'],
   expenses: ['platform', 'config'],
+  people: ['platform', 'identity', 'config'],
   analytics: ORDER.concat(['ai', 'loyalty', 'inventory', 'expenses']),
   audit: [],
   notifications: [],

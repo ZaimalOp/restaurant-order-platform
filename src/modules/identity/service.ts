@@ -383,7 +383,19 @@ export async function hasPin(ctx: TenantContext): Promise<boolean> {
 /** Five wrong PINs lock unlocking for five minutes. */
 export async function checkPin(ctx: TenantContext, pin: string): Promise<boolean> {
   if (ctx.actor.type !== 'staff') throw forbidden();
-  const where = and(eq(staffPins.orgId, ctx.orgId), eq(staffPins.userId, ctx.actor.userId));
+  return pinMatches(ctx.orgId, ctx.actor.userId, pin);
+}
+
+/**
+ * Someone else's PIN, typed on a shared clock-in screen (D-77). Same lock as unlocking: five wrong PINs lock that
+ * person's PIN for five minutes, so guessing on a shared tablet gets nowhere.
+ */
+export async function checkPinOf(ctx: TenantContext, userId: string, pin: string): Promise<boolean> {
+  return pinMatches(ctx.orgId, userId, pin);
+}
+
+async function pinMatches(orgId: string, userId: string, pin: string): Promise<boolean> {
+  const where = and(eq(staffPins.orgId, orgId), eq(staffPins.userId, userId));
   const [row] = await db().select().from(staffPins).where(where);
   if (!row) throw notFound('No PIN set');
   const now = clock.now();

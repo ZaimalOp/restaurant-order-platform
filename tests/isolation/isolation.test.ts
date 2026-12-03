@@ -226,6 +226,14 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     itemIds: [b.item.burger],
     categoryIds: [],
   });
+  const people = await import('@/modules/people');
+  const waiterId = await b.user('waiter');
+  const shift = await people.saveShift(ctx, {
+    userId: waiterId,
+    clockIn: new Date('2026-01-05T05:00:00Z'),
+    clockOut: new Date('2026-01-05T13:00:00Z'),
+  });
+  const advance = await people.addAdvance(ctx, { userId: waiterId, amountPaisa: 100_000, givenOn: '2026-01-05' });
   const q = async (text: string) => (await rawSql().unsafe<{ id: string }[]>(text))[0]?.id ?? ANY;
   const item = b.menu.items.find((i) => i.id === b.item.burger)!;
   return {
@@ -265,6 +273,8 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     supplier: supplier.id,
     purchase: purchase.id,
     supplierPayment: payment.id,
+    shift: shift.id,
+    advance: advance.id,
   };
 }
 

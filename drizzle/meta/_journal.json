@@ -148,6 +148,20 @@
       "when": 1796251530948,
       "tag": "0020_owner_digests_tenancy",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796257811697,
+      "tag": "0021_staff_pay",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796257818002,
+      "tag": "0022_staff_pay_tenancy",
+      "breakpoints": true
     }
   ]
 }
