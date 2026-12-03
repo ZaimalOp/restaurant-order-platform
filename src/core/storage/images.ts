@@ -62,3 +62,41 @@ export async function storePrivateImage(orgId: string, rawPath: string, folder: 
   await storage().remove('private', [rawPath]);
   return p;
 }
+
+/**
+ * The strongest colours in a restaurant's logo (D-86), to start its brand scheme from: the image is shrunk, white,
+ * black, grey and see-through pixels are left out, and the rest grouped. Up to three, most common first, each
+ * clearly different from the ones before. A grey logo gives its darkest tone.
+ */
+export async function logoColors(orgId: string, path: string, published: boolean): Promise<string[]> {
+  assertOrgPath(path, orgId);
+  const raw = await storage().read(published ? 'menu' : 'private', path);
+  if (!published) await inspectImage(raw);
+  const { data } = await sharp(raw).resize(56, 56, { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const groups = new Map<string, { n: number; r: number; g: number; b: number }>();
+  let darkest: [number, number, number] | null = null;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+    if (a < 160) continue;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (!darkest || max < Math.max(...darkest)) darkest = [r, g, b];
+    if (min > 225 || max < 28 || max - min < 28) continue;
+    const key = `${r >> 5}-${g >> 5}-${b >> 5}`;
+    const c = groups.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+    c.n++;
+    c.r += r;
+    c.g += g;
+    c.b += b;
+    groups.set(key, c);
+  }
+  const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  const picks: [number, number, number][] = [];
+  for (const c of [...groups.values()].sort((x, y) => y.n - x.n)) {
+    const rgb: [number, number, number] = [c.r / c.n, c.g / c.n, c.b / c.n];
+    if (picks.every((p) => Math.hypot(p[0] - rgb[0], p[1] - rgb[1], p[2] - rgb[2]) > 70)) picks.push(rgb);
+    if (picks.length === 3) break;
+  }
+  if (!picks.length && darkest) picks.push(darkest);
+  return picks.map((p) => hex(...p));
+}

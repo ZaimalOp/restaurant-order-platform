@@ -24,7 +24,7 @@ export function DemoGate({ product: _product }: { product: string }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center bg-[#03272c] px-4">
+    <main className="relative isolate grid min-h-dvh place-items-center bg-[#071a3a] px-4">
       <Glow className="-z-10" />
       <Card className="enter-pop w-full max-w-md rounded-[2rem] border-transparent p-7 shadow-lift-3">
         <Brand height={28} className="mb-3" />

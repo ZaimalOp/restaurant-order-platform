@@ -11,7 +11,8 @@ import { buzz, flyTo, Roll, TabGlide } from '@/components/motion';
 import { Button, cn, EmptyState } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
 import { toast } from '@/components/ui/toast';
-import { brandVars } from '@/core/client/color';
+import { schemeVars } from '@/core/client/color';
+import { usePageScheme } from '@/core/client/scheme';
 import { formatPaisa } from '@/core/money';
 import { findItem, type MenuSnapshot } from '@/modules/menu/client';
 import { MenuBrowser, type MenuItemView, type MenuView } from '../menu/browser';
@@ -48,7 +49,12 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
   const nav = useRef<HTMLElement>(null);
 
   const soldOut = useMemo(() => new Set(state.soldOut), [state.soldOut]);
-  const vars = useMemo(() => brandVars(state.restaurant.color) as CSSProperties, [state.restaurant.color]);
+  const { restaurant } = state;
+  const scheme = useMemo(
+    () => schemeVars({ color: restaurant.color, accent: restaurant.accent, surface: restaurant.surface }),
+    [restaurant.color, restaurant.accent, restaurant.surface],
+  );
+  usePageScheme({ color: restaurant.color, accent: restaurant.accent, surface: restaurant.surface });
   const openOrders = state.orders.filter((o) => !['SERVED', 'CANCELLED', 'REJECTED'].includes(o.status)).length;
   const picks = useMemo(() => (menu ? housePicks((menu.menu as unknown as MenuView).items, soldOut) : []), [menu, soldOut]);
   const canOrder = state.ordering.allowed;
@@ -67,7 +73,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
   );
 
   return (
-    <div style={vars} className={cn('mx-auto min-h-dvh max-w-3xl', frame && 'max-w-none')}>
+    <div style={scheme.style as CSSProperties} className={cn('mx-auto min-h-dvh max-w-3xl bg-paper text-ink', scheme.className, frame && 'max-w-none')}>
       <header className="sticky top-0 z-30 bg-card/90 shadow-lift-1 backdrop-blur-lg">
         <div className="flex items-center gap-2.5 px-4 py-2">
           {state.restaurant.logo ? <img src={state.restaurant.logo} alt="" className="enter-pop size-10 shrink-0 rounded-xl object-cover" /> : null}

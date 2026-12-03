@@ -159,6 +159,8 @@ export async function guestState(s: GuestScope) {
     restaurant: {
       name: s.org.name,
       color: s.org.brandColor,
+      accent: s.org.accentColor,
+      surface: s.org.surface,
       logo: s.org.logoPath ? storage().publicUrl(`${s.org.logoPath}-320.webp`) : null,
       branch: ctx.branch.name,
       timezone: ctx.branch.timezone,
@@ -244,7 +246,9 @@ export async function receiptView(orgId: string, branchId: string, billId: strin
   const label = (await tableLabels(ctx, [visit.tableId])).get(visit.tableId)?.label ?? '';
   return {
     restaurant: org?.name ?? '',
-    color: org?.brandColor ?? '#0b6e6e',
+    color: org?.brandColor ?? '#1766d6',
+    accent: org?.accentColor ?? '#ffb224',
+    surface: org?.surface ?? 'light',
     logo: org?.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null,
     branch: ctx.branch.name,
     timezone: ctx.branch.timezone,

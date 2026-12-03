@@ -15,7 +15,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0b6e6e',
+  themeColor: '#1766d6',
 };
 
 export default async function StaffRoot({ children }: { children: ReactNode }) {

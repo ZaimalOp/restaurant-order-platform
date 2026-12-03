@@ -171,3 +171,30 @@ describe('food safety (D-78)', () => {
     expect(alert).toMatchObject({ count: 3, detail: '1', severity: 'warning' }); // closing on the 10th, both on the 11th
   });
 });
+
+describe('brand colours from a logo (D-86)', () => {
+  it('finds the logo’s strong colours and skips white, black and grey', async () => {
+    const sharp = (await import('sharp')).default;
+    const { storage } = await import('@/core/storage');
+    const { logoColors } = await import('@/core/storage/images');
+    const owner = await b.ctx();
+    // Red on the left, blue on the right, a white border and black text-like bar.
+    const png = await sharp({ create: { width: 120, height: 60, channels: 4, background: '#ffffff' } })
+      .composite([
+        { input: await sharp({ create: { width: 60, height: 40, channels: 4, background: '#c0392b' } }).png().toBuffer(), left: 0, top: 10 },
+        { input: await sharp({ create: { width: 40, height: 40, channels: 4, background: '#1766d6' } }).png().toBuffer(), left: 70, top: 10 },
+        { input: await sharp({ create: { width: 120, height: 6, channels: 4, background: '#000000' } }).png().toBuffer(), left: 0, top: 54 },
+      ])
+      .png()
+      .toBuffer();
+    const path = `org/${owner.orgId}/uploads/logo/test-logo`;
+    await storage().write('private', path, png, 'image/png');
+    const colors = await logoColors(owner.orgId, path, false);
+    expect(colors.length).toBeGreaterThanOrEqual(2);
+    const near = (hex: string, target: string) =>
+      Math.hypot(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) - parseInt(target.slice(i, i + 2), 16))) < 40;
+    expect(near(colors[0], '#c0392b')).toBe(true); // the larger area first
+    expect(colors.some((c) => near(c, '#1766d6'))).toBe(true);
+    await expect(logoColors(owner.orgId, 'org/someone-else/uploads/logo/x', false)).rejects.toBeTruthy();
+  });
+});

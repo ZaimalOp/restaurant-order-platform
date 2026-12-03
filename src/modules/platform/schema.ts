@@ -10,7 +10,12 @@ export const organizations = pgTable(
     slug: text('slug').notNull().unique(),
     name: text('name').notNull(),
     logoPath: text('logo_path'),
-    brandColor: text('brand_color').notNull().default('#0b6e6e'),
+    brandColor: text('brand_color').notNull().default('#1766d6'),
+    /** Brand scheme (D-86): a second colour for highlights, the screens' background tone, and whether staff screens
+     * use the restaurant's colours too (otherwise they keep the product's). */
+    accentColor: text('accent_color').notNull().default('#ffb224'),
+    surface: text('surface').$type<'light' | 'warm' | 'cool' | 'dark'>().notNull().default('light'),
+    staffTheme: boolean('staff_theme').notNull().default(false),
     status: text('status').$type<'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled'>().notNull().default('trial'),
     isDemo: boolean('is_demo').notNull().default(false),
     trialEndsAt: ts('trial_ends_at'),
@@ -18,7 +23,10 @@ export const organizations = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [oneOf('organizations_status_check', t.status, ['trial', 'active', 'past_due', 'suspended', 'cancelled'])],
+  (t) => [
+    oneOf('organizations_status_check', t.status, ['trial', 'active', 'past_due', 'suspended', 'cancelled']),
+    oneOf('organizations_surface_check', t.surface, ['light', 'warm', 'cool', 'dark']),
+  ],
 );
 
 export const branches = pgTable(

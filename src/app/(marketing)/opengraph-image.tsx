@@ -13,11 +13,11 @@ export default async function Image() {
   const t = await marketingText('en');
   const logo = `data:image/png;base64,${(await readFile(join(process.cwd(), 'public/brand/logo-light.png'))).toString('base64')}`;
   return new ImageResponse(
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 90, background: 'linear-gradient(150deg, #052c31 0%, #03222a 60%, #3a2b0c 100%)', color: '#fff' }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 90, background: 'linear-gradient(150deg, #0a1f45 0%, #071733 60%, #14316e 100%)', color: '#fff' }}>
       <img src={logo} width={520} height={112} alt="" />
       <div style={{ display: 'flex', marginTop: 56, fontSize: 104, fontWeight: 800, lineHeight: 1.02, letterSpacing: -3 }}>
         {['hero.line1', 'hero.line2', 'hero.line3'].map((k, i) => (
-          <span key={k} style={{ marginRight: 28, color: i === 2 ? '#ffb224' : '#fff' }}>
+          <span key={k} style={{ marginRight: 28, color: i === 2 ? '#3b8cff' : '#fff' }}>
             {t(k)}
           </span>
         ))}

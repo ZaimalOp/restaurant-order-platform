@@ -9,7 +9,7 @@ import { AppError, invalid, notFound } from '@/core/errors';
 import { FLAG_KEYS, flagsFor } from '@/core/flags';
 import { randomToken } from '@/core/ids';
 import { storage } from '@/core/storage';
-import { publishMenuImage, storePrivateImage } from '@/core/storage/images';
+import { logoColors, publishMenuImage, storePrivateImage } from '@/core/storage/images';
 import {
   branchConfigSchema,
   getConfig,
@@ -751,6 +751,9 @@ export const managementOps = {
           slug: org.slug,
           name: org.name,
           brandColor: org.brandColor,
+          accentColor: org.accentColor,
+          surface: org.surface,
+          staffTheme: org.staffTheme,
           logoUrl: org.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null,
           defaultLocale: org.defaultLocale,
           status: org.status,
@@ -781,6 +784,12 @@ export const managementOps = {
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/)
         .optional(),
+      accentColor: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      surface: z.enum(['light', 'warm', 'cool', 'dark']).optional(),
+      staffTheme: z.boolean().optional(),
       rawLogoPath: z.string().max(300).nullish(),
       defaultLocale: z.enum(['en', 'ur']).optional(),
     }),
@@ -790,10 +799,25 @@ export const managementOps = {
         updateBranding(tx, ctx, {
           name: i.name,
           brandColor: i.brandColor,
+          accentColor: i.accentColor,
+          surface: i.surface,
+          staffTheme: i.staffTheme,
           defaultLocale: i.defaultLocale,
           ...(logoPath ? { logoPath } : {}),
         }),
       );
+    },
+  }),
+  /** Colours read from the restaurant's logo (D-86): the two strongest, to start the brand scheme from. */
+  'org.logoColors': orgOp({
+    kind: 'command',
+    permission: 'org.settings.edit',
+    input: z.object({ rawLogoPath: z.string().max(300).nullish() }),
+    run: async (ctx, i) => {
+      const org = await findOrg(ctx.orgId);
+      const path = i.rawLogoPath ?? (org?.logoPath ? `${org.logoPath}-320.webp` : null);
+      if (!path) throw notFound('Upload your logo first');
+      return { colors: await logoColors(ctx.orgId, path, !i.rawLogoPath) };
     },
   }),
   'org.modules': orgOp({

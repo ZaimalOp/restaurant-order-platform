@@ -1,26 +1,27 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens. The palette is Lahore's glazed kashi tile: peacock, turquoise and lapis, lit by marigold and chilli.
+ * Design tokens. The product palette follows the logo: deep navy and bright blue (D-86), with marigold for ratings.
  * Status colours are fixed across the whole app (masterplan §19.2). The recurring shapes are the tile and the kitchen chit.
  */
 :root {
-  --ink: #0e2529;
-  --muted: #4c6165;
-  --paper: #eef5f3;
+  /* Product palette from the logo (D-86): deep navy and the logo's blue. Restaurants can recolour their own screens. */
+  --ink: #0b1a33;
+  --muted: #4b5a75;
+  --paper: #f3f6fb;
   --card: #ffffff;
-  --sunk: #e2edea;
-  --line: #d0dfdb;
-  --line-strong: #738c8a;
-  --brand: #0a6e70;
-  --brand-strong: #064d50;
-  --brand-soft: #d8f0ec;
+  --sunk: #e7edf7;
+  --line: #d3dcec;
+  --line-strong: #7686a3;
+  --brand: #1766d6;
+  --brand-strong: #0f4fb4;
+  --brand-soft: #e4edfd;
   --on-brand: #ffffff;
   --saffron: #ffb224;
-  --glaze: #17b3a5;
+  --glaze: #3b8cff;
   --lapis: #1f46c7;
   --chilli: #e4472b;
-  --night: #04262b;
+  --night: #071a3a;
   /* Chart series, checked with the palette validator (D-40). */
   --viz-1: #00948a;
   --viz-2: #c2571a;
@@ -39,9 +40,9 @@
   --s-hold-soft: #ece5fa;
 
   /* Depth: one light from above, tinted by the glaze. */
-  --lift-1: 0 1px 2px rgb(6 50 54 / 0.06), 0 2px 8px -2px rgb(6 50 54 / 0.08);
-  --lift-2: 0 2px 4px rgb(6 50 54 / 0.06), 0 10px 24px -8px rgb(6 50 54 / 0.16);
-  --lift-3: 0 4px 8px rgb(6 50 54 / 0.08), 0 28px 56px -16px rgb(6 50 54 / 0.3);
+  --lift-1: 0 1px 2px rgb(10 30 70 / 0.06), 0 2px 8px -2px rgb(10 30 70 / 0.08);
+  --lift-2: 0 2px 4px rgb(10 30 70 / 0.06), 0 10px 24px -8px rgb(10 30 70 / 0.16);
+  --lift-3: 0 4px 8px rgb(10 30 70 / 0.08), 0 28px 56px -16px rgb(10 30 70 / 0.3);
   --sheen: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.12);
 
   /* Motion. Springs are sampled curves, so the browser runs them off the main thread. */
@@ -55,17 +56,17 @@
 
 /* Kitchen display: dark by default, high contrast, readable across a hot room. */
 .kds {
-  --ink: #f2f8f7;
-  --muted: #a6bbb9;
-  --paper: #061a1d;
-  --card: #0f2a2e;
-  --sunk: #0a2125;
-  --line: #234449;
-  --line-strong: #7d9794;
-  --brand: #37c0b5;
-  --brand-strong: #6fdcd2;
-  --brand-soft: #123c3e;
-  --on-brand: #03201f;
+  --ink: #eef3fb;
+  --muted: #a3b2cc;
+  --paper: #060f22;
+  --card: #0d1b36;
+  --sunk: #0a1530;
+  --line: #22345a;
+  --line-strong: #7a8bab;
+  --brand: #4c9dff;
+  --brand-strong: #8fc0ff;
+  --brand-soft: #13285a;
+  --on-brand: #04122b;
   --s-new: #8ab6ff;
   --s-new-soft: #18305a;
   --s-prep: #ffbf6b;
@@ -896,8 +897,8 @@
   inset: 0;
   overflow: hidden;
   background:
-    radial-gradient(120% 80% at 50% 120%, #0b4a4c 0%, transparent 60%),
-    linear-gradient(160deg, #052c31 0%, #03222a 55%, #021a1f 100%);
+    radial-gradient(120% 80% at 50% 120%, #12306b 0%, transparent 60%),
+    linear-gradient(160deg, #0a1f45 0%, #071733 55%, #050f24 100%);
 }
 .glow > span:not(.glow-grain) {
   position: absolute;
@@ -909,7 +910,7 @@
   height: min(52vmax, 60rem);
   inset-block-start: max(-18vmax, -20rem);
   inset-inline-end: max(-12vmax, -14rem);
-  background: radial-gradient(circle, rgb(255 178 36 / 0.55), rgb(255 178 36 / 0) 68%);
+  background: radial-gradient(circle, rgb(59 140 255 / 0.55), rgb(59 140 255 / 0) 68%);
   animation: glow-drift-a 22s ease-in-out infinite alternate;
 }
 .glow-b {
@@ -917,7 +918,7 @@
   height: min(44vmax, 52rem);
   inset-block-end: max(-20vmax, -22rem);
   inset-inline-start: max(-14vmax, -16rem);
-  background: radial-gradient(circle, rgb(255 110 64 / 0.38), rgb(255 110 64 / 0) 70%);
+  background: radial-gradient(circle, rgb(99 102 241 / 0.38), rgb(99 102 241 / 0) 70%);
   animation: glow-drift-b 26s ease-in-out infinite alternate;
 }
 .glow-c {
@@ -925,7 +926,7 @@
   height: min(34vmax, 40rem);
   inset-block-start: 30%;
   inset-inline-start: 38%;
-  background: radial-gradient(circle, rgb(45 212 191 / 0.22), rgb(45 212 191 / 0) 70%);
+  background: radial-gradient(circle, rgb(34 211 238 / 0.22), rgb(34 211 238 / 0) 70%);
   animation: glow-drift-c 30s ease-in-out infinite alternate;
 }
 .glow-grain {

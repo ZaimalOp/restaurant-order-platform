@@ -558,7 +558,7 @@
     "nav": {
       "overview": "Overview",
       "branches": "Branches",
-      "branding": "Name and logo",
+      "branding": "Brand and colours",
       "modules": "Features",
       "subscription": "Plan",
       "audit": "Activity"
@@ -583,7 +583,7 @@
     "noMenu": "No menu published",
     "name": "Restaurant name",
     "colour": "Main colour",
-    "colourHint": "Used on the guest phone menu. Text stays readable on any colour.",
+    "colourHint": "Buttons, the menu header, prices and the waiter button.",
     "logo": "Logo",
     "defaultLanguage": "First language",
     "modules": "Features",
@@ -635,7 +635,50 @@
       "guest_feedback": "Guest feedback",
       "branches_multi": "More than one branch",
       "notifications_external": "Messages outside the app"
-    }
+    },
+    "brandingHint": "Make the guest menu, and if you like the staff screens, look like your restaurant.",
+    "identity": "Name and logo",
+    "matchLogo": "Match my logo",
+    "matchLogoHint": "Reads the colours in your logo and uses the strongest two. You can change them after.",
+    "fromLogo": "From your logo:",
+    "noLogoColors": "No clear colours found in the logo. Pick them below.",
+    "colours": "Colours",
+    "coloursHint": "Text on your colours is checked and adjusted so it stays easy to read.",
+    "accent": "Accent colour",
+    "accentHint": "Stars, badges and small highlights.",
+    "palettesTitle": "Or start from a ready-made scheme",
+    "palettes": {
+      "royal": "Royal blue",
+      "teal": "Teal and marigold",
+      "spice": "Spice red",
+      "forest": "Forest green",
+      "plum": "Plum",
+      "charcoal": "Charcoal and gold",
+      "night": "Night"
+    },
+    "surface": "Background",
+    "surfaces": {
+      "light": "Light",
+      "warm": "Warm cream",
+      "cool": "Cool",
+      "dark": "Dark"
+    },
+    "staffTheme": "Use these colours on staff screens too",
+    "staffThemeHint": "Kitchen, waiter, cashier and back office take your colours and background. Off: they keep the standard blue.",
+    "preview": "Preview",
+    "previewHint": "The guest menu as your guests will see it.",
+    "previewTable": "Table 4",
+    "previewWaiter": "Waiter",
+    "previewHello": "Good evening",
+    "previewAsk": "What would you like?",
+    "previewCats": {
+      "chai": "Chai",
+      "snacks": "Snacks",
+      "desi": "Desi"
+    },
+    "previewDish1": "Chicken karahi",
+    "previewDish2": "Karak chai",
+    "previewCart": "View cart · 2 items"
   },
   "deals": {
     "title": "Deals",

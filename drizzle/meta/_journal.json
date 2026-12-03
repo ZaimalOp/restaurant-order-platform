@@ -204,6 +204,13 @@
       "when": 1796321019919,
       "tag": "0028_staff_two_step",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796336316539,
+      "tag": "0029_brand_scheme",
+      "breakpoints": true
     }
   ]
 }

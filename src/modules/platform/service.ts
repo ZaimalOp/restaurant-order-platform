@@ -188,7 +188,11 @@ export async function updateBranch(tx: Tx, ctx: TenantContext, id: string, patch
   return row;
 }
 
-export async function updateBranding(tx: Tx, ctx: TenantContext, patch: { name?: string; brandColor?: string; logoPath?: string | null; defaultLocale?: string }): Promise<OrgRow> {
+export async function updateBranding(
+  tx: Tx,
+  ctx: TenantContext,
+  patch: { name?: string; brandColor?: string; accentColor?: string; surface?: OrgRow['surface']; staffTheme?: boolean; logoPath?: string | null; defaultLocale?: string },
+): Promise<OrgRow> {
   const before = await findOrg(ctx.orgId, tx);
   const [row] = await tx.update(organizations).set(patch).where(eq(organizations.id, ctx.orgId)).returning();
   await writeAudit(tx, ctx, { action: 'org.branding', entityType: 'organization', entityId: ctx.orgId, before, after: row });

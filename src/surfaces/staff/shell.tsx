@@ -27,6 +27,7 @@ import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/compone
 import { LanguageToggle } from '@/components/language';
 import { ApiError, useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { useLink } from '@/core/client/realtime';
+import { usePageScheme } from '@/core/client/scheme';
 import { ClockButton } from './clock-button';
 import { TwoStepButton } from './two-step';
 import { useLogout } from './logout';
@@ -130,6 +131,7 @@ export function StaffShell({
   const api = useStaffApi();
   const path = usePathname();
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
+  usePageScheme(me.data?.brand ?? null);
   const org = useStaffQuery('me.org', undefined, { staleTime: 300_000, enabled: !api.pane });
   const [open, setOpen] = useState(false);
   const nav = useRef<HTMLElement>(null);

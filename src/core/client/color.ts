@@ -36,3 +36,44 @@ export function brandVars(hex: string): Record<string, string> {
     '--on-brand': contrast(css(brand), '#ffffff') >= 4.5 ? '#ffffff' : css(ink),
   };
 }
+
+export type Surface = 'light' | 'warm' | 'cool' | 'dark';
+export interface Scheme {
+  color: string;
+  accent?: string;
+  surface?: Surface;
+}
+
+/** Background tones (D-86). Dark reuses the kitchen screen's tested dark set (`.kds`). */
+const SURFACES: Record<Exclude<Surface, 'light' | 'dark'>, Record<string, string>> = {
+  warm: { '--paper': '#faf6ef', '--sunk': '#f1eadf', '--line': '#e5dccd', '--line-strong': '#8c7e68', '--ink': '#2a2118', '--muted': '#6b5d4c' },
+  cool: { '--paper': '#f1f5fa', '--sunk': '#e3eaf3', '--line': '#d0dae6', '--line-strong': '#74849b', '--ink': '#122033', '--muted': '#4d5b70' },
+};
+
+/**
+ * A restaurant's whole scheme as CSS variables (D-86): its colour (contrast-checked as `brandVars`), its accent for
+ * highlights such as ratings, and the background tone. On the dark tone the colour is lightened until it reads on
+ * the dark cards. Returns the variables and the class the root element needs.
+ */
+export function schemeVars(s: Scheme): { style: Record<string, string>; className: string } {
+  const dark = s.surface === 'dark';
+  const style: Record<string, string> = dark ? darkBrand(s.color) : brandVars(s.color);
+  if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) style['--saffron'] = s.accent;
+  if (s.surface === 'warm' || s.surface === 'cool') Object.assign(style, SURFACES[s.surface]);
+  return { style, className: dark ? 'kds' : '' };
+}
+
+function darkBrand(hex: string): Record<string, string> {
+  const base = parse(hex);
+  const card = '#0d1b36';
+  let light = base;
+  for (let i = 0; i < 14 && contrast(css(light), card) < 4.6; i++) light = mix(light, [255, 255, 255], 0.14);
+  let strong = light;
+  for (let i = 0; i < 8 && contrast(css(strong), card) < 7; i++) strong = mix(strong, [255, 255, 255], 0.14);
+  return {
+    '--brand': css(light),
+    '--brand-strong': css(strong),
+    '--brand-soft': css(mix(base, [13, 27, 54], 0.72)),
+    '--on-brand': contrast(css(light), '#ffffff') >= 4.5 ? '#ffffff' : '#04122b',
+  };
+}

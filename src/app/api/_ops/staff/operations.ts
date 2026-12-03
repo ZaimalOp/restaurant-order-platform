@@ -19,7 +19,7 @@ import { accessIn, checkPin, checkTwoStep, hasPin, setOwnPin, startTwoStep, turn
 import { countPrint } from '@/modules/kitchen';
 import { currentMenu, setAvailability, soldOutIds } from '@/modules/menu';
 import { placeOrderSchema } from '@/modules/ordering';
-import { listBranches, setQrPaused } from '@/modules/platform';
+import { findOrg, listBranches, setQrPaused } from '@/modules/platform';
 import { acceptTask, assignTask, completeRequestTask, setPresence, setSections } from '@/modules/service';
 import { getVisit, setGuestBlocked } from '@/modules/session';
 import { updateTable } from '@/modules/floor';
@@ -63,7 +63,7 @@ export const operationOps = {
     permission: null,
     input: none,
     run: async (ctx) => {
-      const [flags, { config }] = await Promise.all([flagsFor(ctx), getConfig(ctx)]);
+      const [flags, { config }, org] = await Promise.all([flagsFor(ctx), getConfig(ctx), findOrg(ctx.orgId)]);
       return {
         org: { id: ctx.org.id, slug: ctx.org.slug, name: ctx.org.name, status: ctx.org.status, isDemo: ctx.org.isDemo },
         branch: { id: ctx.branch.id, slug: ctx.branch.slug, name: ctx.branch.name, timezone: ctx.branch.timezone, qrOrderingPaused: ctx.branch.qrOrderingPaused },
@@ -72,6 +72,8 @@ export const operationOps = {
         flags,
         support: Boolean(ctx.supportSessionId),
         autoLockMinutes: config.security.autoLockMinutes,
+        // The restaurant's colours on staff screens, when it chose that (D-86).
+        brand: org?.staffTheme ? { color: org.brandColor, accent: org.accentColor, surface: org.surface } : null,
         // Screens a branch switches on in Settings (D-78).
         features: { safety: config.foodSafety.enabled },
         hasPin: await hasPin(ctx),
