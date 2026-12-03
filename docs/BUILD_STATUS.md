@@ -68,7 +68,7 @@ Advice per dish with suggested prices and what they add a month; one tap to use 
 
 ## Exact next step
 
-Next from the founder's list: (done: supplier price tracking, menu pricing coach and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
+Next from the founder's list: (done: supplier price tracking, menu pricing coach, WhatsApp and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
 
 ## Earlier next steps (kept for reference)
 
@@ -115,6 +115,7 @@ The founder chose seven of the twelve suggested improvements. All seven are buil
 ## Blockers: what only the founder can do
 
 - **Email for password resets** (D-70): a Resend account (free plan) and, once qrserving.com is linked, its DNS records, then `RESEND_API_KEY` and `EMAIL_FROM` (for example `QRServing <noreply@qrserving.com>`) in Vercel. Until then "Forgot password" offers the WhatsApp support number (`NEXT_PUBLIC_CONTACT_WHATSAPP`).
+- **WhatsApp summary for owners** (D-76): a WhatsApp Business account, an approved template and a token (RUNBOOK: "Turning on the owner's WhatsApp summary").
 - **Domain qrserving.com**: add it to the Vercel project, then follow RUNBOOK "After changing the site's address" (the sweeper address must change too).
 
 1. **Supabase** project (Mumbai): URL, publishable key, secret key, the two connection addresses, all into `.env.live`.

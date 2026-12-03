@@ -43,7 +43,9 @@ export function Summary() {
               {
                 onSuccess: (r) =>
                   toast(
-                    r.pushed || r.emailed ? t('testSent', { pushed: r.pushed, emailed: r.emailed }) : t('testNowhere'),
+                    r.pushed || r.emailed || r.whatsapp
+                      ? t('testSent', { pushed: r.pushed, emailed: r.emailed, whatsapp: r.whatsapp })
+                      : t('testNowhere'),
                   ),
                 onError: (e) => toast(errText(e), 'error'),
               },
@@ -128,7 +130,7 @@ export function Summary() {
                 </pre>
               </details>
             </Card>
-            <Settings />
+            <Settings channels={q.data.channels} />
           </div>
         </div>
       )}
@@ -147,14 +149,20 @@ function Fact({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 /** When and how the summary is sent. Saved as the branch's own setting, with history like every other setting. */
-function Settings() {
+function Settings({ channels }: { channels?: { email: boolean; whatsapp: boolean } }) {
   const t = useTranslations('office.summary');
   const tc = useTranslations('common');
   const errText = useErrorText();
   const q = useStaffQuery('settings.get');
   const save = useStaffCommand('settings.save', { invalidate: ['settings.get'] });
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  const [draft, setDraft] = useState<{ enabled: boolean; hour: number; push: boolean; email: boolean } | null>(null);
+  const [draft, setDraft] = useState<{
+    enabled: boolean;
+    hour: number;
+    push: boolean;
+    email: boolean;
+    whatsapp: boolean;
+  } | null>(null);
   if (!me.data?.permissions.includes('settings.workflow.edit')) return null;
   if (!q.data) return q.isPending ? <SkeletonList rows={1} /> : <ErrorNote message={errText(q.error)} />;
   const f = draft ?? q.data.config.digest;
@@ -198,6 +206,13 @@ function Settings() {
         hint={t('emailHint')}
         checked={f.email}
         onChange={(email) => setDraft({ ...f, email })}
+        disabled={!f.enabled}
+      />
+      <Toggle
+        label={t('whatsapp')}
+        hint={channels?.whatsapp ? t('whatsappHint') : t('whatsappSetup')}
+        checked={f.whatsapp}
+        onChange={(whatsapp) => setDraft({ ...f, whatsapp })}
         disabled={!f.enabled}
       />
       <Button

@@ -374,7 +374,7 @@
     "hint": "Every morning the owner and managers get yesterday in one message: sales, profit, best sellers, and anything that looks wrong.",
     "day": "Day",
     "sendMe": "Send it to me now",
-    "testSent": "Sent: {pushed, plural, =0 {no phone} one {# phone} other {# phones}}, {emailed, plural, =0 {no email} one {# email} other {# emails}}.",
+    "testSent": "Sent: {pushed, plural, =0 {no phone alert} one {# phone alert} other {# phone alerts}}, {emailed, plural, =0 {no email} one {# email} other {# emails}}, {whatsapp, plural, =0 {no WhatsApp} other {WhatsApp}}.",
     "testNowhere": "Nowhere to send it: turn on phone alerts on this device, or set up email for this site.",
     "sales": "Sales",
     "bills": "Bills",
@@ -398,7 +398,10 @@
     "emailHint": "To owners and managers who log in with an email, once email is set up for this site.",
     "foodCost": "Food cost",
     "spent": "Expenses paid",
-    "spentHint": "Bills paid that day, like rent"
+    "spentHint": "Bills paid that day, like rent",
+    "whatsapp": "WhatsApp",
+    "whatsappHint": "To owners' and managers' mobile numbers.",
+    "whatsappSetup": "Needs the WhatsApp Business API to be set up for this site first."
   },
   "plan": {
     "tab": "Plan ahead",

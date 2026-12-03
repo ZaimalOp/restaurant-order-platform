@@ -95,3 +95,12 @@ The first prints your founder password once. The second prints the demo staff lo
 ## After changing the site's address
 
 The database calls the site every 15 seconds (`sweep`, pg_cron + pg_net) at the address that was current when `pnpm cloud:setup` ran. An old address that redirects loses the Authorization header, so every sweep is refused (401) and escalations, approval expiry, payment status checks and report rollups stop running on their own. After any domain change: update `NEXT_PUBLIC_APP_URL` in `.env.live` and Vercel, then run `pnpm cloud:setup` again. `pnpm cloud:setup --check` now reports a sweeper that calls the wrong address or gets refused.
+
+## Turning on the owner's WhatsApp summary (D-76)
+
+1. In Meta Business Manager, create a WhatsApp Business account and add a phone number (not one already used on the WhatsApp app).
+2. Create a message template, category Utility, language English, named for example `daily_summary`, body:
+   `{{1}}` newline `{{2}}` newline `Open: {{3}}`. Wait for approval.
+3. Make a permanent access token (System user with `whatsapp_business_messaging`).
+4. In Vercel, Production: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` (the phone number ID, not the number), `WHATSAPP_SUMMARY_TEMPLATE=daily_summary`. Redeploy.
+5. Each owner or manager needs their mobile number on their profile (sign-up asks for it). Test from Back office, Daily summary, Send it to me now.

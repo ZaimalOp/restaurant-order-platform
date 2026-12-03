@@ -34,6 +34,10 @@ const schema = z.object({
   DEMO_ACCESS_CODE: optional,
   /** Email (D-70): password resets and owner summaries. Without a key, emails are only written to the log. */
   RESEND_API_KEY: optional,
+  /** WhatsApp Business Cloud API (D-76): the owner's morning summary on WhatsApp. */
+  WHATSAPP_TOKEN: optional,
+  WHATSAPP_PHONE_ID: optional,
+  WHATSAPP_SUMMARY_TEMPLATE: optional,
   EMAIL_FROM: optional,
   AI_PROVIDER: z.string().default('mock'),
   AI_API_KEY: optional,

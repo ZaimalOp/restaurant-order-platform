@@ -1,10 +1,35 @@
 'use client';
 
-import { Banknote, CircleCheck, CreditCard, ExternalLink, Gift, Hourglass, QrCode, ReceiptText, Share2, Smartphone, Stamp, Star } from 'lucide-react';
+import {
+  Banknote,
+  CircleCheck,
+  CreditCard,
+  ExternalLink,
+  Gift,
+  Hourglass,
+  MessageCircle,
+  QrCode,
+  ReceiptText,
+  Share2,
+  Smartphone,
+  Stamp,
+  Star,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
-import { Button, buttonClass, Chit, cn, EmptyState, ErrorNote, Field, Input, Textarea, TextField } from '@/components/ui';
+import {
+  Button,
+  buttonClass,
+  Chit,
+  cn,
+  EmptyState,
+  ErrorNote,
+  Field,
+  Input,
+  Textarea,
+  TextField,
+} from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
 import { formatPaisa } from '@/core/money';
@@ -39,8 +64,16 @@ export function BillLines({ bill, title }: { bill: Bill; title: string }) {
       <dl className="perforation mt-3 space-y-1.5 pt-3">
         {row(t('subtotal'), money(bill.subtotalPaisa))}
         {bill.discountPaisa > 0 ? row(t('discount'), money(-bill.discountPaisa)) : null}
-        {bill.serviceChargePaisa > 0 ? row(pick(locale, bill.serviceLabel.en, bill.serviceLabel.ur), money(bill.serviceChargePaisa)) : null}
-        {bill.taxPaisa > 0 ? row(bill.taxIncluded ? t('taxIncluded') : t('tax'), money(bill.taxPaisa), bill.taxIncluded ? 'text-muted' : undefined) : null}
+        {bill.serviceChargePaisa > 0
+          ? row(pick(locale, bill.serviceLabel.en, bill.serviceLabel.ur), money(bill.serviceChargePaisa))
+          : null}
+        {bill.taxPaisa > 0
+          ? row(
+              bill.taxIncluded ? t('taxIncluded') : t('tax'),
+              money(bill.taxPaisa),
+              bill.taxIncluded ? 'text-muted' : undefined,
+            )
+          : null}
         {bill.roundingPaisa !== 0 ? row(t('rounding'), money(bill.roundingPaisa), 'text-muted') : null}
         {row(t('total'), money(bill.totalPaisa), 'text-xl font-bold pt-1')}
         {bill.paidPaisa > 0 && bill.paidPaisa < bill.totalPaisa ? (
@@ -75,7 +108,11 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
     const requested = state.visit?.status === 'BILL_REQUESTED';
     return (
       <main className="px-4 pt-8">
-        <EmptyState icon={requested ? Hourglass : ReceiptText} title={requested ? t('billRequested') : t('billNone')} hint={requested ? undefined : state.service.billByGuest ? t('billNoneHint') : t('billNoneStaff')}>
+        <EmptyState
+          icon={requested ? Hourglass : ReceiptText}
+          title={requested ? t('billRequested') : t('billNone')}
+          hint={requested ? undefined : state.service.billByGuest ? t('billNoneHint') : t('billNoneStaff')}
+        >
           {state.live && state.orders.length > 0 && state.service.billByGuest && !requested ? (
             <div className="w-full max-w-sm space-y-3 text-start">
               {state.payChoice ? <PayChoice choice={state.payChoice} value={payBy} onChange={setPayBy} /> : null}
@@ -128,7 +165,10 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
   return (
     <main className="space-y-5 px-4 pt-5">
       {bill.status === 'PAID' ? (
-        <div className="enter-pop rounded-3xl bg-s-ready-soft px-5 py-7 text-center text-s-ready shadow-lift-1" role="status">
+        <div
+          className="enter-pop rounded-3xl bg-s-ready-soft px-5 py-7 text-center text-s-ready shadow-lift-1"
+          role="status"
+        >
           <CircleCheck className="draw-check swap mx-auto mb-2 size-14" aria-hidden />
           <p className="font-display text-3xl font-extrabold">{t('thankYou')}</p>
           <p>{t('paidHint')}</p>
@@ -138,10 +178,35 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
 
       {bill.status === 'PAID' ? (
         <>
-          <Button variant="secondary" size="lg" icon={Share2} className="w-full" onClick={() => share(`${window.location.origin}/r/${bill.receiptToken}`, t('receipt'))}>
-            {t('shareReceipt')}
-          </Button>
-          {state.feedback.ask || rated ? <Feedback token={token} refresh={refresh} reviewUrl={state.feedback.reviewUrl} onSent={() => setRated(true)} /> : null}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {/* WhatsApp on the guest's own phone (D-76): no account, nothing stored, the guest chooses who gets it. */}
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`${t('receiptWhatsapp', { place: state.restaurant.name })} ${typeof window === 'undefined' ? '' : window.location.origin}/r/${bill.receiptToken}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 text-lg font-semibold text-[#073b1e]"
+            >
+              <MessageCircle className="size-5" aria-hidden />
+              {t('sendWhatsapp')}
+            </a>
+            <Button
+              variant="secondary"
+              size="lg"
+              icon={Share2}
+              className="w-full"
+              onClick={() => share(`${window.location.origin}/r/${bill.receiptToken}`, t('receipt'))}
+            >
+              {t('shareReceipt')}
+            </Button>
+          </div>
+          {state.feedback.ask || rated ? (
+            <Feedback
+              token={token}
+              refresh={refresh}
+              reviewUrl={state.feedback.reviewUrl}
+              onSent={() => setRated(true)}
+            />
+          ) : null}
         </>
       ) : claim?.status === 'CLAIMED' ? (
         <div className="enter rounded-3xl bg-s-hold-soft px-5 py-5 text-s-hold shadow-lift-1" role="status">
@@ -167,7 +232,13 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
               const Icon = ICON[m.type as keyof typeof ICON] ?? Banknote;
               const active = method?.type === m.type && method.id === m.id;
               return (
-                <div key={`${m.type}-${m.id}`} className={cn('enter rounded-3xl border-2 bg-card transition-[border-color,box-shadow] duration-200', active ? 'border-brand shadow-lift-2' : 'border-line shadow-lift-1')}>
+                <div
+                  key={`${m.type}-${m.id}`}
+                  className={cn(
+                    'enter rounded-3xl border-2 bg-card transition-[border-color,box-shadow] duration-200',
+                    active ? 'border-brand shadow-lift-2' : 'border-line shadow-lift-1',
+                  )}
+                >
                   <button
                     type="button"
                     aria-expanded={active}
@@ -192,7 +263,15 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
                     <div className="enter border-t border-line px-4 py-4">
                       {m.type === 'cash' ? <p>{t('payCash')}</p> : null}
                       {m.type === 'card_counter' ? <p>{t('payCard')}</p> : null}
-                      {m.type === 'static_qr' ? <StaticQr token={token} m={m} amount={formatPaisa(left, locale)} billNumber={bill.number} refresh={refresh} /> : null}
+                      {m.type === 'static_qr' ? (
+                        <StaticQr
+                          token={token}
+                          m={m}
+                          amount={formatPaisa(left, locale)}
+                          billNumber={bill.number}
+                          refresh={refresh}
+                        />
+                      ) : null}
                       {m.type === 'provider' ? <ProviderPay token={token} m={m} refresh={refresh} /> : null}
                     </div>
                   ) : null}
@@ -231,7 +310,10 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
     return () => clearTimeout(t);
   }, []);
   const reward = formatPaisa(loyalty.rewardPaisa, locale);
-  const rule = loyalty.minBillPaisa > 0 ? t('stampRule', { min: formatPaisa(loyalty.minBillPaisa, locale), n: loyalty.stampsForReward, reward }) : t('stampRuleAny', { n: loyalty.stampsForReward, reward });
+  const rule =
+    loyalty.minBillPaisa > 0
+      ? t('stampRule', { min: formatPaisa(loyalty.minBillPaisa, locale), n: loyalty.stampsForReward, reward })
+      : t('stampRuleAny', { n: loyalty.stampsForReward, reward });
   const card = loyalty.card;
   if (card) {
     return (
@@ -244,14 +326,32 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
             {`${card.name ? `${card.name} · ` : ''}••${card.last4}`}
           </span>
         </div>
-        <ol className="my-4 grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-2" aria-label={t('stampCount', { n: Math.min(card.stamps, card.needed), of: card.needed })}>
+        <ol
+          className="my-4 grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-2"
+          aria-label={t('stampCount', { n: Math.min(card.stamps, card.needed), of: card.needed })}
+        >
           {Array.from({ length: card.needed }, (_, n) => (
-            <li key={n} style={{ '--i': n } as React.CSSProperties} className={cn('enter-pop grid aspect-square place-items-center rounded-full border-2', n < card.stamps ? 'border-brand bg-brand text-on-brand' : 'border-dashed border-line-strong text-line-strong')}>
-              {n === card.needed - 1 ? <Gift className="size-5" aria-hidden /> : <Stamp className="size-4" aria-hidden />}
+            <li
+              key={n}
+              style={{ '--i': n } as React.CSSProperties}
+              className={cn(
+                'enter-pop grid aspect-square place-items-center rounded-full border-2',
+                n < card.stamps
+                  ? 'border-brand bg-brand text-on-brand'
+                  : 'border-dashed border-line-strong text-line-strong',
+              )}
+            >
+              {n === card.needed - 1 ? (
+                <Gift className="size-5" aria-hidden />
+              ) : (
+                <Stamp className="size-4" aria-hidden />
+              )}
             </li>
           ))}
         </ol>
-        <p className={cn('font-semibold', card.ready && 'text-s-ready')}>{card.ready ? t('rewardReady', { reward }) : t('stampsLeft', { n: card.needed - card.stamps, reward })}</p>
+        <p className={cn('font-semibold', card.ready && 'text-s-ready')}>
+          {card.ready ? t('rewardReady', { reward }) : t('stampsLeft', { n: card.needed - card.stamps, reward })}
+        </p>
         <p className="mt-1 text-sm text-muted">{rule}</p>
       </section>
     );
@@ -284,14 +384,40 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
           setBusy(false);
         }}
       >
-        <TextField label={t('stampPhone')} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="0300 1234567" value={phone} maxLength={24} onChange={(e) => setPhone(e.target.value)} />
-        <TextField label={t('stampName')} autoComplete="given-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <TextField
+          label={t('stampPhone')}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          dir="ltr"
+          placeholder="0300 1234567"
+          value={phone}
+          maxLength={24}
+          onChange={(e) => setPhone(e.target.value)}
+        />
+        <TextField
+          label={t('stampName')}
+          autoComplete="given-name"
+          value={name}
+          maxLength={40}
+          onChange={(e) => setName(e.target.value)}
+        />
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+          />
           <span>{t('stampConsent')}</span>
         </label>
         {error ? <ErrorNote message={error} /> : null}
-        <Button type="submit" className="w-full" busy={busy} disabled={!consent || phone.replace(/\D/g, '').length < 10}>
+        <Button
+          type="submit"
+          className="w-full"
+          busy={busy}
+          disabled={!consent || phone.replace(/\D/g, '').length < 10}
+        >
           {t('stampJoin')}
         </Button>
       </form>
@@ -302,10 +428,28 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
 function MethodName({ m }: { m: Method }) {
   const tc = useTranslations('common');
   const locale = useLocale();
-  return <>{m.type === 'static_qr' || m.type === 'provider' ? pick(locale, m.en, m.ur) || tc(`method.${m.type}`) : tc(`method.${m.type}`)}</>;
+  return (
+    <>
+      {m.type === 'static_qr' || m.type === 'provider'
+        ? pick(locale, m.en, m.ur) || tc(`method.${m.type}`)
+        : tc(`method.${m.type}`)}
+    </>
+  );
 }
 
-function StaticQr({ token, m, amount, billNumber, refresh }: { token: string; m: Method; amount: string; billNumber: number; refresh: () => Promise<void> }) {
+function StaticQr({
+  token,
+  m,
+  amount,
+  billNumber,
+  refresh,
+}: {
+  token: string;
+  m: Method;
+  amount: string;
+  billNumber: number;
+  refresh: () => Promise<void>;
+}) {
   const t = useTranslations('guest');
   const te = useTranslations('errors');
   const [ref, setRef] = useState('');
@@ -314,7 +458,13 @@ function StaticQr({ token, m, amount, billNumber, refresh }: { token: string; m:
   return (
     <div className="space-y-4">
       <p className="font-medium">{t('payQr')}</p>
-      {m.qrUrl ? <img src={m.qrUrl} alt={t('payQr')} className="mx-auto w-full max-w-72 rounded-xl border border-line bg-white" /> : null}
+      {m.qrUrl ? (
+        <img
+          src={m.qrUrl}
+          alt={t('payQr')}
+          className="mx-auto w-full max-w-72 rounded-xl border border-line bg-white"
+        />
+      ) : null}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-sunk p-4">
         <dt className="col-span-2 text-sm text-muted">{t('amountToPay')}</dt>
         <dd className="col-span-2 text-3xl font-bold tnum">{amount}</dd>
@@ -324,7 +474,18 @@ function StaticQr({ token, m, amount, billNumber, refresh }: { token: string; m:
         <dd className="font-semibold tnum">{t('bill', { n: billNumber })}</dd>
       </dl>
       <p className="text-sm text-muted">{t('payQrSteps')}</p>
-      <Field label={t('lastDigits')}>{(p) => <Input {...p} inputMode="numeric" maxLength={4} value={ref} onChange={(e) => setRef(e.target.value.replace(/\D/g, ''))} dir="ltr" />}</Field>
+      <Field label={t('lastDigits')}>
+        {(p) => (
+          <Input
+            {...p}
+            inputMode="numeric"
+            maxLength={4}
+            value={ref}
+            onChange={(e) => setRef(e.target.value.replace(/\D/g, ''))}
+            dir="ltr"
+          />
+        )}
+      </Field>
       <Button
         size="lg"
         className="w-full"
@@ -332,7 +493,11 @@ function StaticQr({ token, m, amount, billNumber, refresh }: { token: string; m:
         onClick={async () => {
           setBusy(true);
           try {
-            await guestCommand(token, 'claimPayment', { methodConfigId: m.id, reference: ref || null, idempotencyKey: key });
+            await guestCommand(token, 'claimPayment', {
+              methodConfigId: m.id,
+              reference: ref || null,
+              idempotencyKey: key,
+            });
           } catch (e) {
             const code = e instanceof GuestError ? e.code : 'INTERNAL';
             toast(te.has(code) ? te(code) : te('INTERNAL'), 'error');
@@ -360,7 +525,9 @@ function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh:
   return (
     <div className="space-y-3">
       <p>{t('payOnlineHint')}</p>
-      {qr ? <img src={qr} alt={t('payOnline')} className="mx-auto w-56 rounded-xl border border-line bg-white p-2" /> : null}
+      {qr ? (
+        <img src={qr} alt={t('payOnline')} className="mx-auto w-56 rounded-xl border border-line bg-white p-2" />
+      ) : null}
       {m.provider === 'mock' ? <p className="text-sm text-muted">{t('demoPayHint')}</p> : null}
       {qr ? null : (
         <Button
@@ -370,14 +537,23 @@ function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh:
           onClick={async () => {
             setBusy(true);
             try {
-              const r = await guestCommand<ProviderStart>(token, 'startProvider', { methodConfigId: m.id, idempotencyKey: key });
-              const d = r.display as { type?: string; url?: string; fields?: Record<string, string>; qrPayload?: string };
+              const r = await guestCommand<ProviderStart>(token, 'startProvider', {
+                methodConfigId: m.id,
+                idempotencyKey: key,
+              });
+              const d = r.display as {
+                type?: string;
+                url?: string;
+                fields?: Record<string, string>;
+                qrPayload?: string;
+              };
               if (d.type === 'form' && d.url && d.fields) {
                 // The provider's own page takes the payment; we never see card or wallet details (D-61).
                 const form = document.createElement('form');
                 form.method = 'POST';
                 form.action = d.url;
-                for (const [k, v] of Object.entries(d.fields)) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: k, value: v }));
+                for (const [k, v] of Object.entries(d.fields))
+                  form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: k, value: v }));
                 document.body.append(form);
                 form.submit();
                 return;
@@ -401,7 +577,17 @@ function ProviderPay({ token, m, refresh }: { token: string; m: Method; refresh:
   );
 }
 
-function Feedback({ token, refresh, reviewUrl, onSent }: { token: string; refresh: () => Promise<void>; reviewUrl: string | null; onSent: () => void }) {
+function Feedback({
+  token,
+  refresh,
+  reviewUrl,
+  onSent,
+}: {
+  token: string;
+  refresh: () => Promise<void>;
+  reviewUrl: string | null;
+  onSent: () => void;
+}) {
   const t = useTranslations('guest');
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -415,7 +601,12 @@ function Feedback({ token, refresh, reviewUrl, onSent }: { token: string; refres
         {reviewUrl ? (
           <>
             <p className="text-sm text-muted">{t('reviewAsk')}</p>
-            <a href={reviewUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('secondary', 'lg', 'w-full')}>
+            <a
+              href={reviewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClass('secondary', 'lg', 'w-full')}
+            >
               <ExternalLink className="size-5 shrink-0" aria-hidden />
               {t('reviewButton')}
             </a>
@@ -432,20 +623,40 @@ function Feedback({ token, refresh, reviewUrl, onSent }: { token: string; refres
       <p className="text-sm text-muted">{t('feedbackHint')}</p>
       <div className="my-3 flex justify-center gap-1" role="radiogroup" aria-label={t('feedbackTitle')}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t('stars', { n })} onClick={() => setRating(n)} className="press grid size-12 place-items-center">
-            <Star key={String(n <= rating)} className={cn('size-9', n <= rating ? 'swap fill-saffron text-saffron' : 'text-line-strong')} style={{ animationDelay: `${n * 50}ms` }} aria-hidden />
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={rating === n}
+            aria-label={t('stars', { n })}
+            onClick={() => setRating(n)}
+            className="press grid size-12 place-items-center"
+          >
+            <Star
+              key={String(n <= rating)}
+              className={cn('size-9', n <= rating ? 'swap fill-saffron text-saffron' : 'text-line-strong')}
+              style={{ animationDelay: `${n * 50}ms` }}
+              aria-hidden
+            />
           </button>
         ))}
       </div>
       {rating ? (
         <div className="space-y-3">
-          <Field label={t('feedbackComment')}>{(p) => <Textarea {...p} rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
+          <Field label={t('feedbackComment')}>
+            {(p) => (
+              <Textarea {...p} rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+            )}
+          </Field>
           <Button
             className="w-full"
             busy={busy}
             onClick={async () => {
               setBusy(true);
-              const out = await guestCommand<{ alerted: boolean } | undefined>(token, 'feedback', { rating, comment: comment || null }).catch(() => undefined);
+              const out = await guestCommand<{ alerted: boolean } | undefined>(token, 'feedback', {
+                rating,
+                comment: comment || null,
+              }).catch(() => undefined);
               onSent();
               setSent({ alerted: Boolean(out?.alerted) });
               setBusy(false);
@@ -471,7 +682,17 @@ async function share(url: string, title: string) {
 type Choice = NonNullable<State['payChoice']>;
 
 /** "How will you pay?" with each method's tax (D-67). The cashier makes the bill for the method chosen. */
-function PayChoice({ choice, value, onChange, changing }: { choice: Choice; value: string | null; onChange: (m: string) => void; changing?: boolean }) {
+function PayChoice({
+  choice,
+  value,
+  onChange,
+  changing,
+}: {
+  choice: Choice;
+  value: string | null;
+  onChange: (m: string) => void;
+  changing?: boolean;
+}) {
   const t = useTranslations('guest');
   const tc = useTranslations('common');
   return (
@@ -482,11 +703,26 @@ function PayChoice({ choice, value, onChange, changing }: { choice: Choice; valu
           const Icon = ICON[m.type as keyof typeof ICON] ?? Banknote;
           const on = value === m.type;
           return (
-            <label key={m.type} className={cn('press flex min-h-14 items-center gap-3 rounded-2xl border-2 bg-card px-4', on ? 'border-brand shadow-lift-1' : 'border-line')}>
-              <input type="radio" name="pay-by" className="sr-only" checked={on} disabled={choice.locked} onChange={() => onChange(m.type)} />
+            <label
+              key={m.type}
+              className={cn(
+                'press flex min-h-14 items-center gap-3 rounded-2xl border-2 bg-card px-4',
+                on ? 'border-brand shadow-lift-1' : 'border-line',
+              )}
+            >
+              <input
+                type="radio"
+                name="pay-by"
+                className="sr-only"
+                checked={on}
+                disabled={choice.locked}
+                onChange={() => onChange(m.type)}
+              />
               <Icon className="size-5 text-brand-strong" aria-hidden />
               <span className="flex-1 font-semibold">{tc(`method.${m.type}`)}</span>
-              {m.taxBps !== null ? <span className="text-sm text-muted">{t('taxRate', { pct: m.taxBps / 100 })}</span> : null}
+              {m.taxBps !== null ? (
+                <span className="text-sm text-muted">{t('taxRate', { pct: m.taxBps / 100 })}</span>
+              ) : null}
             </label>
           );
         })}
@@ -504,7 +740,12 @@ function MethodPrice({ choice, type }: { choice: State['payChoice']; type: strin
   if (!m || (m.taxBps === null && m.totalPaisa === null)) return null;
   return (
     <span className="block text-sm font-normal text-muted">
-      {[m.taxBps !== null ? t('taxRate', { pct: m.taxBps / 100 }) : null, m.totalPaisa !== null ? formatPaisa(m.totalPaisa, locale) : null].filter(Boolean).join(' · ')}
+      {[
+        m.taxBps !== null ? t('taxRate', { pct: m.taxBps / 100 }) : null,
+        m.totalPaisa !== null ? formatPaisa(m.totalPaisa, locale) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
     </span>
   );
 }

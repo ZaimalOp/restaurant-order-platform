@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { sendEmail } from '@/core/email';
+import { canSendWhatsApp, pkWhatsAppNumber, sendWhatsAppSummary } from '@/core/whatsapp';
 import { env } from '@/core/env';
 import { formatMessage } from '@/core/i18n/format';
 import { pickMessages } from '@/core/i18n/messages';
@@ -62,8 +63,8 @@ export async function digestText(
 export async function sendDigestTo(
   ctx: BranchContext,
   date: string,
-  user: { userId: string; email: string | null },
-): Promise<{ pushed: number; emailed: number }> {
+  user: { userId: string; email: string | null; phone?: string | null },
+): Promise<{ pushed: number; emailed: number; whatsapp: number }> {
   const d = await dailyDigest(ctx, date);
   const text = await digestText(d, {
     restaurant: ctx.org.name,
@@ -82,7 +83,10 @@ ${env().NEXT_PUBLIC_APP_URL}${url}`,
     }))
       ? 1
       : 0;
-  return { pushed, emailed };
+  const to = pkWhatsAppNumber(user.phone);
+  const whatsapp =
+    to && (await sendWhatsAppSummary(to, [text.title, text.push, `${env().NEXT_PUBLIC_APP_URL}${url}`])) ? 1 : 0;
+  return { pushed, emailed, whatsapp };
 }
 
 /** The business day before today in the branch's own time: the day a morning summary is about. */
@@ -128,6 +132,13 @@ export async function sendDigest(
         }))
       )
         emailed++;
+    }
+  }
+  // WhatsApp (D-76): to mobile numbers on the team's profiles, once the WhatsApp Business API is set up.
+  if (config.digest.whatsapp && canSendWhatsApp()) {
+    for (const p of people) {
+      const to = pkWhatsAppNumber(p.phone);
+      if (to) await sendWhatsAppSummary(to, [text.title, text.push, `${env().NEXT_PUBLIC_APP_URL}${url}`]);
     }
   }
   await recordDigest(ctx, date, { alerts: d.alerts.length, pushed, emailed });

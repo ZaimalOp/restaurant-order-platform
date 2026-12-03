@@ -196,5 +196,7 @@
   "payingBy": "Paying by",
   "taxRate": "{pct}% tax",
   "payChoiceHint": "Tax depends on how you pay. You can still change it before paying.",
-  "payLocked": "A payment is waiting to be confirmed, so the method cannot change now."
+  "payLocked": "A payment is waiting to be confirmed, so the method cannot change now.",
+  "sendWhatsapp": "Send my receipt on WhatsApp",
+  "receiptWhatsapp": "My receipt from {place}:"
 }

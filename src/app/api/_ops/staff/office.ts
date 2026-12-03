@@ -3,7 +3,9 @@ import { z } from 'zod';
 import sharp from 'sharp';
 
 import { AppError, notFound } from '@/core/errors';
+import { canSendEmail } from '@/core/email';
 import { rateLimit } from '@/core/ratelimit';
+import { canSendWhatsApp } from '@/core/whatsapp';
 import { assertOrgPath, storage } from '@/core/storage';
 import { storeReceiptImage } from '@/core/storage/images';
 import { readReceipt, readSupplierBill } from '@/modules/ai';
@@ -140,6 +142,8 @@ export const officeOps = {
           branch: ctx.branch.name,
           product: env().NEXT_PUBLIC_PRODUCT_NAME,
         }),
+        // Which ways out this site has (D-70, D-76): the screen says when one still needs setting up.
+        channels: { email: canSendEmail(), whatsapp: canSendWhatsApp() },
       };
     },
   }),
@@ -151,8 +155,8 @@ export const officeOps = {
     run: async (ctx, i) => {
       const me = staffId(ctx);
       if (!me) throw new AppError('FORBIDDEN');
-      const email = (await summaryRecipients(ctx.orgId, ctx.branchId)).find((p) => p.userId === me)?.email ?? null;
-      return sendDigestTo(ctx, i.date, { userId: me, email });
+      const mine = (await summaryRecipients(ctx.orgId, ctx.branchId)).find((p) => p.userId === me);
+      return sendDigestTo(ctx, i.date, { userId: me, email: mine?.email ?? null, phone: mine?.phone ?? null });
     },
   }),
   'office.summary': branchOp({

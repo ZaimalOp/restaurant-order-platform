@@ -43,7 +43,11 @@ export const branchConfigSchema = z.strictObject({
     itemLevelStatus: z.boolean(),
     overdueAfterMinutes: z.number().int().min(1).max(240),
     sound: z.boolean(),
-    print: z.strictObject({ enabled: z.boolean(), autoPrintOnSubmit: z.boolean(), paperWidthMm: z.union([z.literal(58), z.literal(80)]) }),
+    print: z.strictObject({
+      enabled: z.boolean(),
+      autoPrintOnSubmit: z.boolean(),
+      paperWidthMm: z.union([z.literal(58), z.literal(80)]),
+    }),
   }),
   service: z.strictObject({
     requestsEnabled: z.boolean(),
@@ -51,7 +55,10 @@ export const branchConfigSchema = z.strictObject({
     tasksEnabled: z.boolean(),
     assignmentMode: z.enum(['broadcast', 'section', 'round_robin', 'manual']),
     pickupStep: z.boolean(),
-    escalation: z.strictObject({ firstAfterSeconds: z.number().int().min(15).max(3600), managerAfterSeconds: z.number().int().min(30).max(7200) }),
+    escalation: z.strictObject({
+      firstAfterSeconds: z.number().int().min(15).max(3600),
+      managerAfterSeconds: z.number().int().min(30).max(7200),
+    }),
     duplicateRequestCooldownSeconds: z.number().int().min(0).max(1800),
   }),
   billing: z.strictObject({
@@ -59,7 +66,12 @@ export const branchConfigSchema = z.strictObject({
     mode: z.enum(['internal', 'companion']),
     billRequestBy: z.enum(['guest_and_staff', 'staff_only']),
     showBillToGuest: z.boolean(),
-    serviceCharge: z.strictObject({ enabled: z.boolean(), rateBps: z.number().int().min(0).max(5000), labelEn: text(60), labelUr: text(60) }),
+    serviceCharge: z.strictObject({
+      enabled: z.boolean(),
+      rateBps: z.number().int().min(0).max(5000),
+      labelEn: text(60),
+      labelUr: text(60),
+    }),
     taxProfileId: z.string().nullable(),
     pricesIncludeTax: z.boolean(),
     rounding: z.enum(['none', 'nearest_1', 'nearest_5', 'nearest_10']),
@@ -119,9 +131,14 @@ export const branchConfigSchema = z.strictObject({
     hour: z.number().int().min(0).max(23),
     push: z.boolean(),
     email: z.boolean(),
+    /** To owners' and managers' mobile numbers, once the WhatsApp Business API is set up (D-76). */
+    whatsapp: z.boolean(),
   }),
   security: z.strictObject({ autoLockMinutes: z.number().int().min(0).max(240) }),
-  businessDay: z.strictObject({ startsAt: hhmm, timezone: z.string().min(1).max(60).refine(isTimeZone, 'Unknown time zone') }),
+  businessDay: z.strictObject({
+    startsAt: hhmm,
+    timezone: z.string().min(1).max(60).refine(isTimeZone, 'Unknown time zone'),
+  }),
   hours: z.partialRecord(z.enum(WEEKDAYS), z.array(z.strictObject({ open: hhmm, close: hhmm })).max(4)),
 });
 
@@ -138,7 +155,14 @@ function isTimeZone(tz: string): boolean {
 
 export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
   schemaVersion: 1,
-  guestApp: { enabled: true, defaultLocale: 'en', languages: ['en', 'ur'], showPhotos: true, menuViewableWhenOrderingClosed: true, showPoweredBy: true },
+  guestApp: {
+    enabled: true,
+    defaultLocale: 'en',
+    languages: ['en', 'ur'],
+    showPhotos: true,
+    menuViewableWhenOrderingClosed: true,
+    showPoweredBy: true,
+  },
   session: { opening: 'guest_with_staff_approval', pendingApprovalExpiryMinutes: 15, idleWarningMinutes: 180 },
   ordering: {
     qrOrderingEnabled: true,
@@ -152,7 +176,13 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     guestCanCancelBeforeAccepted: true,
     respectOpeningHours: false,
   },
-  kitchen: { acceptStep: true, itemLevelStatus: false, overdueAfterMinutes: 15, sound: true, print: { enabled: false, autoPrintOnSubmit: false, paperWidthMm: 80 } },
+  kitchen: {
+    acceptStep: true,
+    itemLevelStatus: false,
+    overdueAfterMinutes: 15,
+    sound: true,
+    print: { enabled: false, autoPrintOnSubmit: false, paperWidthMm: 80 },
+  },
   service: {
     requestsEnabled: true,
     requestTypes: [...REQUEST_TYPES],
@@ -189,7 +219,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
   takeaway: { enabled: false, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
   inventory: { enabled: false, autoSoldOut: true },
   loyalty: { enabled: false, stampsForReward: 8, minBillPaisa: 50_000, rewardPaisa: 30_000 },
-  digest: { enabled: true, hour: 9, push: true, email: true },
+  digest: { enabled: true, hour: 9, push: true, email: true, whatsapp: true },
   security: { autoLockMinutes: 10 },
   businessDay: { startsAt: '05:00', timezone: 'Asia/Karachi' },
   hours: {},
@@ -209,7 +239,10 @@ export function readBranchConfig(raw: unknown): { config: BranchConfig; problems
       if (value !== undefined && !isObject(value)) problems.push(path || 'root');
       const source = isObject(value) ? value : {};
       return Object.fromEntries(
-        Object.keys(defaults).map((k) => [k, walk((schema.shape as Record<string, z.ZodType>)[k], defaults[k], source[k], path ? `${path}.${k}` : k)]),
+        Object.keys(defaults).map((k) => [
+          k,
+          walk((schema.shape as Record<string, z.ZodType>)[k], defaults[k], source[k], path ? `${path}.${k}` : k),
+        ]),
       );
     }
     if (value === undefined) return structuredClone(defaults);
@@ -223,7 +256,9 @@ export function readBranchConfig(raw: unknown): { config: BranchConfig; problems
 }
 
 /** Deep partial of the config, as used by presets and section edits. */
-export type ConfigPatch = { [K in keyof BranchConfig]?: BranchConfig[K] extends object ? Partial<BranchConfig[K]> : BranchConfig[K] };
+export type ConfigPatch = {
+  [K in keyof BranchConfig]?: BranchConfig[K] extends object ? Partial<BranchConfig[K]> : BranchConfig[K];
+};
 
 export function applyPatch(base: BranchConfig, patch: ConfigPatch): BranchConfig {
   const merge = (a: unknown, b: unknown): unknown => {
