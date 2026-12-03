@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { realtimeToken } from '@/core/auth/provider';
+
 import { can } from '@/core/auth/authorize';
 import { withTx } from '@/core/db';
 import { AppError } from '@/core/errors';
@@ -70,6 +72,8 @@ export const operationOps = {
       };
     },
   }),
+  /** The live-updates connection's access token (security audit 2026-12-03): session cookies are HttpOnly. */
+  'me.realtime': branchOp({ kind: 'query', permission: null, input: none, run: async () => ({ access: await realtimeToken() }) }),
   'me.setPin': orgOp({ kind: 'command', permission: null, input: z.object({ pin: z.string().regex(/^\d{4,6}$/) }), run: async (ctx, i) => setOwnPin(ctx, i.pin) }),
   'me.checkPin': orgOp({ kind: 'command', permission: null, input: z.object({ pin: z.string().regex(/^\d{4,6}$/) }), run: async (ctx, i) => ({ ok: await checkPin(ctx, i.pin) }) }),
 

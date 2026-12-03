@@ -8,3 +8,7 @@ allowBuilds:
   '@swc/core': false
   esbuild: true
   sharp: true
+# Security audit 2026-12-03: patched versions of two development tools' dependencies.
+overrides:
+  'cross-spawn@>=7.0.0 <7.1.0': ^7.1.0
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0

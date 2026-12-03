@@ -691,6 +691,9 @@ export const managementOps = {
     run: async (ctx, i) => {
       const before = i.id ? (await listPaymentMethods(ctx)).find((m) => m.id === i.id) : undefined;
       if (i.id && !before) throw notFound('Payment method not found');
+      // The simulated provider is for the demo restaurant only: a real one must never take pretend payments (rule 7).
+      if (i.methodType === 'provider' && (i.providerKey ?? 'mock') === 'mock' && i.enabled && !ctx.org.isDemo)
+        throw invalid('Choose JazzCash or Easypaisa; the demo payment provider is only for the demo restaurant');
       const qrImagePath = i.rawQrPath
         ? await storePrivateImage(ctx.orgId, i.rawQrPath, 'payment-qr')
         : before?.details.qrImagePath;

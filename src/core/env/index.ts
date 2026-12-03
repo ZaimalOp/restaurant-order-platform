@@ -20,8 +20,9 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: optional,
   DATABASE_URL: z.string().min(1),
   DIRECT_DATABASE_URL: optional,
-  GUEST_COOKIE_SECRET: z.string().min(16),
-  CRON_SECRET: z.string().min(16),
+  // At least 256 bits of randomness as base64 (security audit 2026-12-03); cloud:setup makes 43 characters.
+  GUEST_COOKIE_SECRET: z.string().min(32),
+  CRON_SECRET: z.string().min(32),
   PLATFORM_ADMIN_EMAILS: z
     .string()
     .default('')

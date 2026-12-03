@@ -172,8 +172,9 @@ export const easypaisaProvider: PaymentProvider = {
       return { valid: false };
     }
     if (target.protocol !== 'https:' || !EASY_HOSTS.has(target.hostname)) return { valid: false };
-    const r = await fetch(target, { signal: AbortSignal.timeout(10_000) });
-    if (!r.ok) return { valid: false };
+    // No redirects: the answer must come from the Easypay host checked above, not wherever it points.
+    const r = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!r || !r.ok) return { valid: false };
     const d = parseBody(await r.text());
     const ref = d.order_id ?? d.orderId ?? '';
     if (!ref || !(await accountFor(ref))) return { valid: false };

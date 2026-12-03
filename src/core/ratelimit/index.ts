@@ -20,6 +20,8 @@ export const LIMITS = {
   offerSignupPerDevice: { limit: 3, windowSeconds: 3600 },
   orderPerTable: { limit: 20, windowSeconds: 60 },
   guestReadPerDevice: { limit: 240, windowSeconds: 60 },
+  /** Reads from one phone (its device cookie, not its address: a whole café shares one Wi-Fi). Polling is ~12 a minute. */
+  guestQueryPerDevice: { limit: 120, windowSeconds: 60 },
   requestPerTable: { limit: 12, windowSeconds: 60 },
   aiPerVisit: { limit: 10, windowSeconds: 60 },
   menuImportPerOrg: { limit: 10, windowSeconds: 3600 },

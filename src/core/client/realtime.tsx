@@ -65,16 +65,37 @@ export function RealtimeProvider({ children, supabase }: { children: ReactNode; 
     if (api.branch === '_') {
       linkRef.current = 'live';
     } else if (supabase && !api.pane) {
-      void import('@supabase/ssr').then(async ({ createBrowserClient }) => {
+      void import('@supabase/supabase-js').then(async ({ createClient }) => {
         if (closed) return;
         const me = (await qc.fetchQuery({ queryKey: ['me.branch', api.org, api.branch, null], queryFn: () => fetch(`/api/staff/${api.org}/${api.branch}/me.branch`).then((r) => r.json()).then((b) => b.data) })) as { branch: { id: string } };
-        if (closed) return;
-        const client = createBrowserClient(supabase.url, supabase.key);
+        // The session cookies are HttpOnly; the server hands over only a short-lived access token for this link.
+        const access = async () => {
+          const r = await fetch(`/api/staff/${api.org}/${api.branch}/me.realtime`).then((x) => x.json()).catch(() => null);
+          return (r?.data?.access ?? null) as { token: string; expiresAt: number } | null;
+        };
+        const first = await access();
+        if (closed || !first) return set('polling');
+        const client = createClient(supabase.url, supabase.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+        await client.realtime.setAuth(first.token);
+        // A fresh token a minute before this one runs out, for as long as the screen is open.
+        let renew: ReturnType<typeof setTimeout> | undefined;
+        const schedule = (expiresAt: number) => {
+          renew = setTimeout(async () => {
+            const next = await access();
+            if (closed || !next) return;
+            await client.realtime.setAuth(next.token);
+            schedule(next.expiresAt);
+          }, Math.max(30_000, expiresAt - Date.now() - 60_000));
+        };
+        schedule(first.expiresAt);
         const channel = client
           .channel(`branch-${me.branch.id}`)
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'realtime_signals', filter: `branch_id=eq.${me.branch.id}` }, (p) => onTopic(String((p.new as { topic?: string }).topic)))
           .subscribe((status) => set(status === 'SUBSCRIBED' ? 'live' : status === 'CLOSED' ? 'polling' : 'reconnecting'));
-        stop = () => void client.removeChannel(channel);
+        stop = () => {
+          clearTimeout(renew);
+          void client.removeChannel(channel);
+        };
       });
     } else if (!api.pane) {
       let es: EventSource | undefined;

@@ -29,6 +29,7 @@ async function handle(req: NextRequest, { params }: Params, kind: 'query' | 'com
     const raw = jar.get(LOCALE_COOKIE)?.value;
     const locale = isLocale(raw) ? raw : 'en';
     if (kind === 'command') await rateLimit('guestReadPerDevice', meta.ipHash ?? 'x');
+    else await rateLimit('guestQueryPerDevice', sha256(device).slice(0, 24));
     const scope = await joinIfLive(await resolveGuest(p.token, device, meta), locale);
     await checkGuestFlag(scope, op);
     const data = await op.run(scope, await readInput(req, op.input), locale);

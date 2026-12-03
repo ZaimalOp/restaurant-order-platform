@@ -108,7 +108,9 @@ async function sessionClient() {
       getAll: () => jar.getAll(),
       setAll: (list) => {
         try {
-          for (const c of list) jar.set(c.name, c.value, c.options);
+          // HttpOnly always (security audit 2026-12-03): browser scripts never see the refresh token. The live
+          // updates get a short-lived access token from `realtimeToken` instead.
+          for (const c of list) jar.set(c.name, c.value, { ...c.options, httpOnly: true, secure: secureCookies(), sameSite: 'lax' });
         } catch {
           // Server Components cannot set cookies; the next API call refreshes the session.
         }
@@ -161,6 +163,18 @@ const supabase: AuthProvider = {
     return claims?.sub ? { userId: claims.sub, email: String(claims.email ?? '') } : null;
   },
 };
+
+/**
+ * A short-lived access token for the browser's live-updates connection (Supabase Realtime checks it against the
+ * row-level policies). Only the access token: the refresh token stays in the HttpOnly cookie. Null without Supabase.
+ */
+export async function realtimeToken(): Promise<{ token: string; expiresAt: number } | null> {
+  if (!env().usesSupabase) return null;
+  const c = await sessionClient();
+  const { data } = await c.auth.getSession();
+  const s = data.session;
+  return s?.access_token ? { token: s.access_token, expiresAt: (s.expires_at ?? 0) * 1000 } : null;
+}
 
 export function authProvider(): AuthProvider {
   return env().usesSupabase ? supabase : local;

@@ -14,7 +14,7 @@ const env = (db: string) => ({
   TZ: 'UTC',
   DATABASE_URL: process.env.CI_POSTGRES ? `${process.env.CI_POSTGRES}/${db}` : localUrl(db),
   GUEST_COOKIE_SECRET: 'test-guest-cookie-secret-0123456789',
-  CRON_SECRET: 'test-cron-secret-0123456789',
+  CRON_SECRET: 'test-cron-secret-0123456789-0123456789',
   PAYMENT_MOCK_SECRET: 'test-payment-secret-0123456789',
   PLATFORM_ADMIN_EMAILS: 'founder@test.local',
   NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
