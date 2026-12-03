@@ -64,6 +64,8 @@ export const operationOps = {
         flags,
         support: Boolean(ctx.supportSessionId),
         autoLockMinutes: config.security.autoLockMinutes,
+        // Screens a branch switches on in Settings (D-78).
+        features: { safety: config.foodSafety.enabled },
         hasPin: await hasPin(ctx),
       };
     },

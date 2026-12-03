@@ -78,3 +78,11 @@ A migration that adds tenant tables calls `SELECT app.adopt_tables();` (RLS on, 
 
 - The service worker caches only built files and staff page shells, never API answers. Data kept for offline use sits in the browser's localStorage, per restaurant and branch, and is deleted on log-out together with the page copies and any waiting actions (the person is warned first, so nothing is sent later under someone else's login).
 - Waiting actions are replayed through the same authorised operations as live ones: the server checks permission, tenancy and state again, and idempotency keys stop a payment or order being recorded twice.
+
+## Sign-up offer contact details (D-79)
+
+`guest_signups` holds a guest's name, mobile, email and birthday in plain text, because the restaurant needs them to follow up. Only guests who ticked the consent box are stored; the box says what the restaurant may do. RLS and composite keys as every tenant table; the list and CSV need `finance.manage`; the device hash is never sent to the browser. "Remove" wipes the details and keeps only that a code existed. Codes are 8 characters from a 31-letter alphabet (about 40 bits), wrong codes are rate-limited per branch, and a code is used with a conditional update so two tills cannot both use it.
+
+## Staff PIN on a shared clock-in screen (D-77)
+
+The clock-in screen runs on a logged-in staff device and asks for the person's own PIN, checked on the server with the same five-try lock as screen unlocking (`checkPinOf`). The screen shows only names and who is in.

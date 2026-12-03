@@ -226,7 +226,8 @@
       "takeaway": "Takeaway",
       "inventory": "Stock",
       "wifi": "Guest Wi-Fi",
-      "welcomeOffer": "Sign-up offer"
+      "welcomeOffer": "Sign-up offer",
+      "foodSafety": "Food safety"
     },
     "f": {
       "guestApp_enabled": "Phone menu is on",
@@ -298,7 +299,8 @@
       "welcomeOffer_titleUr": "What the offer is (Urdu)",
       "welcomeOffer_rewardPaisa": "Most it takes off the bill",
       "welcomeOffer_minBillPaisa": "Smallest bill it works on",
-      "welcomeOffer_validDays": "Days the code works"
+      "welcomeOffer_validDays": "Days the code works",
+      "foodSafety_enabled": "Daily food safety checks"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
@@ -327,7 +329,8 @@
       "welcomeOffer_enabled": "Guests give their name, mobile, email and birthday and get a code for their next visit. You can see everyone who signed up in Guests, to send them offers.",
       "welcomeOffer_titleEn": "For example: A free appetizer on your next visit.",
       "welcomeOffer_rewardPaisa": "A free appetizer: set this to your dearest appetizer’s price. The cashier takes off up to this much.",
-      "welcomeOffer_validDays": "The code works from the next day for this many days."
+      "welcomeOffer_validDays": "The code works from the next day for this many days.",
+      "foodSafety_enabled": "Opening and closing checklists and fridge temperatures for the kitchen, kept as a printable record. Missed checks and unsafe readings show in Things to check."
     },
     "o": {
       "guestApp_defaultLocale": {

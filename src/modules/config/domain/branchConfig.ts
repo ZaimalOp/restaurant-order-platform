@@ -149,6 +149,8 @@ export const branchConfigSchema = z.strictObject({
     minBillPaisa: z.number().int().min(0).max(10_000_000),
     validDays: z.number().int().min(1).max(365),
   }),
+  /** Opening and closing checklists and fridge temperatures (D-78). */
+  foodSafety: z.strictObject({ enabled: z.boolean() }),
   /** The owner's morning summary of yesterday, with anything that looks wrong (D-71). */
   digest: z.strictObject({
     enabled: z.boolean(),
@@ -254,6 +256,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     rewardPaisa: 30_000,
   },
   wifi: { enabled: false, network: '', password: '' },
+  foodSafety: { enabled: false },
   welcomeOffer: {
     enabled: false,
     titleEn: 'A free appetizer on your next visit',

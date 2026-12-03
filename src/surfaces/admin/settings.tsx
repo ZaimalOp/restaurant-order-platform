@@ -49,6 +49,7 @@ const FORMS = {
     { path: 'minBillPaisa', kind: { type: 'money' } } as F,
     n('validDays', 1, 365),
   ],
+  foodSafety: [b('enabled')],
   wifi: [b('enabled'), { path: 'network', kind: { type: 'text' } } as F, { path: 'password', kind: { type: 'text' } } as F],
   security: [n('autoLockMinutes', 0, 240, 'minutes')],
   businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'text' } } as F],

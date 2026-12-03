@@ -23,7 +23,8 @@
     "orgAdmin": "Restaurant",
     "reports": "Reports",
     "office": "Back office",
-    "clock": "Clock in"
+    "clock": "Clock in",
+    "safety": "Food safety"
   },
   "live": "Live",
   "reconnecting": "Reconnecting",
@@ -116,5 +117,67 @@
     "clockedIn": "Clocked in.",
     "clockedOut": "Clocked out.",
     "clockOutSince": "Clock out (in since {time})"
+  },
+  "safety": {
+    "title": "Food safety",
+    "hint": "Opening and closing checks and fridge temperatures, every day. Kept as a record you can print for a Punjab Food Authority inspection.",
+    "off": "Food safety checks are off",
+    "offHint": "A manager can switch them on in Settings → Food safety.",
+    "openSettings": "Open Settings",
+    "show": "Show",
+    "today": "Today",
+    "record": "Record",
+    "setup": "Set up",
+    "slot": {
+      "opening": "Opening checks",
+      "closing": "Closing checks"
+    },
+    "doneBy": "Done by {name} at {time}",
+    "allGood": "Everything was fine.",
+    "yes": "Yes",
+    "problem": "Problem",
+    "whatWrong": "What is wrong, and what was done?",
+    "saved": "Checks saved.",
+    "finish": "Save the checks",
+    "answerAll": "{n, plural, one {# line left} other {# lines left}}",
+    "temps": "Temperatures",
+    "tempsHint": "Take each reading at least twice a day: at opening and in the evening rush.",
+    "noUnits": "No fridges set up yet.",
+    "range": {
+      "fridge": "safe: 0 to 5 °C",
+      "freezer": "safe: −18 °C or colder",
+      "hot": "safe: 63 °C or hotter"
+    },
+    "reading": "Reading °C",
+    "whatDone": "What did you do?",
+    "whatDoneHint": "For example: moved food to the other fridge, called the technician.",
+    "log": "Log",
+    "logged": "Logged.",
+    "loggedBad": "Logged as out of the safe range.",
+    "noReadingToday": "No reading today yet.",
+    "from": "From",
+    "print": "Print",
+    "recordTitle": "food safety record, {from} to {to}",
+    "missed": "not done",
+    "problems": "{n, plural, one {# problem} other {# problems}}",
+    "ok": "all fine",
+    "noReadings": "No temperature readings.",
+    "units": "Fridges and freezers",
+    "unitsHint": "Everything whose temperature is logged.",
+    "setupNote": "Changes apply from the next check. Checks already done keep the lines they had.",
+    "lineEn": "Line (English)",
+    "lineUr": "Line (Urdu)",
+    "removeLine": "Remove line",
+    "addLine": "Add a line",
+    "unitName": "Name",
+    "newUnit": "Add a fridge, freezer or hot counter",
+    "kind": "Kind",
+    "kinds": {
+      "fridge": "Fridge",
+      "freezer": "Freezer",
+      "hot": "Hot holding"
+    },
+    "inUse": "In use",
+    "addUnit": "Add"
   }
 }

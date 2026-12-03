@@ -147,3 +147,27 @@ describe('attendance and payroll (D-77)', () => {
     await expect(paySalary(owner, { userId: waiterId, month: '2026-11', deductionPaisa: 0, bonusPaisa: 0, payWay: 'cash' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('food safety (D-78)', () => {
+  it('a checklist is done once a day; unsafe readings need a note; missed checks show in things to check', async () => {
+    const safety = await import('@/modules/safety');
+    const { alertsFor } = await import('@/modules/analytics');
+    const kitchen = await b.ctx('kitchen');
+    clock.set(new Date('2026-11-10T10:00:00+05:00'));
+    const [opening] = await safety.checklists(kitchen);
+    const answers = opening.items.map((i, n) => ({ key: i.key, ok: n !== 0, note: n === 0 ? 'Soap ran out, refilled' : null }));
+    await expect(safety.doCheck(kitchen, { slot: 'opening', results: answers.slice(1) })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(safety.doCheck(kitchen, { slot: 'opening', results: answers.map((a) => ({ ...a, note: null })) })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await safety.doCheck(kitchen, { slot: 'opening', results: answers })).problems).toBe(1);
+    await expect(safety.doCheck(kitchen, { slot: 'opening', results: answers })).rejects.toMatchObject({ code: 'DUPLICATE' });
+
+    const fridge = (await safety.units(kitchen)).find((u) => u.kind === 'fridge')!;
+    expect((await safety.logTemperature(kitchen, { unitId: fridge.id, tenths: 40 })).ok).toBe(true);
+    await expect(safety.logTemperature(kitchen, { unitId: fridge.id, tenths: 90 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await safety.logTemperature(kitchen, { unitId: fridge.id, tenths: 90, note: 'Door left open; closed it' })).ok).toBe(false);
+
+    clock.set(new Date('2026-11-12T10:00:00+05:00'));
+    const alert = (await alertsFor(await b.ctx(), '2026-11-10', '2026-11-11')).find((a) => a.kind === 'safety');
+    expect(alert).toMatchObject({ count: 3, detail: '1', severity: 'warning' }); // closing on the 10th, both on the 11th
+  });
+});

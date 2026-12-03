@@ -226,7 +226,8 @@
       "takeaway": "ٹیک اوے",
       "inventory": "اسٹاک",
       "wifi": "مہمانوں کا وائی فائی",
-      "welcomeOffer": "سائن اپ آفر"
+      "welcomeOffer": "سائن اپ آفر",
+      "foodSafety": "غذائی تحفظ"
     },
     "f": {
       "guestApp_enabled": "فون مینو آن ہے",
@@ -298,7 +299,8 @@
       "welcomeOffer_titleUr": "آفر کیا ہے (اردو)",
       "welcomeOffer_rewardPaisa": "بل سے زیادہ سے زیادہ کمی",
       "welcomeOffer_minBillPaisa": "کم از کم بل",
-      "welcomeOffer_validDays": "کوڈ کتنے دن چلے"
+      "welcomeOffer_validDays": "کوڈ کتنے دن چلے",
+      "foodSafety_enabled": "روزانہ غذائی تحفظ کی جانچ"
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "بند ہو تو مہمان کو مختصر پیغام نظر آئے گا۔",
@@ -327,7 +329,8 @@
       "welcomeOffer_enabled": "مہمان نام، موبائل، ای میل اور سالگرہ دیتے ہیں اور اگلی بار کے لیے کوڈ پاتے ہیں۔ سائن اپ کرنے والے سب \"مہمان\" میں نظر آتے ہیں تاکہ آپ آفرز بھیج سکیں۔",
       "welcomeOffer_titleEn": "مثلاً: اگلی بار ایک ایپیٹائزر مفت۔",
       "welcomeOffer_rewardPaisa": "مفت ایپیٹائزر: اپنے سب سے مہنگے ایپیٹائزر کی قیمت لکھیں۔ کیشیئر زیادہ سے زیادہ اتنا کم کرے گا۔",
-      "welcomeOffer_validDays": "کوڈ اگلے دن سے اتنے دن چلتا ہے۔"
+      "welcomeOffer_validDays": "کوڈ اگلے دن سے اتنے دن چلتا ہے۔",
+      "foodSafety_enabled": "کچن کے لیے کھلنے اور بند ہونے کی جانچ اور فریج کا درجہ حرارت، پرنٹ ہونے والے ریکارڈ کے ساتھ۔ چھوٹی جانچ اور غیر محفوظ ریڈنگ \"دیکھنے کی چیزیں\" میں آتی ہیں۔"
     },
     "o": {
       "guestApp_defaultLocale": {

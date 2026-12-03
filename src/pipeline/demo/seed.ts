@@ -30,7 +30,7 @@ import { patchBranchConfig, publishMenu } from '../setup';
 import { writeArt, writeDemoPaymentQr, writeLogo } from './art';
 import { DEALS, FAQ, GROUPS, MENU, PAIRS, RECIPES, STOCK } from './data';
 import { seedHistory } from './history';
-import { seedBackOffice, seedTeam } from './office';
+import { seedBackOffice, seedSafety, seedTeam } from './office';
 
 export const DEMO_SLUG = 'demo-cafe';
 export const DEMO_BRANCHES = ['gulberg', 'dha'] as const;
@@ -231,6 +231,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
             : { enabled: true, mode: 'points', rupeesPerPoint: 100, pointsForReward: 300, minBillPaisa: 0, rewardPaisa: 30_000 },
         wifi: { enabled: true, network: b === 'gulberg' ? 'Demo-Gulberg-Guest' : 'Demo-DHA-Guest', password: 'chai2026' },
         welcomeOffer: { enabled: true, rewardPaisa: 60_000, minBillPaisa: 0, validDays: 30 },
+        foodSafety: { enabled: true },
         takeaway: { enabled: true, orderAhead: true, leadMinutes: 20, aheadHours: 8 },
         inventory: { enabled: true, autoSoldOut: true },
       });
@@ -393,6 +394,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
       // The back office (D-68): suppliers, deliveries, waste, counts and expenses that match this history.
       await seedBackOffice(ctx);
       await seedTeam(ctx);
+      await seedSafety(ctx);
     }
     // The demo team is at work, so tasks reach them at once.
     for (const role of ['branch_manager', 'cashier', 'waiter'] as const) {

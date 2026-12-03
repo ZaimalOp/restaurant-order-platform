@@ -8,6 +8,7 @@ import {
   Lock,
   Menu as MenuIcon,
   Settings2,
+  ShieldCheck,
   Store,
   Table2,
   Wallet,
@@ -26,7 +27,7 @@ import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/compone
 import { LanguageToggle } from '@/components/language';
 import { useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { useLink } from '@/core/client/realtime';
-import { ClockButton } from './clock';
+import { ClockButton } from './clock-button';
 import { useLogout } from './logout';
 
 // ── Connection state (§11.1) ────────────────────────────────────────────────
@@ -93,14 +94,15 @@ export function StaleBanner() {
   );
 }
 
-type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports' | 'office' | 'clock';
-const SCREENS: { key: Exclude<Screen, 'reports'>; icon: LucideIcon; need: string }[] = [
+type Screen = 'kitchen' | 'waiter' | 'cashier' | 'floor' | 'admin' | 'reports' | 'office' | 'clock' | 'safety';
+const SCREENS: { key: Exclude<Screen, 'reports' | 'clock'>; icon: LucideIcon; need: string }[] = [
   { key: 'floor', icon: Table2, need: 'task.assign' },
   { key: 'kitchen', icon: ChefHat, need: 'kitchen.view' },
   { key: 'waiter', icon: ConciergeBell, need: 'task.view' },
   { key: 'cashier', icon: Wallet, need: 'payment.record' },
   { key: 'admin', icon: Settings2, need: 'menu.edit' },
   { key: 'office', icon: Landmark, need: 'finance.manage' },
+  { key: 'safety', icon: ShieldCheck, need: 'kitchen.update' },
 ];
 
 /** Navigation shows only screens this person may use. Inside a demo pane the chrome is hidden. */
@@ -148,7 +150,7 @@ export function StaffShell({
   const perms = new Set(me.data.permissions);
   const base = `/app/${api.org}/${api.branch}`;
   const allowed = perms.has(need);
-  const links = SCREENS.filter((s) => perms.has(s.need));
+  const links = SCREENS.filter((s) => perms.has(s.need) && (s.key !== 'safety' || me.data.features.safety));
 
   return (
     <div className={cn('flex min-h-dvh flex-col bg-paper text-ink', dark && 'kds')}>
@@ -163,7 +165,7 @@ export function StaffShell({
       {api.pane ? null : (
         <header className="no-print sticky top-0 z-30 border-b border-line bg-card/92 shadow-lift-1 backdrop-blur-lg">
           <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
-            <div className="min-w-0 flex-1 sm:flex-none">
+            <div className="min-w-0 flex-1 xl:flex-none">
               <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">
                 {me.data.org.name}
               </p>
@@ -175,7 +177,7 @@ export function StaffShell({
                 label={me.data.branch.name}
               />
             </div>
-            <nav ref={nav} className="relative mx-auto hidden items-center gap-1 md:flex" aria-label={t('menu')}>
+            <nav ref={nav} className="relative mx-auto hidden items-center gap-1 xl:flex" aria-label={t('menu')}>
               <TabGlide strip={nav} active={path} className="rounded-xl bg-brand-soft" />
               {links.map((s) => (
                 <NavLink
@@ -218,7 +220,7 @@ export function StaffShell({
           </div>
           {open ? (
             <div className="enter border-t border-line px-4 py-3">
-              <nav className="mb-3 grid grid-cols-2 gap-2 md:hidden" aria-label={t('menu')}>
+              <nav className="mb-3 grid grid-cols-2 gap-2 xl:hidden" aria-label={t('menu')}>
                 {links.map((s) => (
                   <NavLink
                     key={s.key}

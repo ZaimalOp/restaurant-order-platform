@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 
 import { db, type Conn } from '@/core/db';
 import type { BranchContext } from '@/core/tenant';
-import { addDays, businessDayRange, hhmmToMinutes } from '@/core/time';
+import { addDays, businessDayRange, clock, hhmmToMinutes } from '@/core/time';
 import { priceRises } from './prices';
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -19,6 +19,7 @@ export const ALERT_KINDS = [
   'waste_spike',
   'price_rise',
   'reopen',
+  'safety',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 export type Severity = 'critical' | 'warning' | 'info';
@@ -237,5 +238,28 @@ export async function alertsFor(
       people: byPerson(reopens),
       detail: null,
     });
+  // Food safety (D-78), once the branch uses it: checklists not done on past days, and unsafe temperatures.
+  const [safety] = await conn.execute<{ used: boolean; done: number; bad: number; first: string | null }>(sql`
+    select exists (select 1 from safety_checklists where org_id = ${o} and branch_id = ${b}) as used,
+      (select count(*)::int from safety_checks where org_id = ${o} and branch_id = ${b} and work_date between ${fromDate}::date and ${toDate}::date) as done,
+      (select count(*)::int from temperature_logs where org_id = ${o} and branch_id = ${b} and not ok and work_date between ${fromDate}::date and ${toDate}::date) as bad,
+      (select min(created_at)::date::text from safety_checklists where org_id = ${o} and branch_id = ${b}) as first`);
+  if (safety?.used) {
+    // Only whole days since the checklists were set up count; today is not over yet.
+    const start = safety.first && safety.first > fromDate ? safety.first : fromDate;
+    const today = businessDayRange(toDate, ctx.branch.businessDayStartsAt, ctx.branch.timezone).to > clock.now() ? addDays(toDate, -1) : toDate;
+    const expected = Math.max(0, (Math.round((Date.parse(today) - Date.parse(start)) / 86_400_000) + 1) * 2);
+    const missed = Math.max(0, expected - num(safety.done));
+    if (missed || num(safety.bad))
+      out.push({
+        kind: 'safety',
+        severity: num(safety.bad) ? 'warning' : 'info',
+        count: missed,
+        amountPaisa: 0,
+        usualPaisa: null,
+        people: [],
+        detail: String(num(safety.bad)),
+      });
+  }
   return out.sort((x, y) => RANK[x.severity] - RANK[y.severity] || y.amountPaisa - x.amountPaisa);
 }

@@ -242,6 +242,7 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     deviceHash: 'isolation',
     terms: { titleEn: 'Free starter', titleUr: '', rewardPaisa: 50_000, minBillPaisa: 0, validDays: 30 },
   });
+  const [unit] = await (await import('@/modules/safety')).units(ctx);
   const q = async (text: string) => (await rawSql().unsafe<{ id: string }[]>(text))[0]?.id ?? ANY;
   const item = b.menu.items.find((i) => i.id === b.item.burger)!;
   return {
@@ -284,6 +285,7 @@ async function populate(b: TestBranch): Promise<Record<RefKind, string>> {
     shift: shift.id,
     advance: advance.id,
     signup: signup.id,
+    safetyUnit: unit.id,
   };
 }
 

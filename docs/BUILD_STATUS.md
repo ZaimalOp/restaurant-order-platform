@@ -1,6 +1,6 @@
 # Build status
 
-Last updated: 2026-12-02. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
+Last updated: 2026-12-03. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
 
 ## Where it stands
 
@@ -68,20 +68,14 @@ Advice per dish with suggested prices and what they add a month; one tap to use 
 
 ## Exact next step
 
-Last updated 2026-12-03. Founder said "wind it up all". Done from the list: supplier price tracking, menu coach, WhatsApp.
+Last updated 2026-12-03. The founder's list is built, end to end, each with a branch on/off setting where it is optional:
+- [x] Staff attendance and payroll (D-77): clock in from your phone or a shared tablet with PIN, shifts, salaries, advances, payslips; payday books Salaries.
+- [x] Food safety (D-78): opening/closing checklists, fridge temperatures, printable record, missed checks in "things to check". Setting `foodSafety`, off by default.
+- [x] Guest Wi-Fi, loyalty points, sign-up offer codes with expiry and a Guests list for follow-ups (D-79). Settings `wifi`, `loyalty.mode`, `welcomeOffer`, off by default.
+- [x] Games while waiting (D-80). Setting `guestApp.games`, on by default.
+- Migrations 0021–0026. Demo seeds all of it (Gulberg stamps, DHA points).
 
-**In progress: staff attendance and payroll (D-77).** Server side is built and committed locally (not pushed; migrations 0021/0022 not yet applied live):
-- `src/modules/people` (schema, client maths, service: clock in/out, PIN clock on a shared screen, shifts, pay rates, advances, payroll, payslips).
-- `src/pipeline/payroll.ts` `paySalary` (payslip + Salaries expense, idempotent key per person and month).
-- Operations `clock.*` and `people.*` in `src/app/api/_ops/staff/people.ts`; isolation refs `shift`, `advance`; error code `WRONG_PIN` (en/ur).
-- Typecheck and boundaries pass. Full `pnpm check` not run yet.
-
-Next, in order:
-1. Screens: Back office tab `team` (who is in, shifts with fix/add, monthly pay with rate/advance/pay), a shared clock-in page `/app/[org]/[branch]/clock` (names + PIN pad), a clock in/out button in the staff shell. English + Urdu in `messages/*/office.json`. Log D-77 in DECISIONS.
-2. Integration test `tests/integration/people.test.ts` (clock twice is one shift, wrong PIN, payroll maths, pay once, expense booked); unit test for `salaryForDays`/`netPay`; demo data (pay rates, 30 days of shifts, an advance; do not pay via payroll in the demo, the demo already has a monthly Salaries expense).
-3. `pnpm check`, commit, push, `pnpm db:migrate --production`, `pnpm db:reset:demo --production`.
-4. Food safety checklists (D-78): daily checklists and fridge temperature logs, same pattern.
-5. Full `pnpm test:e2e`, live check of offline, Plan ahead, prices, coach, WhatsApp receipt, attendance.
+Next: watch the live site after this deploy (founder: try the guest Orders tab at a table, the clock-in screen, Back office → Team & pay and Guests, Food safety). Then the founder-only blockers below.
 
 ## Earlier next steps (kept for reference)
 

@@ -15,6 +15,7 @@ import { monthRange, prevMonth } from '@/modules/expenses/client';
 import { addSupplierPayment, listSuppliers, saveStockItem, saveSupplier, stockOverview } from '@/modules/inventory';
 import { branchStaff } from '@/modules/identity';
 import { addAdvance, setPayRate } from '@/modules/people';
+import { checklists, units } from '@/modules/safety';
 import { assertDemo } from '../context';
 
 /** Demo café suppliers (D-68). No phone numbers: a WhatsApp link must never reach a real stranger. */
@@ -330,4 +331,44 @@ export async function seedTeam(ctx: BranchContext): Promise<void> {
         ${usedOn === null ? null : start(addDays(today, usedOn), 21)}, ${usedOn === null ? null : b}, 'demo', ${start(signed, 20)})
       on conflict do nothing`;
   }
+}
+
+/** Food safety for the last 30 days (D-78): checks done most days, one missed, a couple of problems and one warm fridge. */
+export async function seedSafety(ctx: BranchContext): Promise<void> {
+  assertDemo(ctx);
+  const sql = rawSql();
+  const o = ctx.orgId;
+  const b = ctx.branchId;
+  const today = businessDate(clock.now(), ctx.branch.businessDayStartsAt, ctx.branch.timezone);
+  const at = (date: string, hour: number) =>
+    new Date(businessDayStart(date, ctx.branch.businessDayStartsAt, ctx.branch.timezone).getTime() + (hour - 5) * 3_600_000);
+  const lists = await checklists(ctx);
+  const allUnits = await units(ctx);
+  const cook = (await branchStaff(ctx)).find((p) => p.roleKey === 'branch_manager');
+  for (let d = 30; d >= 1; d--) {
+    const day = addDays(today, -d);
+    for (const list of lists) {
+      if (d === 9 && list.slot === 'closing') continue; // the one that was missed
+      const problem = (d === 17 && list.slot === 'opening') || (d === 4 && list.slot === 'closing');
+      const results = list.items.map((i, n) => ({
+        key: i.key,
+        en: i.en,
+        ur: i.ur,
+        ok: !(problem && n === (list.slot === 'opening' ? 4 : 1)),
+        note: problem && n === (list.slot === 'opening' ? 4 : 1) ? (list.slot === 'opening' ? 'Cockroaches near the store room; pest control called' : 'Oil was dark; changed it') : null,
+      }));
+      await sql`insert into safety_checks (org_id, branch_id, slot, work_date, results, problems, done_by, done_by_name, created_at)
+        values (${o}, ${b}, ${list.slot}, ${day}::date, ${sql.json(results)}, ${results.filter((r) => !r.ok).length}, ${cook?.userId ?? null}, ${cook?.name ?? null}, ${at(day, list.slot === 'opening' ? 8 : 24)})
+        on conflict do nothing`;
+    }
+    for (const u of allUnits)
+      for (const hour of [9, 19]) {
+        const warm = d === 12 && hour === 19 && u.kind === 'fridge';
+        const tenths = warm ? 82 : u.kind === 'fridge' ? 25 + ((d * 7 + hour) % 20) : -200 - ((d * 3 + hour) % 30);
+        await sql`insert into temperature_logs (org_id, branch_id, unit_id, tenths, ok, work_date, note, by_id, by_name, created_at)
+          values (${o}, ${b}, ${u.id}, ${tenths}, ${!warm}, ${day}::date, ${warm ? 'Door left open in the rush; closed it, back to 4 °C in 30 minutes' : null}, ${cook?.userId ?? null}, ${cook?.name ?? null}, ${at(day, hour)})`;
+      }
+  }
+  // The checklists began with the history, not today.
+  await sql`update safety_checklists set created_at = ${at(addDays(today, -30), 6)} where org_id = ${o} and branch_id = ${b}`;
 }

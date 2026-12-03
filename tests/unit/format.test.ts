@@ -15,3 +15,12 @@ describe('formatMessage (D-71)', () => {
     expect(formatMessage('no {missing} here', {}, 'en')).toBe('no {missing} here');
   });
 });
+
+describe('select (D-78)', () => {
+  it('picks the branch for the value, or other', async () => {
+    const { formatMessage } = await import('@/core/i18n/format');
+    const m = '{n, select, 0 {none} other {{n} bad}}';
+    expect(formatMessage(m, { n: '0' }, 'en')).toBe('none');
+    expect(formatMessage(m, { n: '3' }, 'en')).toBe('3 bad');
+  });
+});

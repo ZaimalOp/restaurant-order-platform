@@ -17,3 +17,11 @@
 - `pnpm db:backup` saves data; the schema is the migrations. Uploaded images are not in it.
 - On the founder's Windows laptop (Node 26, little free memory) `next build` sometimes loses a worker as it exits (a Node 26 bug). `pnpm preview` and `pnpm test:e2e` retry by themselves; Node 24 LTS does not have it.
 - Movement was judged from screenshots and automated runs, not on a cheap Android phone. The website QR was decoded in software, not with a phone camera. Scroll-linked effects need Chrome, Edge or a recent Safari; elsewhere the same content is simply still.
+
+## Added 2026-12-03 (D-77 to D-80)
+
+- Payroll is a monthly salary pro-rated by days worked. No hourly wages, overtime rates, EOBI or income-tax withholding. Payslips are printed from the browser.
+- A shift belongs to the business day it started on; a night shift past the business-day start is one shift, not two.
+- Food safety covers opening and closing checklists and temperatures. No HACCP plans, supplier certificates or pest-control contracts are stored. It is a record for the restaurant, not a certificate from the Punjab Food Authority.
+- Sign-up offer messages are sent by staff from their own WhatsApp or email (one tap opens a ready message). There is no bulk sending: that needs the WhatsApp Business API (D-76) and approved templates.
+- Wi-Fi details are shown as typed; the join-by-camera code assumes WPA/WPA2 (or an open network when the password is empty).

@@ -23,6 +23,7 @@ const EXTRA = {
   inventory: ['platform', 'config'],
   expenses: ['platform', 'config'],
   people: ['platform', 'identity', 'config'],
+  safety: ['platform', 'config'],
   analytics: ORDER.concat(['ai', 'loyalty', 'inventory', 'expenses']),
   audit: [],
   notifications: [],

@@ -335,7 +335,8 @@
       "stock_missing": "Stock missing at the count, {amount} at cost (most: {detail}).",
       "waste_spike": "Waste {amount} at cost, much more than usual (mostly: {detail}).",
       "reopen": "{count} paid bills reopened, {amount}. By: {who}.",
-      "price_rise": "Price rises: {detail}."
+      "price_rise": "Price rises: {detail}.",
+      "safety": "Food safety: {count, plural, =0 {} one {# checklist missed} other {# checklists missed}}{detail, select, 0 {} other { · {detail} unsafe temperatures}}."
     }
   },
   "alerts": {
@@ -357,7 +358,8 @@
       "stock_missing": "Stock worth {amount} missing at the count",
       "waste_spike": "Waste of {amount}, far above usual",
       "reopen": "{count} paid bills reopened ({amount})",
-      "price_rise": "{count, plural, one {# ingredient} other {# ingredients}} cost 10% or more than last time: {detail}"
+      "price_rise": "{count, plural, one {# ingredient} other {# ingredients}} cost 10% or more than last time: {detail}",
+      "safety": "Food safety: {count, plural, =0 {all checklists done} one {# checklist not done} other {# checklists not done}}; {detail, select, 0 {no unsafe temperatures} other {{detail} temperature readings out of the safe range}}"
     },
     "why": {
       "closed_unpaid": "A manager closed a table that had served food not paid for. Ask why, and match it with the cash.",
@@ -368,7 +370,8 @@
       "stock_missing": "Less on the shelf than the system expected. Check recipes, waste entries and who has access to the store.",
       "waste_spike": "More thrown away than in a normal period. Check storage and how much is being made ahead.",
       "reopen": "Paid bills opened again to change them. Check what was changed.",
-      "price_rise": "Ask the supplier why, and compare with the cheapest supplier under Stock, Prices."
+      "price_rise": "Ask the supplier why, and compare with the cheapest supplier under Stock, Prices.",
+      "safety": "Open Food safety, Record, to see which day and what was done about it."
     }
   },
   "summary": {

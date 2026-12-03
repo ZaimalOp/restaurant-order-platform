@@ -176,6 +176,20 @@
       "when": 1796299085394,
       "tag": "0024_guest_signups_tenancy",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796300059631,
+      "tag": "0025_food_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796300061308,
+      "tag": "0026_food_safety_tenancy",
+      "breakpoints": true
     }
   ]
 }

@@ -531,3 +531,37 @@ test('the kitchen keeps working when the internet drops, and catches up when it 
   await expect(ticket.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(k.page.getByText(/No internet|Back online/)).toHaveCount(0, { timeout: 30_000 });
 });
+
+test('guests get the Wi-Fi, a sign-up code and games; the owner sees team, guests and food safety', async ({
+  browser,
+  baseURL,
+}) => {
+  const g = await guest(browser, baseURL!, 'gulberg', '7');
+  await addItem(g.page, 'Doodh Patti');
+  await g.page.getByRole('button', { name: /View cart/ }).click();
+  await g.page.getByRole('dialog').getByRole('button', { name: 'Place order' }).click();
+  await expect(g.page.getByText('Demo-Gulberg-Guest')).toBeVisible();
+  await g.page.getByRole('button', { name: 'Get my code' }).click();
+  await g.page.getByRole('textbox', { name: 'Your name' }).fill('E2E Guest');
+  await g.page.getByRole('textbox', { name: 'Mobile number' }).fill(`0300${String(Date.now()).slice(-7)}`);
+  await g.page.getByRole('textbox', { name: 'Email' }).fill('e2e@example.com');
+  await g.page.getByLabel('Birthday').fill('1990-05-17');
+  await g.page.getByRole('checkbox').check();
+  await g.page.getByRole('button', { name: 'Get my code' }).click();
+  await expect(g.page.getByText('Your code')).toBeVisible();
+  await g.page.getByRole('button', { name: 'Play a game' }).click();
+  await g.page.getByRole('button', { name: 'Card 1', exact: true }).click();
+  await expect(g.page.getByText(/0 moves|1 move/)).toBeVisible();
+  noErrors(g);
+
+  const o = await staff(browser, baseURL!, 'owner');
+  await o.page.goto('/app/demo-cafe/gulberg/office/team');
+  await o.page.getByRole('tab', { name: 'Salaries' }).click();
+  await expect(o.page.getByRole('cell', { name: /Sana|Ali|Bilal|Ahmed/ }).first()).toBeVisible();
+  await o.page.goto('/app/demo-cafe/gulberg/office/guests');
+  await expect(o.page.getByText('Ayesha Khan').first()).toBeVisible();
+  await o.page.goto('/app/demo-cafe/gulberg/safety');
+  await o.page.getByRole('tab', { name: 'Record' }).click();
+  await expect(o.page.getByText(/food safety record/)).toBeVisible();
+  noErrors(o);
+});
