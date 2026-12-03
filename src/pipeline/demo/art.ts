@@ -199,7 +199,7 @@ export async function writeDemoPaymentQr(orgId: string, qrDataUrl: string): Prom
 
 export async function writeLogo(orgId: string): Promise<string> {
   const star = (k: number) => Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8 - Math.PI / 2; const d = i % 2 ? k * 0.72 : k; return `${i ? 'L' : 'M'}${(300 + Math.cos(a) * d).toFixed(1)} ${(300 + Math.sin(a) * d).toFixed(1)}`; }).join('') + 'z';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><radialGradient id="g" cx="35%" cy="25%" r="95%"><stop offset="0" stop-color="#17b3a5"/><stop offset=".6" stop-color="#0a6e70"/><stop offset="1" stop-color="#064d50"/></radialGradient></defs><rect width="600" height="600" rx="140" fill="url(#g)"/><path d="${star(226)}" fill="none" stroke="#bfeee6" stroke-width="12" opacity=".55"/><path d="${star(176)}" fill="#ffb224"/><path d="${star(112)}" fill="#064d50"/><circle cx="300" cy="300" r="42" fill="#f3fbf8"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><radialGradient id="g" cx="35%" cy="25%" r="95%"><stop offset="0" stop-color="#4c9dff"/><stop offset=".6" stop-color="#1766d6"/><stop offset="1" stop-color="#0f4fb4"/></radialGradient></defs><rect width="600" height="600" rx="140" fill="url(#g)"/><path d="${star(226)}" fill="none" stroke="#cfe2ff" stroke-width="12" opacity=".55"/><path d="${star(176)}" fill="#ffb224"/><path d="${star(112)}" fill="#0f4fb4"/><circle cx="300" cy="300" r="42" fill="#f3f7ff"/></svg>`;
   const base = `org/${orgId}/menu/demo-logo`;
   for (const width of IMAGE_SIZES) await storage().write('menu', `${base}-${width}.webp`, await sharp(Buffer.from(svg)).resize(width, width).webp().toBuffer(), 'image/webp');
   return base;

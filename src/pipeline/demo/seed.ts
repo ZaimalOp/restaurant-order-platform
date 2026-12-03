@@ -115,7 +115,8 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
       planCode: 'demo',
       isDemo: true,
       status: 'active',
-      brandColor: '#0b6e6e',
+      // Royal blue, matching the product's own colours on the website (D-86).
+      brandColor: '#1766d6',
     });
     await seedRoles(tx, org.id);
     const ctx: TenantContext = {
