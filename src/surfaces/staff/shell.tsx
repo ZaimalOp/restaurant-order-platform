@@ -24,9 +24,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TabGlide } from '@/components/motion';
 import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
-import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
+import { useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { useLink } from '@/core/client/realtime';
-import { logout } from './logout';
+import { useLogout } from './logout';
 
 // ── Connection state (§11.1) ────────────────────────────────────────────────
 export function LinkPill() {
@@ -43,6 +43,35 @@ export function LinkPill() {
     <Pill tone={link === 'polling' ? 'prep' : 'alert'} icon={WifiOff}>
       {link === 'polling' ? t('polling') : t('reconnecting')}
     </Pill>
+  );
+}
+
+/**
+ * Without internet (D-72): the screen keeps showing what it had, and safe actions wait on the device. This says so,
+ * with how many are waiting, until they have all been sent.
+ */
+function OfflineBanner() {
+  const t = useTranslations('staff');
+  const waiting = useQueuedCount();
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  if (online && !waiting) return null;
+  return (
+    <div
+      role="status"
+      className={cn('px-4 py-2 text-center font-semibold text-white', online ? 'bg-s-prep' : 'bg-s-alert')}
+    >
+      {online ? t('offline.sending', { n: waiting }) : t('offline.off', { n: waiting })}
+    </div>
   );
 }
 
@@ -86,6 +115,13 @@ export function StaffShell({
   children: ReactNode;
 }) {
   const t = useTranslations('staff');
+  const onLogout = useLogout();
+  const pane = useStaffApi().pane;
+  // Staff screens open without internet once visited (D-72). Development keeps the network only.
+  useEffect(() => {
+    if (pane || process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }, [pane]);
   const errText = useErrorText();
   const api = useStaffApi();
   const path = usePathname();
@@ -121,6 +157,7 @@ export function StaffShell({
       {me.data.org.status === 'suspended' ? (
         <div className="bg-s-alert px-4 py-1.5 text-center text-sm font-semibold text-white">{t('suspended')}</div>
       ) : null}
+      <OfflineBanner />
       <StaleBanner />
       {api.pane ? null : (
         <header className="no-print sticky top-0 z-30 border-b border-line bg-card/92 shadow-lift-1 backdrop-blur-lg">
@@ -208,7 +245,7 @@ export function StaffShell({
                 <p className="me-auto text-sm text-muted">{me.data.actor.name}</p>
                 <LanguageToggle />
                 <PinControls hasPin={me.data.hasPin} />
-                <Button variant="secondary" onClick={logout}>
+                <Button variant="secondary" onClick={onLogout}>
                   {t('logout')}
                 </Button>
               </div>

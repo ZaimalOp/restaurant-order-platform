@@ -6,3 +6,4 @@ export * from './profit';
 export * from './alerts';
 export * from './digest';
 export * from './digests';
+export * from './forecast';

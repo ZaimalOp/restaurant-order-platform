@@ -395,5 +395,27 @@
     "foodCost": "Food cost",
     "spent": "Expenses paid",
     "spentHint": "Bills paid that day, like rent"
+  },
+  "plan": {
+    "tab": "Plan ahead",
+    "day": "Plan for",
+    "days": "How many days",
+    "daysN": "{n, plural, one {# day} other {# days}}",
+    "basis": "From the same weekday over the last four weeks; recent sales are {trend, plural, =0 {steady} other {{trend}% against the two weeks before}}.",
+    "noHistory": "Not enough sales yet to plan from",
+    "noHistoryHint": "After a week or two of orders this page can tell you what to prepare and buy.",
+    "dishes": "Expected orders",
+    "dishesHint": "Portions you will probably sell. Use it to plan what to prepare.",
+    "portions": "{n, plural, one {# portion} other {# portions}}",
+    "ingredients": "What it needs from the shelf",
+    "ingredientsHint": "From your recipes. \"Left by then\" takes off what the days before will use.",
+    "item": "Ingredient",
+    "needed": "Needed",
+    "leftBefore": "Left by then",
+    "short": "Short",
+    "enough": "Enough",
+    "order": "Order now",
+    "orderHint": "Rounded up to whole half-kilos and litres, about {cost} at your usual prices. Send it to each supplier.",
+    "orderNone": "You have enough for this. Nothing to order."
   }
 }

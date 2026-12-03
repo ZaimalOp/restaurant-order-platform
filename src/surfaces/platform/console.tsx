@@ -8,14 +8,16 @@ import { useState, type ReactNode } from 'react';
 import { LanguageToggle } from '@/components/language';
 import { Button, Card, cn, ErrorNote, SkeletonList, TextField } from '@/components/ui';
 import { ApiError, useErrorText } from '@/core/client/api';
-import { logout } from '../staff/logout';
+import { useLogout } from '../staff/logout';
 import { PlatformProvider, usePlatformCommand, usePlatformQuery } from './api';
 import { Dashboard, DemoPage, PlansPage, Restaurants, SystemPage } from './pages';
 import { RestaurantDetail } from './restaurant';
 import { QuickTrial } from './trial';
 import { Wizard } from './wizard';
 
-export type View = { page: 'dashboard' | 'restaurants' | 'plans' | 'system' | 'demo' | 'create' | 'trial' } | { page: 'restaurant'; orgId: string };
+export type View =
+  | { page: 'dashboard' | 'restaurants' | 'plans' | 'system' | 'demo' | 'create' | 'trial' }
+  | { page: 'restaurant'; orgId: string };
 
 const NAV: { page: 'dashboard' | 'restaurants' | 'plans' | 'system' | 'demo'; icon: LucideIcon; href: string }[] = [
   { page: 'dashboard', icon: LayoutDashboard, href: '/platform' },
@@ -86,8 +88,21 @@ export function SecondStep({ fresh, onDone }: { fresh: boolean; onDone?: () => v
               verify.mutate({ code }, { onSuccess: () => onDone?.(), onSettled: () => setCode('') });
             }}
           >
-            <TextField label={t('code')} inputMode="numeric" autoComplete="one-time-code" dir="ltr" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
-            {verify.isError ? <ErrorNote message={verify.error instanceof ApiError && verify.error.code === 'UNAUTHENTICATED' ? t('wrong') : t('wrong')} /> : null}
+            <TextField
+              label={t('code')}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              dir="ltr"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+            {verify.isError ? (
+              <ErrorNote
+                message={
+                  verify.error instanceof ApiError && verify.error.code === 'UNAUTHENTICATED' ? t('wrong') : t('wrong')
+                }
+              />
+            ) : null}
             <Button type="submit" size="lg" className="w-full" disabled={code.length !== 6} busy={verify.isPending}>
               {t('verify')}
             </Button>
@@ -100,11 +115,13 @@ export function SecondStep({ fresh, onDone }: { fresh: boolean; onDone?: () => v
 
 function Shell({ view, product, children }: { view: View; product: string; children: ReactNode }) {
   const t = useTranslations('platform');
+  const onLogout = useLogout();
   const ts = useTranslations('staff');
   const me = usePlatformQuery('platform.me');
   const [mfa, setMfa] = useState(false);
   if (mfa) return <SecondStep fresh onDone={() => setMfa(false)} />;
-  const active = view.page === 'restaurant' || view.page === 'create' || view.page === 'trial' ? 'restaurants' : view.page;
+  const active =
+    view.page === 'restaurant' || view.page === 'create' || view.page === 'trial' ? 'restaurants' : view.page;
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-card">
@@ -114,14 +131,22 @@ function Shell({ view, product, children }: { view: View; product: string; child
           </p>
           <nav aria-label={t('title')} className="flex flex-1 gap-1 overflow-x-auto">
             {NAV.map((n) => (
-              <Link key={n.page} href={n.href} aria-current={active === n.page ? 'page' : undefined} className={cn('press flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold', active === n.page ? 'bg-brand-soft text-brand-strong' : 'text-muted hover:bg-sunk')}>
+              <Link
+                key={n.page}
+                href={n.href}
+                aria-current={active === n.page ? 'page' : undefined}
+                className={cn(
+                  'press flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold',
+                  active === n.page ? 'bg-brand-soft text-brand-strong' : 'text-muted hover:bg-sunk',
+                )}
+              >
                 <n.icon className="size-5" aria-hidden />
                 {t(`nav.${n.page}`)}
               </Link>
             ))}
           </nav>
           <LanguageToggle />
-          <Button variant="ghost" size="sm" className="min-h-11" onClick={logout}>
+          <Button variant="ghost" size="sm" className="min-h-11" onClick={onLogout}>
             {ts('logout')}
           </Button>
         </div>

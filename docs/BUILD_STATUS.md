@@ -54,9 +54,13 @@ Founder's plan from 2026-12-03, in this order, each end to end (screens, server,
 
 Alerts for tables closed unpaid, voids, unusual discounts, refunds, food cancelled after cooking, missing stock, waste and reopened bills, each with who and how unusual; a morning summary by phone alert and email at each branch's hour, once a day; Daily summary tab and an alerts panel on the Overview (D-71). Checks: typecheck, lint, boundaries, unit, integration, isolation, end-to-end 24 all pass. Checked on the local demo café: the summary for yesterday shows the unpaid table (critical), the discounts (warning, Rs 2,882 against a usual Rs 722) and a void.
 
+## Offline staff screens and Plan ahead (2026-12-03)
+
+Staff screens open and show their last data without internet; safe actions wait on the device and are sent when the connection is back (D-72), checked end to end (a kitchen tablet accepts a ticket offline, it is sent on reconnect). Plan ahead: expected portions, ingredient needs and per-supplier orders for any coming day (D-73). Checks: all pass; end-to-end 25 pass.
+
 ## Exact next step
 
-Next from the founder's list: staff screens that keep working without internet (kitchen, waiter, cashier), then prep forecast and suggested supplier orders, supplier price tracking and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
+Next from the founder's list: supplier price tracking and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
 
 ## Earlier next steps (kept for reference)
 

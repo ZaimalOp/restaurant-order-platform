@@ -381,3 +381,39 @@ describe('things to check and the morning summary (D-71)', () => {
     expect((await sendDigest(manager, today)).sent).toBe(false); // once
   });
 });
+
+describe('plan ahead (D-73)', () => {
+  it('expects from the same weekday, turns dishes into ingredients, and says what is short', async () => {
+    const { forecast } = await import('@/modules/analytics');
+    const { rawSql } = await import('@/core/db');
+    await setConfig(b, { inventory: { enabled: true } });
+    const ctx = await owner();
+    const chicken = await inv.saveStockItem(ctx, {
+      nameEn: 'Chicken',
+      unit: 'g',
+      costPer1000Paisa: 100_000,
+      lowAt: 500,
+    });
+    await inv.saveRecipe(ctx, b.item.burger, [{ variantId: null, stockItemId: chicken.id, quantity: 150 }]);
+    await inv.moveStock(ctx, { stockItemId: chicken.id, kind: 'count', quantity: 1000 });
+    // Three burgers sold "a week ago today".
+    const s = await resolveGuest(b.tokens[0], 'f0');
+    const { order } = await placeOrder(s.ctx, {
+      tableId: s.table.id,
+      input: { idempotencyKey: newKey(), lines: [line(b, b.item.burger, 3)] },
+      source: 'guest_qr',
+      device: { hash: s.device, locale: 'en' },
+    });
+    await drain();
+    const today = await todayOf();
+    await rawSql()`update orders set business_date = ${addDays(today, -7)}::date where id = ${order.id}`;
+    const f = await forecast(ctx, today, 1);
+    // Weighted average over four weeks: 3 × 0.4 = 1.2 portions, trend 1 (nothing in the two weeks before).
+    expect(f.dishes[0]).toMatchObject({ id: b.item.burger, expected: 1 });
+    const c = f.ingredients.find((x) => x.id === chicken.id)!;
+    expect(c.needed).toBe(180); // 1.2 × 150 g
+    expect(c.leftBefore).toBe(550); // 1,000 g − 450 g used by the three
+    expect(c.short).toBe(130); // 180 needed + 500 cushion − 550 left
+    expect(c.costPaisa).toBe(13_000);
+  });
+});

@@ -90,5 +90,10 @@
     "resetSave": "Save new password",
     "resetDone": "Your password is changed. Log in with the new one.",
     "resetExpired": "This link has expired or was used already. Ask for a new one."
-  }
+  },
+  "offline": {
+    "off": "No internet. This screen shows what it had. {n, plural, =0 {Nothing waiting.} one {# action saved on this device} other {# actions saved on this device}}{n, plural, =0 {} other {; they will be sent when the connection is back.}}",
+    "sending": "Back online. Sending {n, plural, one {# saved action} other {# saved actions}}…"
+  },
+  "offlineLogout": "{n} actions are still waiting to be sent from this device. If you log out now they are lost. Log out anyway?"
 }

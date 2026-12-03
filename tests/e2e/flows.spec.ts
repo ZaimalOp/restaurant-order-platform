@@ -483,3 +483,51 @@ test('a new restaurant signs itself up, goes live and takes its first order', as
   await phone.close();
   await ctx.close();
 });
+
+test('the kitchen keeps working when the internet drops, and catches up when it is back', async ({
+  browser,
+  baseURL,
+}) => {
+  const w = await staff(browser, baseURL!, 'gulberg.waiter1', 'phone');
+  const m = await staff(browser, baseURL!, 'gulberg.manager');
+  const k = await staff(browser, baseURL!, 'gulberg.kitchen', 'tablet');
+  const api = '/api/staff/demo-cafe/gulberg';
+  const menu = (await (await w.ctx.request.get(`${api}/menu.current`)).json()) as {
+    data: { menu: { items: { id: string; nameEn: string; pricePaisa: number }[] } };
+  };
+  const tables = (await (await m.ctx.request.get(`${api}/tables.list`)).json()) as {
+    data: { tables: { id: string; label: string }[] };
+  };
+  const dish = menu.data.menu.items.find((i) => i.nameEn === 'Chicken Biryani')!;
+  const table = tables.data.tables.find((t) => t.label === 'R4')!;
+  const made = await w.ctx.request.post(`${api}/order.create`, {
+    data: {
+      tableId: table.id,
+      idempotencyKey: `offline-${Date.now()}`,
+      lines: [{ itemId: dish.id, quantity: 1, optionIds: [], seenUnitPaisa: dish.pricePaisa, note: null }],
+      note: null,
+    },
+    headers: { origin: baseURL! },
+  });
+  expect(made.ok(), `order.create ${made.status()} ${await made.text()}`).toBeTruthy();
+
+  await k.page.goto('/app/demo-cafe/gulberg/kitchen');
+  const ticket = k.page.getByRole('article', { name: /Table R4$/ }).filter({ hasText: 'Chicken Biryani' });
+  await expect(ticket.getByRole('button', { name: 'Accept' })).toBeVisible();
+
+  // The kitchen's internet drops: the screen keeps what it had and the action waits on the tablet.
+  await k.ctx.setOffline(true);
+  await ticket.getByRole('button', { name: 'Accept' }).click();
+  await expect(
+    k.page.getByText('Saved on this device; it will be sent when the connection is back.').first(),
+  ).toBeVisible();
+  await expect(
+    k.page.getByText(/No internet\. This screen shows what it had\. 1 action saved on this device/),
+  ).toBeVisible();
+  await expect(ticket).toBeVisible();
+
+  // Back online: it is sent by itself, and the ticket moves on.
+  await k.ctx.setOffline(false);
+  await expect(ticket.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(k.page.getByText(/No internet|Back online/)).toHaveCount(0, { timeout: 30_000 });
+});

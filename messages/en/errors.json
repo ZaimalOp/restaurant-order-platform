@@ -26,5 +26,6 @@
   "RATE_LIMITED": "Too many tries. Wait a moment and try again.",
   "UPLOAD_REJECTED": "This file could not be used. Use a photo up to 8 MB.",
   "AI_UNAVAILABLE": "The assistant is not available right now. Our staff will be happy to help.",
-  "INTERNAL": "Something went wrong on our side. Please try again."
+  "INTERNAL": "Something went wrong on our side. Please try again.",
+  "QUEUED": "No connection. Saved on this device; it will be sent when the connection is back."
 }

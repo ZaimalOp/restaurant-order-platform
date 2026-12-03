@@ -10,7 +10,7 @@ import { readReceipt } from '@/modules/ai';
 import { addDays, businessDayRange } from '@/core/time';
 import { env } from '@/core/env';
 import { staffId } from '@/core/tenant';
-import { alertsFor, dailyDigest, profit } from '@/modules/analytics';
+import { alertsFor, dailyDigest, forecast, profit } from '@/modules/analytics';
 import { summaryRecipients } from '@/modules/identity';
 import { digestText, sendDigestTo, summaryDay } from '@/pipeline/digest';
 import {
@@ -86,6 +86,14 @@ const cell = (v: unknown) => {
 
 /** The back office (D-68): profit, expenses, suppliers, supplier bills and stock counts. */
 export const officeOps = {
+  /** What a coming day will probably sell and need, and what to buy for it (D-73). */
+  'office.forecast': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    module: 'inventory',
+    input: z.object({ date: day, days: z.number().int().min(1).max(7).default(1) }),
+    run: async (ctx, i) => forecast(ctx, i.date, i.days),
+  }),
   /** Anything that looks wrong in a period (D-71): unpaid tables closed, voids, discounts, refunds, missing stock. */
   'office.alerts': branchOp({
     kind: 'query',

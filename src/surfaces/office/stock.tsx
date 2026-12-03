@@ -28,15 +28,16 @@ import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { formatDateTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
+import { addDays } from '@/core/time';
 import { costOf, toReorder, WASTE_REASON_KEYS, type WasteReason } from '@/modules/inventory/client';
 import { PurchaseDialog, type Draft } from './purchases';
-import { OFFICE_QUERIES, QtyField, usePeriod, useQty } from './shared';
+import { OFFICE_QUERIES, QtyField, usePeriod, useQty, useToday } from './shared';
 import { waNumber } from './suppliers';
 
 type Data = Json<StaffOutput<'stock.overview'>>;
 type Item = Data['items'][number];
 type Supplier = Json<StaffOutput<'suppliers.list'>>['suppliers'][number];
-type View = 'levels' | 'reorder' | 'count' | 'history';
+type View = 'levels' | 'reorder' | 'plan' | 'count' | 'history';
 
 /** Stock for the owner (D-68): what is on the shelf and what it is worth, what to buy, a full count, and history. */
 export function StockOffice() {
@@ -84,6 +85,7 @@ export function StockOffice() {
         options={[
           { value: 'levels', label: t('stock.levels') },
           { value: 'reorder', label: t('stock.reorder'), count: reorder.length || undefined },
+          { value: 'plan', label: t('plan.tab') },
           { value: 'count', label: t('stock.count') },
           { value: 'history', label: t('stock.history') },
         ]}
@@ -92,6 +94,8 @@ export function StockOffice() {
         <EmptyState icon={Boxes} title={t('stock.empty')} hint={t('stock.emptyHint')} />
       ) : view === 'levels' ? (
         <Levels d={d} suppliers={sup.data.suppliers} />
+      ) : view === 'plan' ? (
+        <PlanAhead items={d.items} suppliers={sup.data.suppliers} onDeliver={setDraft} />
       ) : view === 'reorder' ? (
         <Reorder items={reorder} suppliers={sup.data.suppliers} onDeliver={setDraft} />
       ) : view === 'count' ? (
@@ -307,10 +311,13 @@ function Reorder({
   items,
   suppliers,
   onDeliver,
+  needs,
 }: {
   items: Item[];
   suppliers: Supplier[];
   onDeliver: (d: Draft) => void;
+  /** How much to buy of each, when it comes from a forecast (D-73) rather than the order-up-to level. */
+  needs?: Map<string, number>;
 }) {
   const t = useTranslations('office');
   const locale = useLocale();
@@ -324,7 +331,7 @@ function Reorder({
     <div className="grid gap-4 lg:grid-cols-2">
       {[...groups].map(([supplierId, list]) => {
         const s = suppliers.find((x) => x.id === supplierId);
-        const lines = list.map((i) => ({ i, need: toReorder(i.onHand, i.parLevel, i.lowAt) }));
+        const lines = list.map((i) => ({ i, need: needs?.get(i.id) ?? toReorder(i.onHand, i.parLevel, i.lowAt) }));
         const text = [
           t('stock.orderGreeting', { name: s?.name ?? '' }),
           t('stock.orderFrom', { restaurant: me.data?.org.name ?? '', branch: me.data?.branch.name ?? '' }),
@@ -563,6 +570,124 @@ function History({ items }: { items: Item[] }) {
             );
           })}
         </Table>
+      )}
+    </div>
+  );
+}
+
+/** Buying in amounts a supplier sells: grams and millilitres up to the next half kilo or litre. */
+const buyable = (n: number, unit: string) => (unit === 'pc' ? Math.ceil(n) : Math.ceil(n / 500) * 500);
+
+/**
+ * Plan ahead (D-73): what a coming day will probably sell, what that needs from the shelf, and what to order now,
+ * grouped by supplier. Worked out from the same weekday in the last four weeks and the recent trend.
+ */
+function PlanAhead({
+  items,
+  suppliers,
+  onDeliver,
+}: {
+  items: Item[];
+  suppliers: Supplier[];
+  onDeliver: (d: Draft) => void;
+}) {
+  const t = useTranslations('office.plan');
+  const locale = useLocale();
+  const errText = useErrorText();
+  const qty = useQty();
+  const today = useToday();
+  const [date, setDate] = useState(addDays(today, 1));
+  const [days, setDays] = useState(1);
+  const q = useStaffQuery('office.forecast', { date, days }, { staleTime: 60_000 });
+  const f = q.data;
+  const short = f ? f.ingredients.filter((x) => x.short > 0) : [];
+  const needs = new Map(short.map((x) => [x.id, buyable(x.short, x.unit)]));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <TextField
+          label={t('day')}
+          type="date"
+          value={date}
+          min={today}
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+          className="w-48"
+        />
+        <Field label={t('days')} className="w-44">
+          {(p) => (
+            <Select {...p} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              {[1, 2, 3, 7].map((n) => (
+                <option key={n} value={n}>
+                  {t('daysN', { n })}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {f ? (
+          <p className="pb-2 text-sm text-muted">{t('basis', { trend: Math.round((f.trendBps - 10_000) / 100) })}</p>
+        ) : null}
+      </div>
+      {q.isPending ? (
+        <SkeletonList rows={3} />
+      ) : !f ? (
+        <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />
+      ) : !f.dishes.length ? (
+        <EmptyState icon={ClipboardCheck} title={t('noHistory')} hint={t('noHistoryHint')} />
+      ) : (
+        <>
+          <div className="grid gap-5 lg:grid-cols-[2fr_3fr]">
+            <Card className="p-4">
+              <h3 className="mb-1 font-display text-lg font-bold">{t('dishes')}</h3>
+              <p className="mb-3 text-sm text-muted">{t('dishesHint')}</p>
+              <ol className="divide-y divide-line text-sm">
+                {f.dishes.slice(0, 15).map((x) => (
+                  <li key={x.id} className="flex justify-between gap-3 py-1.5">
+                    <span className="font-medium">{pick(locale, x.name, x.nameUr)}</span>
+                    <span className="font-semibold tnum">{t('portions', { n: x.expected })}</span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+            <Card className="p-4">
+              <h3 className="mb-1 font-display text-lg font-bold">{t('ingredients')}</h3>
+              <p className="mb-3 text-sm text-muted">{t('ingredientsHint')}</p>
+              <Table head={[t('item'), t('needed'), t('leftBefore'), t('short')]}>
+                {f.ingredients.slice(0, 20).map((x) => (
+                  <tr key={x.id}>
+                    <Td className="font-medium">{pick(locale, x.nameEn, x.nameUr)}</Td>
+                    <Td className="tnum">{qty(x.needed, x.unit)}</Td>
+                    <Td className={cn('tnum', x.leftBefore < 0 && 'text-s-alert')}>
+                      {qty(Math.max(0, x.leftBefore), x.unit)}
+                    </Td>
+                    <Td className={cn('tnum', x.short > 0 ? 'font-bold text-s-alert' : 'text-s-ready')}>
+                      {x.short > 0 ? qty(x.short, x.unit) : t('enough')}
+                    </Td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+          </div>
+          <section aria-label={t('order')}>
+            <h3 className="mb-1 font-display text-lg font-bold">{t('order')}</h3>
+            <p className="mb-3 text-sm text-muted">
+              {short.length
+                ? t('orderHint', {
+                    cost: formatPaisa(Math.round(short.reduce((n, x) => n + x.costPaisa, 0) / 100) * 100, locale),
+                  })
+                : t('orderNone')}
+            </p>
+            {short.length ? (
+              <Reorder
+                items={short.map((x) => byId.get(x.id)).filter((x): x is Item => Boolean(x))}
+                suppliers={suppliers}
+                onDeliver={onDeliver}
+                needs={needs}
+              />
+            ) : null}
+          </section>
+        </>
       )}
     </div>
   );

@@ -73,3 +73,8 @@ A migration that adds tenant tables calls `SELECT app.adopt_tables();` (RLS on, 
 - Sign-up is public: rate-limited per address (3 a day) and for the whole site (40 an hour), with a hidden bot field. It refuses an email that already has a login, so nobody can attach someone else's account to a restaurant they create. New restaurants start with guest ordering off.
 - Reset links: 32 random bytes, only their SHA-256 kept, 30 minutes, one use, and using one cancels every other open link for that person. The request answer is the same whether or not the email has an account. Limits: 10 an hour per address, 3 an hour per email. The reset page sends no referrer, so the token never leaks to another site.
 - The `password_resets` table has row-level security on and no browser grants.
+
+## Offline staff screens (D-72)
+
+- The service worker caches only built files and staff page shells, never API answers. Data kept for offline use sits in the browser's localStorage, per restaurant and branch, and is deleted on log-out together with the page copies and any waiting actions (the person is warned first, so nothing is sent later under someone else's login).
+- Waiting actions are replayed through the same authorised operations as live ones: the server checks permission, tenancy and state again, and idempotency keys stop a payment or order being recorded twice.
