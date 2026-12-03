@@ -8,3 +8,4 @@ export * from './digest';
 export * from './digests';
 export * from './forecast';
 export * from './prices';
+export * from './coach';

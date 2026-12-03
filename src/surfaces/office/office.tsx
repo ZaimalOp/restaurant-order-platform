@@ -1,6 +1,15 @@
 'use client';
 
-import { Boxes, LayoutDashboard, Sunrise, ReceiptText, Truck, WalletCards, type LucideIcon } from 'lucide-react';
+import {
+  Boxes,
+  ChefHat,
+  LayoutDashboard,
+  Sunrise,
+  ReceiptText,
+  Truck,
+  WalletCards,
+  type LucideIcon,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -14,6 +23,7 @@ const loading = () => <SkeletonList />;
 const VIEWS = {
   overview: dynamic(() => import('./overview').then((m) => m.Overview), { loading }),
   summary: dynamic(() => import('./summary').then((m) => m.Summary), { loading }),
+  coach: dynamic(() => import('./coach').then((m) => m.Coach), { loading }),
   expenses: dynamic(() => import('./expenses').then((m) => m.Expenses), { loading }),
   stock: dynamic(() => import('./stock').then((m) => m.StockOffice), { loading }),
   bills: dynamic(() => import('./purchases').then((m) => m.Purchases), { loading }),
@@ -23,6 +33,7 @@ const VIEWS = {
 const NAV: { key: OfficeTab; icon: LucideIcon; stock?: boolean }[] = [
   { key: 'overview', icon: LayoutDashboard },
   { key: 'summary', icon: Sunrise },
+  { key: 'coach', icon: ChefHat },
   { key: 'expenses', icon: WalletCards },
   { key: 'stock', icon: Boxes, stock: true },
   { key: 'bills', icon: ReceiptText, stock: true },

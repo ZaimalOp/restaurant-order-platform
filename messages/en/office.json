@@ -6,7 +6,8 @@
     "stock": "Stock",
     "bills": "Supplier bills",
     "suppliers": "Suppliers",
-    "summary": "Daily summary"
+    "summary": "Daily summary",
+    "coach": "Menu coach"
   },
   "stockOff": "Stock is switched off for this branch",
   "stockOffHint": "Turn on stock in Branch settings to use this page.",
@@ -438,7 +439,56 @@
     "per": {
       "g": "{price}/kg",
       "ml": "{price}/L",
-      "pc": "{price}/1,000"
+      "pc": "{price}/pc"
+    }
+  },
+  "coach": {
+    "title": "Menu coach",
+    "hint": "What to do about each dish, from how often it sells and what it earns after ingredients.",
+    "empty": "No sales in this period",
+    "emptyHint": "Advice appears after a few days of orders.",
+    "gain": "The suggested prices below add about {amount} a month at your current sales.",
+    "changed": "{n, plural, one {# price changed.} other {# prices changed.}} Guests see it after you publish the menu.",
+    "publish": "Publish menu",
+    "published": "Menu published. Guests see the new prices.",
+    "openMenu": "Open the menu to publish",
+    "priceSet": "Price saved. Publish the menu to show it to guests.",
+    "use": "Use this price",
+    "sold": "{n, plural, one {# sold} other {# sold}}",
+    "price": "price {price}",
+    "foodCost": "food cost {pct}%",
+    "suggest": "Try {price} (food cost {pct}%): about {gain} more a month",
+    "class": {
+      "star": "Star",
+      "plowhorse": "Plowhorse",
+      "puzzle": "Puzzle",
+      "dog": "Dog"
+    },
+    "kind": {
+      "raise_price": {
+        "title": "Raise the price",
+        "hint": "Ingredients take more than 35% of the price. Each suggestion aims at 30%, never more than 15% at once."
+      },
+      "promote": {
+        "title": "Promote",
+        "hint": "Earns well but few people order it: give it a photo, put it in Goes well with, or a deal."
+      },
+      "rework": {
+        "title": "Rework or remove",
+        "hint": "Sells little and earns little. Change the recipe or portion, or make room on the menu."
+      },
+      "add_recipe": {
+        "title": "Add a recipe",
+        "hint": "Without a recipe its cost is unknown, so the coach cannot judge it."
+      },
+      "keep": {
+        "title": "Keep as it is",
+        "hint": "Sells well and earns well."
+      },
+      "nudge": {
+        "title": "Small rise on a favourite",
+        "hint": "Popular, but each plate earns less than your average. A 5% rise on a favourite is rarely noticed."
+      }
     }
   }
 }

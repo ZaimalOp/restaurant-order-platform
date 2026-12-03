@@ -706,8 +706,11 @@ function Prices() {
   const errText = useErrorText();
   const [days, setDays] = useState(90);
   const q = useStaffQuery('office.prices', { days }, { staleTime: 60_000 });
+  // Pieces read best one at a time (Rs 31 an egg); kilos and litres to the rupee.
   const money = (p: number, unit: string) =>
-    t(`per.${unit}`, { price: formatPaisa(Math.round(p / 100) * 100, locale) });
+    t(`per.${unit}`, {
+      price: unit === 'pc' ? formatPaisa(Math.round(p / 1000), locale) : formatPaisa(Math.round(p / 100) * 100, locale),
+    });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">

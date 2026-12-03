@@ -62,9 +62,13 @@ Staff screens open and show their last data without internet; safe actions wait 
 
 Price per kg on every supplier bill, change on the last delivery, cheapest supplier; a rise of 10 %+ is a thing to check; supplier bills can be filled from a photo (D-74).
 
+## Menu coach (2026-12-03)
+
+Advice per dish with suggested prices and what they add a month; one tap to use a price, then publish (D-75). On the demo café: 4 dishes over 35 % food cost, about Rs 35,000 a month.
+
 ## Exact next step
 
-Next from the founder's list: (done: supplier price tracking and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
+Next from the founder's list: (done: supplier price tracking, menu pricing coach and bill line reading, menu pricing coach, WhatsApp messages, staff shifts and payroll, food safety checklists.
 
 ## Earlier next steps (kept for reference)
 

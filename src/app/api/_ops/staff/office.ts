@@ -10,7 +10,7 @@ import { readReceipt, readSupplierBill } from '@/modules/ai';
 import { addDays, businessDayRange } from '@/core/time';
 import { env } from '@/core/env';
 import { staffId } from '@/core/tenant';
-import { alertsFor, dailyDigest, forecast, priceHistory, profit } from '@/modules/analytics';
+import { alertsFor, dailyDigest, forecast, menuCoach, priceHistory, profit } from '@/modules/analytics';
 import { summaryRecipients } from '@/modules/identity';
 import { digestText, sendDigestTo, summaryDay } from '@/pipeline/digest';
 import {
@@ -103,6 +103,13 @@ const cell = (v: unknown) => {
 
 /** The back office (D-68): profit, expenses, suppliers, supplier bills and stock counts. */
 export const officeOps = {
+  /** Advice per dish: raise a costly price, promote, rework or keep (D-75). */
+  'office.coach': branchOp({
+    kind: 'query',
+    permission: 'finance.manage',
+    input: range,
+    run: (ctx, i) => menuCoach(ctx, i.from, i.to),
+  }),
   /** What a coming day will probably sell and need, and what to buy for it (D-73). */
   'office.forecast': branchOp({
     kind: 'query',
