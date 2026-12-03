@@ -1,5 +1,6 @@
 'use client';
 
+import { Brand } from '@/components/brand';
 import { ClipboardList, ConciergeBell, MessageCircleQuestion, ReceiptText, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -133,7 +134,14 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
         </div>
       ) : null}
 
-      {state.restaurant.poweredBy ? <p className="pt-6 pb-36 text-center text-sm text-muted">{tc('poweredBy', { product })}</p> : <div className="pb-32" />}
+      {state.restaurant.poweredBy ? (
+        <p className="flex items-center justify-center gap-2 pt-6 pb-36 text-sm text-muted">
+          <Brand kind="mark" height={18} decorative />
+          {tc('poweredBy', { product })}
+        </p>
+      ) : (
+        <div className="pb-32" />
+      )}
 
       {/* Bottom bar: cart on top of the three places a guest can be. */}
       <div className={cn('fixed inset-x-0 bottom-0 z-30 mx-auto max-w-3xl', frame && 'max-w-none')}>

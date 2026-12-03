@@ -1,5 +1,6 @@
 'use client';
 
+import { Brand } from '@/components/brand';
 import { KeyRound, Maximize2, Minimize2, Play, QrCode, RefreshCw, RotateCcw, Square } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -17,7 +18,7 @@ async function call<T>(action: string, body: unknown = {}): Promise<T> {
   return json.data as T;
 }
 
-export function DemoGate({ product }: { product: string }) {
+export function DemoGate({ product: _product }: { product: string }) {
   const t = useTranslations('demo');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,7 +27,7 @@ export function DemoGate({ product }: { product: string }) {
     <main className="relative isolate grid min-h-dvh place-items-center bg-[#03272c] px-4">
       <Glow className="-z-10" />
       <Card className="enter-pop w-full max-w-md rounded-[2rem] border-transparent p-7 shadow-lift-3">
-        <p className="text-sm font-semibold text-muted">{product}</p>
+        <Brand height={28} className="mb-3" />
         <h1 className="mb-1 font-display text-3xl font-extrabold tracking-tight">{t('codeTitle')}</h1>
         <p className="mb-5 text-muted">{t('codeHint')}</p>
         <form

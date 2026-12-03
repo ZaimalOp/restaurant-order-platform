@@ -171,20 +171,11 @@ html[lang='ur'] .mk {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
-.mk-star {
-  width: 1.9rem;
-  height: 1.9rem;
-  color: var(--saffron);
-  transition: transform 900ms var(--spring);
+.mk-brand img {
+  transition: transform 500ms var(--spring);
 }
-.mk-star path {
-  fill: currentColor;
-}
-.mk-star circle {
-  fill: var(--night);
-}
-.mk-brand:hover .mk-star {
-  transform: rotate(90deg);
+.mk-brand:hover img {
+  transform: scale(1.04);
 }
 .mk-top nav {
   display: flex;

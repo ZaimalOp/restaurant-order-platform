@@ -6,9 +6,10 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 
 import { Button, Card, ErrorNote, Segmented, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
+import { Brand } from '@/components/brand';
 import { Glow } from '@/components/glow';
 
-export function LoginForm({ next, product, codeStep = false }: { next: string; product: string; codeStep?: boolean }) {
+export function LoginForm({ next, product: _product, codeStep = false }: { next: string; product: string; codeStep?: boolean }) {
   const t = useTranslations('staff');
   const te = useTranslations('errors');
   const [mode, setMode] = useState<'email' | 'username'>('email');
@@ -60,7 +61,7 @@ export function LoginForm({ next, product, codeStep = false }: { next: string; p
     <div className="w-full max-w-md">
       <Glow className="-z-10" />
       <div className="enter mb-6 flex items-center justify-between gap-3">
-        <p className="font-display text-3xl font-extrabold tracking-tight text-white">{product}</p>
+        <Brand tone="light" height={40} />
         <LanguageToggle />
       </div>
       <Card

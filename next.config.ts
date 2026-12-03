@@ -20,7 +20,7 @@ const config: NextConfig = {
   // `pnpm check` type-checks on its own; small machines can skip the second pass inside the build.
   typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === '1', tsconfigPath: process.env.NEXT_DIST_DIR ? 'tsconfig.e2e.json' : 'tsconfig.json' },
   // The demo reset runs on the server and reads the demo photos from disk.
-  outputFileTracingIncludes: { '/api/demo/**': ['./src/pipeline/demo/photos/**'], '/api/platform/**': ['./src/pipeline/demo/photos/**'] },
+  outputFileTracingIncludes: { '/api/demo/**': ['./src/pipeline/demo/photos/**'], '/api/platform/**': ['./src/pipeline/demo/photos/**'], '/opengraph-image': ['./public/brand/logo-light.png'] },
   experimental: { globalNotFound: true, ...(process.env.BUILD_CPUS ? { cpus: Number(process.env.BUILD_CPUS) } : {}) },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react';
 
 import { dirOf, type Locale } from '@/core/i18n';
 import { loadMessages } from '@/core/i18n/messages';
+import { Brand } from '@/components/brand';
 import { formatPaisa } from '@/core/money';
 import { ChatDemo, DishPic, Journey, Screens, type Role, type Talk } from './scenes';
 import { Faq, Hero, Magnetic, Progress, QuietWall, Reveals, Ribbon, TopBar } from './stage';
@@ -141,8 +142,7 @@ export async function Landing({ locale }: { locale: Locale }) {
       <Progress />
       <TopBar>
         <a href={base(locale) || '/'} className="mk-brand">
-          <Star />
-          {product()}
+          <Brand tone="light" height={42} />
         </a>
         <nav>
           <a href="#how" className="mk-top-link">
@@ -297,20 +297,11 @@ export async function Landing({ locale }: { locale: Locale }) {
   );
 }
 
-export function Star() {
-  return (
-    <svg viewBox="0 0 48 48" className="mk-star" aria-hidden>
-      <path d="M24 3l6 8.600 10.400-1.600-1.600 10.400L47 24l-8.200 3.600 1.600 10.400-10.400-1.600L24 45l-6-8.600-10.400 1.600 1.600-10.400L1 24l8.200-3.600L7.600 10 18 11.600z" />
-      <circle cx="24" cy="24" r="7" />
-    </svg>
-  );
-}
-
 function Footer({ t, locale }: { t: T; locale: Locale }) {
   return (
     <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-10 text-muted">
       <p>
-        <span className="font-display font-bold text-ink">{product()}</span> {t('footer.city')}
+        <Brand height={30} className="me-3 inline-block align-middle" /> <span className="align-middle">{t('footer.city')}</span>
       </p>
       <nav className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
         <a className="hover:underline" href={`${base(locale)}/privacy`}>

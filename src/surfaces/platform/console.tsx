@@ -1,5 +1,6 @@
 'use client';
 
+import { Brand } from '@/components/brand';
 import { Activity, Building2, LayoutDashboard, Layers, MonitorPlay, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -113,7 +114,7 @@ export function SecondStep({ fresh, onDone }: { fresh: boolean; onDone?: () => v
   );
 }
 
-function Shell({ view, product, children }: { view: View; product: string; children: ReactNode }) {
+function Shell({ view, product: _product, children }: { view: View; product: string; children: ReactNode }) {
   const t = useTranslations('platform');
   const onLogout = useLogout();
   const ts = useTranslations('staff');
@@ -126,8 +127,9 @@ function Shell({ view, product, children }: { view: View; product: string; child
     <div className="min-h-dvh bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2">
-          <p className="me-4 font-bold">
-            {product} <span className="font-normal text-muted">{t('title')}</span>
+          <p className="me-4 flex items-center gap-2 font-bold">
+            <Brand height={26} />
+            <span className="font-normal text-muted">{t('title')}</span>
           </p>
           <nav aria-label={t('title')} className="flex flex-1 gap-1 overflow-x-auto">
             {NAV.map((n) => (

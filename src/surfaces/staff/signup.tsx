@@ -1,5 +1,6 @@
 'use client';
 
+import { Brand } from '@/components/brand';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
@@ -26,8 +27,8 @@ function Frame({
     <div className="w-full max-w-lg">
       <Glow className="-z-10" />
       <div className="enter mb-6 flex items-center justify-between gap-3">
-        <Link href="/" className="font-display text-3xl font-extrabold tracking-tight text-white">
-          {product}
+        <Link href="/" aria-label={product}>
+          <Brand tone="light" height={40} decorative />
         </Link>
         <LanguageToggle />
       </div>
