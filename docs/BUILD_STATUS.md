@@ -76,6 +76,8 @@ Last updated 2026-12-03. The founder's list is built, end to end, each with a br
 - Migrations 0021–0026. Demo seeds all of it (Gulberg stamps, DHA points).
 - Checks 2026-12-03: `pnpm check` passed (109 unit, 128 integration, 196 isolation); `pnpm test:e2e` 26/26 passed. Live: migrations 0021–0026 applied, live demo rebuilt, deploy `d33c41e` READY; on the live guest page the Wi-Fi card, sign-up offer and games show after ordering, and the memory game plays.
 
+Done with the founder on 2026-12-03: demo checked; plan prices set (D-81, live); WhatsApp support number live on the website and the forgot-password page; Urdu reviewed for now. Left for later by the founder's choice: online payments (JazzCash/Easypaisa), hardware tests, legal review, domain.
+
 Next: watch the live site after this deploy (founder: try the guest Orders tab at a table, the clock-in screen, Back office → Team & pay and Guests, Food safety). Then the founder-only blockers below.
 
 ## Earlier next steps (kept for reference)
