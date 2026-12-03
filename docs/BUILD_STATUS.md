@@ -78,6 +78,8 @@ Last updated 2026-12-03. The founder's list is built, end to end, each with a br
 
 Done with the founder on 2026-12-03: demo checked; plan prices set (D-81, live); WhatsApp support number live on the website and the forgot-password page; Urdu reviewed for now. Left for later by the founder's choice: online payments (JazzCash/Easypaisa), hardware tests, legal review, domain.
 
+2026-12-04: qrserving.com live as the main address (D-84); .online and .org redirect once their DNS records are in Hostinger. New hero and background (D-84).
+
 Next: watch the live site after this deploy (founder: try the guest Orders tab at a table, the clock-in screen, Back office → Team & pay and Guests, Food safety). Then the founder-only blockers below.
 
 ## Earlier next steps (kept for reference)

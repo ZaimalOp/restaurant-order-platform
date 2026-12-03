@@ -889,3 +889,69 @@
     width: 210mm;
   }
 }
+
+/* ── Glow backdrop (website, login, sign-up, demo) ───────────────────────── */
+.glow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 80% at 50% 120%, #0b4a4c 0%, transparent 60%),
+    linear-gradient(160deg, #052c31 0%, #03222a 55%, #021a1f 100%);
+}
+.glow > span:not(.glow-grain) {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+}
+.glow-a {
+  width: min(52vmax, 60rem);
+  height: min(52vmax, 60rem);
+  inset-block-start: max(-18vmax, -20rem);
+  inset-inline-end: max(-12vmax, -14rem);
+  background: radial-gradient(circle, rgb(255 178 36 / 0.55), rgb(255 178 36 / 0) 68%);
+  animation: glow-drift-a 22s ease-in-out infinite alternate;
+}
+.glow-b {
+  width: min(44vmax, 52rem);
+  height: min(44vmax, 52rem);
+  inset-block-end: max(-20vmax, -22rem);
+  inset-inline-start: max(-14vmax, -16rem);
+  background: radial-gradient(circle, rgb(255 110 64 / 0.38), rgb(255 110 64 / 0) 70%);
+  animation: glow-drift-b 26s ease-in-out infinite alternate;
+}
+.glow-c {
+  width: min(34vmax, 40rem);
+  height: min(34vmax, 40rem);
+  inset-block-start: 30%;
+  inset-inline-start: 38%;
+  background: radial-gradient(circle, rgb(45 212 191 / 0.22), rgb(45 212 191 / 0) 70%);
+  animation: glow-drift-c 30s ease-in-out infinite alternate;
+}
+.glow-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+@keyframes glow-drift-a {
+  to {
+    transform: translate(max(-9vmax, -10rem), min(7vmax, 8rem)) scale(1.12);
+  }
+}
+@keyframes glow-drift-b {
+  to {
+    transform: translate(min(10vmax, 11rem), max(-6vmax, -7rem)) scale(0.9);
+  }
+}
+@keyframes glow-drift-c {
+  to {
+    transform: translate(max(-12vmax, -13rem), max(-8vmax, -9rem)) scale(1.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow > span {
+    animation: none !important;
+  }
+}

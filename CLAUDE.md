@@ -1,6 +1,6 @@
 # CLAUDE.md — QRServing
 
-You are building **QRServing** (domain qrserving.com, to be linked later): a multi-tenant restaurant QR ordering, kitchen, waiter, cashier and owner platform for dine-in cafés and restaurants in Lahore, Pakistan.
+You are building **QRServing** (live at https://qrserving.com): a multi-tenant restaurant QR ordering, kitchen, waiter, cashier and owner platform for dine-in cafés and restaurants in Lahore, Pakistan.
 
 **`PRODUCT_MASTERPLAN.md` is the single source of truth.** Read it fully at the start of the build. In later sessions, read only the sections you need for the current milestone.
 

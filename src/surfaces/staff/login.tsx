@@ -6,7 +6,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 
 import { Button, Card, ErrorNote, Segmented, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
-import { TileWall } from '../marketing/tile-wall';
+import { Glow } from '@/components/glow';
 
 export function LoginForm({ next, product, codeStep = false }: { next: string; product: string; codeStep?: boolean }) {
   const t = useTranslations('staff');
@@ -58,10 +58,7 @@ export function LoginForm({ next, product, codeStep = false }: { next: string; p
 
   return (
     <div className="w-full max-w-md">
-      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-        <TileWall paused={false} />
-        <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
-      </div>
+      <Glow className="-z-10" />
       <div className="enter mb-6 flex items-center justify-between gap-3">
         <p className="font-display text-3xl font-extrabold tracking-tight text-white">{product}</p>
         <LanguageToggle />

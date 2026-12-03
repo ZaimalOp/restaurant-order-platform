@@ -167,14 +167,18 @@ export async function Landing({ locale }: { locale: Locale }) {
       </TopBar>
       <main>
         <Hero
-          qr={qr}
           rtl={rtl}
           words={[t('hero.line1'), t('hero.line2'), t('hero.line3')]}
-          labels={{ pause: t('hero.pause'), play: t('hero.play'), hint: t('hero.hint') }}
+          shot={`/images/shots/guest-${locale}.webp`}
+          alt={t('hero.altPhone')}
+          badge={t('hero.live.badge')}
+          cards={(['scan', 'order', 'ready', 'paid'] as const).map((icon) => ({
+            icon,
+            title: t(`hero.live.${icon}.title`, { total: money(1439) }),
+            meta: t(`hero.live.${icon}.meta`, { total: money(1439) }),
+          }))}
+          labels={{ pause: t('hero.pause'), play: t('hero.play') }}
         >
-          <p lang={other} dir={dirOf(other)} className={rtl ? 'mk-sub mk-sub-en' : 'mk-sub'}>
-            {t('hero.urdu')}
-          </p>
           <p className="mk-lead">{t('hero.text')}</p>
           <div className="mk-ctas">
             <Magnetic>

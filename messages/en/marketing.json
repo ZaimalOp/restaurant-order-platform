@@ -7,7 +7,6 @@
     "line1": "Scan.",
     "line2": "Order.",
     "line3": "Served.",
-    "urdu": "سکین کریں، آرڈر کریں، مزے سے کھائیں۔",
     "text": "Guests open your menu by scanning their table. The order reaches the kitchen in a second, the waiter knows when to serve, and the cashier has the bill ready.",
     "cta": "Book a free demo",
     "ctaNoContact": "See the live demo",
@@ -15,10 +14,28 @@
     "whatsapp": "Hello, I would like a free demo for my restaurant.",
     "altPhone": "The guest menu on a phone",
     "altKitchen": "The kitchen screen with new orders",
-    "hint": "This QR code works. Point your phone at it.",
-    "pause": "Pause the wall",
-    "play": "Play the wall",
-    "trial": "Start free for 14 days"
+    "pause": "Pause the animation",
+    "play": "Play the animation",
+    "trial": "Start free for 14 days",
+    "live": {
+      "badge": "Demo Café, one order, live",
+      "scan": {
+        "title": "Table 7 scanned the menu",
+        "meta": "No app. The menu opens in the phone’s camera."
+      },
+      "order": {
+        "title": "Order 32 is in the kitchen",
+        "meta": "Karak chai ×2, Club sandwich · 0:01"
+      },
+      "ready": {
+        "title": "Ready at the pass",
+        "meta": "Sana is taking it to Table 7"
+      },
+      "paid": {
+        "title": "Bill paid, {total}",
+        "meta": "JazzCash, checked by the cashier"
+      }
+    }
   },
   "how": {
     "title": "From the table to the bill",
@@ -238,8 +255,22 @@
     "trial": "Start free"
   },
   "ribbon": {
-    "en": ["Karak Chai", "Zinger Burger", "Kashmiri Chai", "Chicken Biryani", "Halwa Puri", "Falooda"],
-    "ur": ["کڑک چائے", "حلوہ پوری", "چکن بریانی", "گاجر کا حلوہ", "زنگر برگر", "کشمیری چائے"]
+    "en": [
+      "Karak Chai",
+      "Zinger Burger",
+      "Kashmiri Chai",
+      "Chicken Biryani",
+      "Halwa Puri",
+      "Falooda"
+    ],
+    "ur": [
+      "کڑک چائے",
+      "حلوہ پوری",
+      "چکن بریانی",
+      "گاجر کا حلوہ",
+      "زنگر برگر",
+      "کشمیری چائے"
+    ]
   },
   "scene": {
     "cafe": "Demo Café",

@@ -8,7 +8,7 @@ import { LanguageToggle } from '@/components/language';
 import { Button, Card, cn, ConfirmDialog, ErrorNote, IconButton, Modal, TextField } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { QrImage } from '../admin/tables';
-import { TileWall } from '../marketing/tile-wall';
+import { Glow } from '@/components/glow';
 
 async function call<T>(action: string, body: unknown = {}): Promise<T> {
   const res = await fetch(`/api/demo/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -24,10 +24,7 @@ export function DemoGate({ product }: { product: string }) {
   const [wrong, setWrong] = useState(false);
   return (
     <main className="relative isolate grid min-h-dvh place-items-center bg-[#03272c] px-4">
-      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-        <TileWall paused={false} />
-        <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
-      </div>
+      <Glow className="-z-10" />
       <Card className="enter-pop w-full max-w-md rounded-[2rem] border-transparent p-7 shadow-lift-3">
         <p className="text-sm font-semibold text-muted">{product}</p>
         <h1 className="mb-1 font-display text-3xl font-extrabold tracking-tight">{t('codeTitle')}</h1>

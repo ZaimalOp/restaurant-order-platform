@@ -6,7 +6,7 @@ import { useState, type CSSProperties, type FormEvent, type ReactNode } from 're
 
 import { Button, Card, ErrorNote, Field, Select, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
-import { TileWall } from '../marketing/tile-wall';
+import { Glow } from '@/components/glow';
 
 const KINDS = ['cafe_simple', 'restaurant_stations', 'qr_repeat_orders', 'staff_controlled'] as const;
 
@@ -24,10 +24,7 @@ function Frame({
 }) {
   return (
     <div className="w-full max-w-lg">
-      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
-        <TileWall paused={false} />
-        <span className="absolute inset-0 bg-[radial-gradient(closest-side,rgb(3_34_38/0.72),rgb(3_34_38/0.1))]" />
-      </div>
+      <Glow className="-z-10" />
       <div className="enter mb-6 flex items-center justify-between gap-3">
         <Link href="/" className="font-display text-3xl font-extrabold tracking-tight text-white">
           {product}

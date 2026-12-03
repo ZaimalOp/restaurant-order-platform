@@ -1,10 +1,10 @@
 'use client';
 
-import { Pause, Play } from 'lucide-react';
+import { BellRing, Check, Flame, Pause, Play, QrCode, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
 import { calm, SPRING } from '@/components/motion';
-import { TileWall } from './tile-wall';
+import { Glow } from '@/components/glow';
 
 /** Shows things as they scroll into view, once. One observer for the whole page; without script everything is simply there. */
 export function Reveals() {
@@ -25,22 +25,67 @@ export function Reveals() {
   return null;
 }
 
-/** The first screen: words on one side, the wall behind everything. The word for what the wall shows is the one that is lit. */
-export function Hero({ qr, rtl, words, labels, children }: { qr: string[]; rtl: boolean; words: string[]; labels: { pause: string; play: string; hint: string }; children: ReactNode }) {
-  const [act, setAct] = useState(0);
+export interface LiveCard {
+  icon: 'scan' | 'order' | 'ready' | 'paid';
+  title: string;
+  meta: string;
+}
+
+const ICONS = { scan: QrCode, order: Flame, ready: BellRing, paid: Wallet } as const;
+/** Which headline word each step lights: scan → Scan, kitchen → Order, ready and paid → Served. */
+const WORD_OF_STEP = [0, 1, 2, 2];
+const STEP_MS = 2600;
+
+/**
+ * The first screen (founder's brief, 2026-12-04: "grab the deal on first sight"): the headline on one side, and on
+ * the other the product doing its job: the real guest screen in a floating phone, with one order's journey told by
+ * four cards that light up in turn (scanned, in the kitchen, ready, paid). The headline word for each step lights
+ * with it. Pausable; holds still, all cards shown, for reduced motion.
+ */
+export function Hero({
+  shot,
+  alt,
+  cards,
+  badge,
+  labels,
+  rtl,
+  words,
+  children,
+}: {
+  shot: string;
+  alt: string;
+  cards: LiveCard[];
+  badge: string;
+  labels: { pause: string; play: string };
+  rtl: boolean;
+  words: string[];
+  children: ReactNode;
+}) {
+  const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setStill(m.matches);
+    sync();
+    m.addEventListener('change', sync);
+    return () => m.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => {
+    if (paused || still) return;
+    const id = setInterval(() => setStep((n) => (n + 1) % cards.length), STEP_MS);
+    return () => clearInterval(id);
+  }, [paused, still, cards.length]);
+  const lit = WORD_OF_STEP[step] ?? 0;
   return (
-    <section className="mk-hero" data-act={act}>
-      <div className="mk-wall">
-        <TileWall qr={qr} rtl={rtl} paused={paused} onAct={setAct} />
-      </div>
-      <div className="mk-hero-veil" aria-hidden />
+    <section className="mk-hero" data-still={still || undefined}>
+      <Glow />
       <div className="mk-hero-grid">
         <div className="mk-hero-words">
           <h1 className={rtl ? 'mk-h1 mk-h1-ur' : 'mk-h1'}>
             {words.map((w, i) => (
               <span key={w} className="mk-line">
-                <span data-lit={act === i || undefined} style={{ '--i': i } as CSSProperties}>
+                <span data-lit={lit === i || undefined} style={{ '--i': i } as CSSProperties}>
                   {w}
                 </span>
               </span>
@@ -48,21 +93,45 @@ export function Hero({ qr, rtl, words, labels, children }: { qr: string[]; rtl: 
           </h1>
           {children}
         </div>
-        {/* The words only make sense while the wall is the QR code; the pause button stays. */}
-        <p className="mk-wall-hint" data-qr={act === 0 || undefined}>
-          <span aria-hidden={act !== 0 || undefined}>{labels.hint}</span>
-          <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? labels.play : labels.pause} title={paused ? labels.play : labels.pause}>
-            {paused ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
-          </button>
-        </p>
+        <div className="mk-live" aria-label={badge}>
+          <div className="mk-live-halo" aria-hidden />
+          <figure className="mk-live-phone">
+            <span className="mk-live-notch" aria-hidden />
+            <img src={shot} alt={alt} width={390} height={844} fetchPriority="high" />
+            <span className="mk-live-scan" aria-hidden key={`scan-${step === 0 ? 'on' : 'off'}`} data-on={step === 0 || undefined} />
+          </figure>
+          <ol className="mk-live-cards">
+            {cards.map((c, i) => {
+              const Icon = ICONS[c.icon];
+              return (
+                <li key={c.icon} className="mk-live-card" data-kind={c.icon} data-on={i === step || still || undefined} data-done={(!still && i < step) || undefined} style={{ '--i': i } as CSSProperties}>
+                  <span className="mk-live-ico" aria-hidden>
+                    <Icon />
+                  </span>
+                  <span className="mk-live-txt">
+                    <strong>{c.title}</strong>
+                    <span>{c.meta}</span>
+                  </span>
+                  <Check className="mk-live-tick" aria-hidden />
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mk-live-foot">
+            <span className="mk-live-badge">
+              <span className="mk-live-dot" aria-hidden />
+              {badge}
+            </span>
+            {still ? null : (
+              <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? labels.play : labels.pause} title={paused ? labels.play : labels.pause}>
+                {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
-      <svg className="mk-crumble" viewBox="0 0 1200 60" preserveAspectRatio="xMidYMax slice" aria-hidden>
-        {Array.from({ length: 180 }, (_, i) => {
-          const x = (i % 60) * 20;
-          const row = Math.floor(i / 60);
-          const there = row === 2 || (row === 1 && (i * 7) % 5 !== 0) || (row === 0 && (i * 11) % 7 < 3);
-          return there ? <rect key={i} x={x} y={row * 20} width="20.5" height="20.5" /> : null;
-        })}
+      <svg className="mk-hero-edge" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 80V36C240 6 480 0 720 18s480 46 720 22v40Z" />
       </svg>
     </section>
   );
@@ -130,9 +199,9 @@ export function Tilt({ children, className, max = 7 }: { children: ReactNode; cl
   );
 }
 
-/** A plain wall for the last section: it answers the pointer and a tap. */
+/** The closing section's backdrop: the same glow as the hero. */
 export function QuietWall() {
-  return <TileWall paused={false} />;
+  return <Glow />;
 }
 
 export interface FaqItem {
