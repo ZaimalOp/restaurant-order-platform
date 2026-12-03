@@ -215,7 +215,7 @@ function NoughtsAndCrosses() {
   return (
     <div>
       <p className="mb-3 text-sm text-muted">{t('xoHint')}</p>
-      <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2" role="grid" aria-label={t('xo')}>
+      <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2" role="group" aria-label={t('xo')}>
         {board.map((m, i) => (
           <button
             key={i}

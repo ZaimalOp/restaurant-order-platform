@@ -233,8 +233,8 @@
   "games": {
     "pick": "Game",
     "memory": "Memory",
-    "xo": "Noughts & crosses",
-    "catch": "Catch the food",
+    "xo": "X and O",
+    "catch": "Catch",
     "memoryHint": "Turn two cards at a time and find all six pairs.",
     "cardShown": "Card turned over",
     "cardHidden": "Card {n}",

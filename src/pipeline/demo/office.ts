@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 
+import { hashSecret } from '@/core/auth/passwords';
 import { rawSql } from '@/core/db';
 import type { BranchContext } from '@/core/tenant';
 import { addDays, businessDate, businessDayStart, clock } from '@/core/time';
@@ -287,6 +288,8 @@ export async function seedTeam(ctx: BranchContext): Promise<void> {
     new Date(businessDayStart(date, ctx.branch.businessDayStartsAt, ctx.branch.timezone).getTime() + (hour - 5) * 3_600_000);
   const staff = (await branchStaff(ctx)).filter((p) => ['branch_manager', 'cashier', 'waiter', 'kitchen'].includes(p.roleKey));
   const salary: Record<string, number> = { branch_manager: 6_500_000, cashier: 4_000_000, waiter: 3_500_000, kitchen: 4_500_000 };
+  // One insert per table, not one per row: the live database is far away (D-49).
+  const shifts: { org_id: string; branch_id: string; user_id: string; clock_in: Date; clock_out: Date | null; work_date: string }[] = [];
   for (const [n, p] of staff.entries()) {
     await setPayRate(ctx, { userId: p.userId, monthlyPaisa: salary[p.roleKey] ?? 3_500_000, workingDays: 26 });
     // Morning or evening shift, a day off each week, and the odd late arrival.
@@ -297,19 +300,23 @@ export async function seedTeam(ctx: BranchContext): Promise<void> {
       const late = (d * 7 + n * 3) % 11 === 0 ? 0.5 : 0;
       const from = start(day, (evening ? 15 : 9) + late);
       const to = new Date(from.getTime() + (8.5 - late + ((d + n) % 3) * 0.25) * 3_600_000);
-      await sql`insert into attendance (org_id, branch_id, user_id, clock_in, clock_out, work_date)
-        values (${o}, ${b}, ${p.userId}, ${from}, ${to}, ${day}::date)`;
+      shifts.push({ org_id: o, branch_id: b, user_id: p.userId, clock_in: from, clock_out: to, work_date: day });
     }
   }
   // Today's morning team is in now.
   for (const [n, p] of staff.entries())
     if (n % 2 === 0)
-      await sql`insert into attendance (org_id, branch_id, user_id, clock_in, work_date)
-        values (${o}, ${b}, ${p.userId}, ${new Date(Math.min(clock.now().getTime() - 60_000, start(today, 9).getTime()))}, ${today}::date)
-        on conflict do nothing`;
+      shifts.push({ org_id: o, branch_id: b, user_id: p.userId, clock_in: new Date(Math.min(clock.now().getTime() - 60_000, start(today, 9).getTime())), clock_out: null, work_date: today });
+  if (shifts.length) await sql`insert into attendance ${sql(shifts)} on conflict do nothing`;
+  // The demo team clocks in on the shared screen with PIN 1234 (demo restaurant only; real staff set their own).
+  const pin = await hashSecret('1234');
+  if (staff.length)
+    await sql`insert into staff_pins ${sql(staff.map((p) => ({ org_id: o, user_id: p.userId, pin_hash: pin })))} on conflict do nothing`;
   const waiter = staff.find((p) => p.roleKey === 'waiter');
-  if (waiter) await addAdvance(ctx, { userId: waiter.userId, amountPaisa: 500_000, givenOn: addDays(today, -5), note: 'Family wedding' });
+  if (waiter) await addAdvance(ctx, { userId: waiter.userId, amountPaisa: 200_000, givenOn: addDays(today, -1), note: 'Family wedding' });
 
+  // Guests are the restaurant's, not a branch's: one set, at the first branch.
+  if (ctx.branch.slug !== 'gulberg') return;
   // Guests who signed up (D-79). Numbers that cannot be dialled and example.com addresses, so no stranger is reached.
   const guests = [
     ['Ayesha Khan', 3, -12, null],
@@ -345,6 +352,8 @@ export async function seedSafety(ctx: BranchContext): Promise<void> {
   const lists = await checklists(ctx);
   const allUnits = await units(ctx);
   const cook = (await branchStaff(ctx)).find((p) => p.roleKey === 'branch_manager');
+  const checks: Record<string, unknown>[] = [];
+  const readings: Record<string, unknown>[] = [];
   for (let d = 30; d >= 1; d--) {
     const day = addDays(today, -d);
     for (const list of lists) {
@@ -357,18 +366,17 @@ export async function seedSafety(ctx: BranchContext): Promise<void> {
         ok: !(problem && n === (list.slot === 'opening' ? 4 : 1)),
         note: problem && n === (list.slot === 'opening' ? 4 : 1) ? (list.slot === 'opening' ? 'Cockroaches near the store room; pest control called' : 'Oil was dark; changed it') : null,
       }));
-      await sql`insert into safety_checks (org_id, branch_id, slot, work_date, results, problems, done_by, done_by_name, created_at)
-        values (${o}, ${b}, ${list.slot}, ${day}::date, ${sql.json(results)}, ${results.filter((r) => !r.ok).length}, ${cook?.userId ?? null}, ${cook?.name ?? null}, ${at(day, list.slot === 'opening' ? 8 : 24)})
-        on conflict do nothing`;
+      checks.push({ org_id: o, branch_id: b, slot: list.slot, work_date: day, results: sql.json(results), problems: results.filter((r) => !r.ok).length, done_by: cook?.userId ?? null, done_by_name: cook?.name ?? null, created_at: at(day, list.slot === 'opening' ? 8 : 24) });
     }
     for (const u of allUnits)
       for (const hour of [9, 19]) {
         const warm = d === 12 && hour === 19 && u.kind === 'fridge';
         const tenths = warm ? 82 : u.kind === 'fridge' ? 25 + ((d * 7 + hour) % 20) : -200 - ((d * 3 + hour) % 30);
-        await sql`insert into temperature_logs (org_id, branch_id, unit_id, tenths, ok, work_date, note, by_id, by_name, created_at)
-          values (${o}, ${b}, ${u.id}, ${tenths}, ${!warm}, ${day}::date, ${warm ? 'Door left open in the rush; closed it, back to 4 °C in 30 minutes' : null}, ${cook?.userId ?? null}, ${cook?.name ?? null}, ${at(day, hour)})`;
+        readings.push({ org_id: o, branch_id: b, unit_id: u.id, tenths, ok: !warm, work_date: day, note: warm ? 'Door left open in the rush; closed it, back to 4 °C in 30 minutes' : null, by_id: cook?.userId ?? null, by_name: cook?.name ?? null, created_at: at(day, hour) });
       }
   }
+  if (checks.length) await sql`insert into safety_checks ${sql(checks as never)} on conflict do nothing`;
+  if (readings.length) await sql`insert into temperature_logs ${sql(readings as never)}`;
   // The checklists began with the history, not today.
   await sql`update safety_checklists set created_at = ${at(addDays(today, -30), 6)} where org_id = ${o} and branch_id = ${b}`;
 }

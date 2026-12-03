@@ -21,6 +21,9 @@ const today = (ctx: BranchContext) =>
 const branchRows = <T extends { orgId: unknown; branchId: unknown }>(t: T, ctx: BranchContext) =>
   and(eq(t.orgId as never, ctx.orgId), eq(t.branchId as never, ctx.branchId));
 
+/** Kitchen screens are devices, and owners and admins are not on the clock or payroll by default. */
+const NOT_STAFF = ['kitchen_device', 'org_owner', 'org_admin'];
+
 /** The person must work at this branch (and be active) for anything to be recorded against them. */
 async function staffMember(ctx: BranchContext, userId: string, conn: Conn = db()) {
   const person = (await branchStaff(ctx, conn)).find((p) => p.userId === userId);
@@ -109,7 +112,7 @@ export async function clockBoard(ctx: BranchContext) {
   const hasPin = new Set(pins.map((p) => p.user_id));
   const since = new Map(open.map((o) => [o.userId, o.clockIn]));
   return staff
-    .filter((p) => p.roleKey !== 'kitchen_device')
+    .filter((p) => !NOT_STAFF.includes(p.roleKey))
     .map((p) => ({ userId: p.userId, name: p.name, roleKey: p.roleKey, inSince: since.get(p.userId) ?? null, hasPin: hasPin.has(p.userId) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -280,7 +283,12 @@ export async function payroll(ctx: BranchContext, month: string, conn: Conn = db
     conn.select().from(payslips).where(and(branchRows(payslips, ctx), eq(payslips.month, month))),
   ]);
   // Someone paid this month who has since left still shows, with their payslip.
-  const people = new Map(staff.filter((p) => p.roleKey !== 'kitchen_device').map((p) => [p.userId, p]));
+  // Owners and admins are not on payroll unless someone gave them a salary.
+  const people = new Map(
+    staff
+      .filter((p) => !NOT_STAFF.includes(p.roleKey) || rates.some((r) => r.userId === p.userId))
+      .map((p) => [p.userId, p]),
+  );
   for (const s of slips) if (!people.has(s.userId)) people.set(s.userId, { userId: s.userId, name: '', roleKey: '' });
   return [...people.values()]
     .map((p): PayLine => {

@@ -575,7 +575,8 @@
     "daysWorked": "Days worked",
     "hoursWorked": "Hours worked",
     "paidBy": "Paid by {way} on {date}",
-    "signature": "Received by: ____________________"
+    "signature": "Received by: ____________________",
+    "advanceAhead": "{amount} of advances wait for later pay"
   },
   "guests": {
     "title": "Guests",

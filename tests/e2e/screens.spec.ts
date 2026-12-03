@@ -184,6 +184,77 @@ for (const lang of ['en', 'ur'] as const) {
     }
   });
 
+  test(`new screens: team, guests, food safety, guest extras (${lang})`, async ({ browser, baseURL }) => {
+    const en = lang === 'en';
+    // Guest: after ordering, the Wi-Fi, the sign-up offer and the games (D-79, D-80).
+    const g = await guest(browser, baseURL!, 'gulberg', '6', lang);
+    await g.page.getByRole('button', { name: en ? /^Doodh Patti/ : /^دودھ پتی/ }).first().click();
+    await g.page.getByRole('dialog').getByRole('button', { name: en ? /^Add/ : /^ڈالیں/ }).click();
+    await g.page.getByRole('button', { name: en ? /View cart/ : /ٹوکری دیکھیں/ }).click();
+    await g.page.getByRole('dialog').getByRole('button', { name: en ? 'Place order' : 'آرڈر کریں' }).click();
+    await expect(g.page.getByText('Demo-Gulberg-Guest')).toBeVisible();
+    await g.page.waitForTimeout(4500); // the "order received" moment passes
+    await capture(g.page, 'guest-extras', lang, 'phone', { full: true });
+    await g.page.getByRole('button', { name: en ? 'Get my code' : 'میرا کوڈ لیں' }).click();
+    await capture(g.page, 'guest-offer-form', lang, 'phone', { full: true });
+    await g.page.getByRole('button', { name: en ? 'Play a game' : 'گیم کھیلیں' }).click();
+    const games = g.page.getByRole('tab');
+    await g.page.getByRole('button', { name: en ? 'Card 2' : 'کارڈ 2', exact: true }).click();
+    await g.page.getByRole('button', { name: en ? 'Card 7' : 'کارڈ 7', exact: true }).click();
+    await g.page.getByRole('tab', { name: en ? 'Memory' : 'یادداشت' }).scrollIntoViewIfNeeded();
+    await capture(g.page, 'game-memory', lang, 'phone');
+    await games.nth(1).click();
+    await g.page.getByRole('group', { name: en ? 'X and O' : 'زیرو کاٹا' }).getByRole('button').nth(4).click();
+    await capture(g.page, 'game-xo', lang, 'phone');
+    await games.nth(2).click();
+    await g.page.getByRole('button', { name: en ? 'Start' : 'شروع کریں' }).click();
+    await g.page.waitForTimeout(3500);
+    await capture(g.page, 'game-catch', lang, 'phone', { axe: false });
+    await g.ctx.close();
+
+    // Owner: Team and pay, Guests, Food safety, the new settings (D-77 to D-79).
+    for (const size of ['desktop', 'phone'] as const) {
+      const o = await staff(browser, baseURL!, 'owner', size, lang);
+      await o.page.goto('/app/demo-cafe/gulberg/office/team');
+      await capture(o.page, 'team-now', lang, size);
+      const tabs = o.page.getByRole('tab');
+      await tabs.nth(1).click();
+      await capture(o.page, 'team-shifts', lang, size);
+      await tabs.nth(2).click();
+      await capture(o.page, 'team-pay', lang, size);
+      await o.page.getByRole('button', { name: en ? 'Pay' : 'ادا کریں', exact: true, disabled: false }).first().click();
+      await capture(o.page, 'team-payday', lang, size);
+      await o.page.keyboard.press('Escape');
+      await o.page.goto('/app/demo-cafe/gulberg/office/guests');
+      await capture(o.page, 'guests', lang, size);
+      await o.page.goto('/app/demo-cafe/gulberg/safety');
+      await capture(o.page, 'safety-today', lang, size, { full: size === 'desktop' });
+      await o.page.getByRole('tab').nth(1).click();
+      await capture(o.page, 'safety-record', lang, size);
+      await o.page.getByRole('tab').nth(2).click();
+      await capture(o.page, 'safety-setup', lang, size);
+      await o.page.goto('/app/demo-cafe/gulberg/admin/settings');
+      for (const [group, name] of [
+        ['loyalty', 'settings-loyalty'],
+        ['welcomeOffer', 'settings-offer'],
+        ['wifi', 'settings-wifi'],
+      ] as const) {
+        await o.page.getByRole('tab', { name: en ? { loyalty: 'Loyalty', welcomeOffer: 'Sign-up offer', wifi: 'Guest Wi-Fi' }[group] : { loyalty: 'لائلٹی', welcomeOffer: 'سائن اپ آفر', wifi: 'مہمانوں کا وائی فائی' }[group] }).click();
+        await capture(o.page, name, lang, size);
+      }
+      await o.ctx.close();
+    }
+    // The shared clock-in tablet and the PIN pad.
+    const k = await staff(browser, baseURL!, 'gulberg.manager', 'tablet', lang);
+    await k.page.goto('/app/demo-cafe/gulberg/clock');
+    await capture(k.page, 'clock', lang, 'tablet');
+    await k.page.getByRole('main').getByRole('listitem').first().getByRole('button').click();
+    await k.page.getByRole('button', { name: '1', exact: true }).click();
+    await k.page.getByRole('button', { name: '2', exact: true }).click();
+    await capture(k.page, 'clock-pin', lang, 'tablet');
+    await k.ctx.close();
+  });
+
   test(`platform, demo, login and marketing (${lang})`, async ({ browser, baseURL }) => {
     const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
     await setLang(ctx, baseURL!, lang);

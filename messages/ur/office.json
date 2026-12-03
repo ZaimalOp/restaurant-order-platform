@@ -575,7 +575,8 @@
     "daysWorked": "کام کے دن",
     "hoursWorked": "کام کے گھنٹے",
     "paidBy": "{date} کو {way} سے ادا",
-    "signature": "وصول کنندہ: ____________________"
+    "signature": "وصول کنندہ: ____________________",
+    "advanceAhead": "{amount} ایڈوانس بعد کی تنخواہ سے کٹے گا"
   },
   "guests": {
     "title": "مہمان",

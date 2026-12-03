@@ -316,7 +316,8 @@ function Pay() {
                 <Td className="tnum">{money(l.salaryPaisa)}</Td>
                 <Td className="tnum">{l.advancesPaisa ? `−${money(l.advancesPaisa)}` : '—'}</Td>
                 <Td className={cn('font-bold tnum', l.payslip && 'text-s-ready')}>
-                  {money(net)}
+                  {money(Math.max(0, net))}
+                  {net < 0 ? <span className="block text-xs font-normal text-muted">{t('advanceAhead', { amount: money(-net) })}</span> : null}
                   {l.payslip ? <span className="block text-xs font-normal">{t('paidOn', { date: formatDay(l.payslip.createdAt.slice(0, 10), locale) })}</span> : null}
                 </Td>
                 <Td>
