@@ -10,7 +10,7 @@ Last updated: 2026-12-04. When the founder types `continue`: run `pnpm check`, t
 | M9 AI menu assistant | Done with the offline provider. The Anthropic adapter is written, not tried with a real key |
 | M10 demo console, AI menu import, 15-minute trial, marketing site | Done locally, end to end. **Not deployed**: needs the founder's accounts (Blockers) |
 | M11 reports, M12 platform console | Done |
-| M13 Urdu, accessibility, performance | Done, except a human reading of the Urdu and a full Lighthouse performance score |
+| M13 Urdu, accessibility, performance | Done (Urdu read by the founder 2026-12-04), except a full Lighthouse performance score |
 | M14 hardening: suites, CSP, limits, backup and restore test, export, PIN lock, split bill, CI, documents | Done, except the first real restaurant |
 | M15 optional modules | Not started |
 
@@ -28,6 +28,17 @@ Last updated: 2026-12-04. When the founder types `continue`: run `pnpm check`, t
 
 - D-87: founder login at `/platform/login` (platform staff only), restaurant login at `/app/login`. Live and checked: `/platform` sends logged-out visitors to `/platform/login`, a non-founder founder-login gets 401. `pnpm reset:password` added for lockouts (no reset emails yet).
 - The founder's email also owns a self-signed-up test restaurant ("buttg"), so the restaurant login opens it; the founder login opens the console.
+
+## 2026-12-04 (later): founder updates
+
+- Founder login works on the live site (with the authenticator step).
+- **Plan prices confirmed** by the founder: Small Rs 3,999, Standard Rs 5,999, Growth Rs 9,999 + Rs 3,999 per extra branch, Chain Rs 6,999 per branch; set-up Rs 5,000 (Rs 10,000 per branch on Growth and Chain). Already in `scripts/lib-plans.ts` (D-81), on the live database (read back 2026-12-04) and on the deck's pricing slide. Nothing to change.
+- **Urdu screens read** by the founder: done.
+- **Vercel secrets** switched to Sensitive by the founder. Found on reading the settings back: `DATABASE_URL` now exists for **Preview only**, not Production. The running deployment still has it; the next deployment would have no database, and previews would reach live data. The founder sets it back to Production only. Do not push until that is fixed.
+- **Resend** account set up by the founder; `RESEND_API_KEY` and `EMAIL_FROM` not in Vercel yet (being added). After they are in and a redeploy: try "Forgot password" on `/app/forgot` with a real address.
+- Live check: `/api/health` ok (version 396c075), `pnpm cloud:setup --check` all ok, no runtime errors in 24 hours.
+- Parked by the founder: WhatsApp summary, JazzCash/Easypaisa. Paid Vercel plan, legal review and `docs/GO_LIVE_CHECKLIST.md` when the first restaurant signs.
+- Still open before a pitch: the checklist on a real phone with mobile data and a printed QR; demo waiter and kitchen logins tried live by the founder.
 - `pnpm check`: typecheck, lint, boundaries, unit, isolation 203 pass; integration 129/131 in the full run, the 2 failures were "scrypt derivation failed" from low memory and the file passes alone (20/20). e2e: "people see only their own screens" and "founder: wizard" pass on a fresh build.
 - Updated pitch deck (claude.ai artifact "QRServing pitch") and `docs/PITCH_CHECKLIST.md`.
 
@@ -142,7 +153,7 @@ The founder chose seven of the twelve suggested improvements. All seven are buil
 3. **Vercel**: import the repository, environment variables, domain.
 4. **Domain** and **WhatsApp number** (until then the landing button leads to `/demo`).
 5. Optional: AI key, VAPID keys for phone alerts, Sentry DSN.
-6. Plan prices (`/platform/plans`, all 0). Proposed on 2026-11-28 in the sales playbook (claude.ai artifact 2bdA4V1sx3WTm5JE85GJKa): raised on 2026-11-29 at the founder's request: Small Rs 3,999 (new plan), Standard Rs 5,999 (= Starter), Growth Rs 9,999 + Rs 3,999 per extra branch, Chain Rs 6,999 per branch from 4 (new plan); setup Rs 5,000 (Rs 10,000 per branch on Growth and Chain), waived for yearly payment; waiting for the founder to confirm, legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
+6. ~~Plan prices~~ confirmed 2026-12-04 (see above). Earlier note: (`/platform/plans`, all 0). Proposed on 2026-11-28 in the sales playbook (claude.ai artifact 2bdA4V1sx3WTm5JE85GJKa): raised on 2026-11-29 at the founder's request: Small Rs 3,999 (new plan), Standard Rs 5,999 (= Starter), Growth Rs 9,999 + Rs 3,999 per extra branch, Chain Rs 6,999 per branch from 4 (new plan); setup Rs 5,000 (Rs 10,000 per branch on Growth and Chain), waived for yearly payment; waiting for the founder to confirm, legal review of privacy and terms, the Urdu reader, real phones and a real printer, the product's final name.
 
 ## Run it here
 
