@@ -1,6 +1,6 @@
 # Build status
 
-Last updated: 2026-12-03. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
+Last updated: 2026-12-04. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
 
 ## Where it stands
 
@@ -23,6 +23,13 @@ Last updated: 2026-12-03. When the founder types `continue`: run `pnpm check`, t
 - `pnpm db:backup` and `pnpm db:restore-test`: passed (70 tables, 21,824 rows, 1,467 bills matched).
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
+
+## 2026-12-04: two logins, pitch deck
+
+- D-87: founder login at `/platform/login` (platform staff only), restaurant login at `/app/login`. Live and checked: `/platform` sends logged-out visitors to `/platform/login`, a non-founder founder-login gets 401. `pnpm reset:password` added for lockouts (no reset emails yet).
+- The founder's email also owns a self-signed-up test restaurant ("buttg"), so the restaurant login opens it; the founder login opens the console.
+- `pnpm check`: typecheck, lint, boundaries, unit, isolation 203 pass; integration 129/131 in the full run, the 2 failures were "scrypt derivation failed" from low memory and the file passes alone (20/20). e2e: "people see only their own screens" and "founder: wizard" pass on a fresh build.
+- Updated pitch deck (claude.ai artifact "QRServing pitch") and `docs/PITCH_CHECKLIST.md`.
 
 ## Pitch rehearsal (2026-11-30)
 
