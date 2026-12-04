@@ -12,12 +12,15 @@
 2. Waiter pane: **Approve**. Kitchen pane: Accept, Start, Ready. Waiter pane: Served. The owner's phone follows each step.
 3. Owner taps **Call waiter**. Show it arrive with a sound.
 4. Ask the assistant: "kuch spicy dikhao 900 tak, chicken".
-5. On the bill tab the owner gives their mobile number for the **stamp card**.
+5. On the bill tab the owner gives their mobile number for the **stamp card**. While waiting: show the Wi-Fi password, sign up for the **welcome offer** (name, number, email, birthday → a code with an end date), and play one round of a game.
 6. Owner asks for the bill. Cashier: Make bill, Issue bill. Owner chooses the payment QR and taps "I've paid". Show that the bill is **not** paid until the cashier verifies. After paying the card shows a stamp.
 7. Owner rates the visit 2 stars: the waiter app shows "Check on this table". Then show the Google review link (offered to everyone).
 8. Open the takeaway link (Tables → Takeaway) on the phone: name, pickup time, the kitchen sees "Takeaway · name · time".
 9. Press **Simulate a busy evening**, then show Reports → Insights (stars and dogs, food cost, the WhatsApp summary) and the Stock page (Zinger's cost, mango pulp running low).
-10. Closer: `/platform/trial`. Their café's name, photos of their menu, and they scan their own café.
+10. Branding (owner login → Restaurant → Brand and colours): "Match my logo", pick a background tone, watch the live preview change. Mention staff screens can follow.
+11. Closer: `/platform/trial`. Their café's name, photos of their menu, and they scan their own café. Or let them sign up themselves at `qrserving.com/app/signup` (14-day trial).
+
+Slides for this story: the "QRServing pitch" deck (claude.ai artifact, December 2026), slide 13 is this run order.
 
 ## Say honestly
 - Order summaries are not tax invoices; their till stays the official one.
