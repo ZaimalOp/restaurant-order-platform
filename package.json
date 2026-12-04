@@ -34,7 +34,8 @@
     "cloud:setup": "tsx scripts/cloud-setup.ts",
     "cloud:password": "tsx scripts/cloud-password.ts",
     "sweep": "tsx --conditions=react-server scripts/sweep.ts",
-    "reset:two-step": "tsx --conditions=react-server scripts/reset-two-step.ts"
+    "reset:two-step": "tsx --conditions=react-server scripts/reset-two-step.ts",
+    "reset:password": "tsx --conditions=react-server scripts/reset-password.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.11.0",

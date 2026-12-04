@@ -108,3 +108,5 @@ The database calls the site every 15 seconds (`sweep`, pg_cron + pg_net) at the 
 ## An owner lost the phone with their authenticator app (D-83)
 
 Another owner or admin can reset it on the Team page (shield icon). If there is no one else: `pnpm reset:two-step <their email> --production`. They log in with their password only and can turn two-step login on again from their menu. The reset is in the audit log.
+
+**Forgot password, and reset emails are not set up yet** (no email provider, so "Forgot password?" says it cannot send): run `pnpm reset:password <their email> --production` on the founder laptop. It prints a new password once; give it to them privately and ask them to change it. Logged in the audit log. After 8 wrong tries in 15 minutes the login refuses even the right password for 15 minutes, so wait that out first.

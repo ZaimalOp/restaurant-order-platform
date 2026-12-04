@@ -55,6 +55,7 @@ pnpm db:backup         # all data to backups/ (--pg-dump for pg_dump)
 pnpm db:restore-test   # prove the newest backup restores
 pnpm db:restore <file> # load a backup into an empty database
 pnpm reset:two-step <email> # turn off someone's two-step login (lost phone)
+pnpm reset:password <email> # new password, printed once (no reset emails until an email provider is set)
 pnpm preview           # production build around the local database (light on memory)
 # Public pages: /app/signup (self sign-up, D-70), /app/forgot and /app/reset (password reset)
 pnpm cloud:setup       # prepare Supabase; --check only looks
