@@ -18,7 +18,7 @@ function viewOf(path: string[]): View | null {
 
 /** Founder console. To anyone else this page does not exist. */
 export default async function Page({ params }: { params: Promise<{ path?: string[] }> }) {
-  const user = await requireUser();
+  const user = await requireUser('platform');
   if (!(await findPlatformUser(user.userId))) notFound();
   const view = viewOf((await params).path ?? []);
   if (!view) notFound();

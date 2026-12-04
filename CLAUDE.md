@@ -57,7 +57,7 @@ pnpm db:restore <file> # load a backup into an empty database
 pnpm reset:two-step <email> # turn off someone's two-step login (lost phone)
 pnpm reset:password <email> # new password, printed once (no reset emails until an email provider is set)
 pnpm preview           # production build around the local database (light on memory)
-# Public pages: /app/signup (self sign-up, D-70), /app/forgot and /app/reset (password reset)
+# Public pages: /app/login (restaurants), /platform/login (founder, D-87), /app/signup (self sign-up, D-70), /app/forgot and /app/reset
 pnpm cloud:setup       # prepare Supabase; --check only looks
 pnpm cloud:password    # write the database password into .env.live correctly; --ask, --copy
                        # add --production to any db: script for .env.live

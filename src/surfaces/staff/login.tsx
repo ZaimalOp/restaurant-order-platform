@@ -9,7 +9,22 @@ import { LanguageToggle } from '@/components/language';
 import { Brand } from '@/components/brand';
 import { Glow } from '@/components/glow';
 
-export function LoginForm({ next, product: _product, codeStep = false }: { next: string; product: string; codeStep?: boolean }) {
+/**
+ * The two doors (D-87): `area="staff"` is the restaurant login (email, or restaurant code and username);
+ * `area="platform"` is the founder console's own login, email only, which lets in platform staff alone.
+ */
+export function LoginForm({
+  next,
+  product,
+  codeStep = false,
+  area = 'staff',
+}: {
+  next: string;
+  product: string;
+  codeStep?: boolean;
+  area?: 'staff' | 'platform';
+}) {
+  const founder = area === 'platform';
   const t = useTranslations('staff');
   const te = useTranslations('errors');
   const [mode, setMode] = useState<'email' | 'username'>('email');
@@ -27,9 +42,11 @@ export function LoginForm({ next, product: _product, codeStep = false }: { next:
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(
-          mode === 'email'
-            ? { email: f.email, password: f.password }
-            : { org: f.org, username: f.username, password: f.password },
+          founder
+            ? { email: f.email, password: f.password, area: 'platform' }
+            : mode === 'email'
+              ? { email: f.email, password: f.password }
+              : { org: f.org, username: f.username, password: f.password },
         ),
       });
       if (res.ok) {
@@ -72,76 +89,91 @@ export function LoginForm({ next, product: _product, codeStep = false }: { next:
           <CodeStep next={next} />
         ) : (
           <>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight">{t('loginTitle')}</h1>
-        <p className="mt-1 mb-5 text-sm text-muted">{t('loginHint')}</p>
-        <Segmented
-          label={t('loginTitle')}
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'email', label: t('withEmail') },
-            { value: 'username', label: t('withUsername') },
-          ]}
-          className="mb-5"
-        />
-        <form onSubmit={submit} className="space-y-4">
-          {mode === 'email' ? (
-            <TextField
-              key="email"
-              label={t('email')}
-              name="email"
-              type="email"
-              autoComplete="username"
-              required
-              dir="ltr"
-            />
-          ) : (
-            <>
+            <h1 className="font-display text-3xl font-extrabold tracking-tight">
+              {founder ? t('founderLogin.title') : t('loginTitle')}
+            </h1>
+            <p className="mt-1 mb-5 text-sm text-muted">
+              {founder ? t('founderLogin.hint', { product }) : t('loginHint')}
+            </p>
+            {founder ? null : (
+              <Segmented
+                label={t('loginTitle')}
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: 'email', label: t('withEmail') },
+                  { value: 'username', label: t('withUsername') },
+                ]}
+                className="mb-5"
+              />
+            )}
+            <form onSubmit={submit} className="space-y-4">
+              {mode === 'email' ? (
+                <TextField
+                  key="email"
+                  label={t('email')}
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  dir="ltr"
+                />
+              ) : (
+                <>
+                  <TextField
+                    key="org"
+                    label={t('restaurantCode')}
+                    name="org"
+                    autoCapitalize="none"
+                    autoComplete="organization"
+                    required
+                    dir="ltr"
+                  />
+                  <TextField
+                    key="username"
+                    label={t('username')}
+                    name="username"
+                    autoCapitalize="none"
+                    autoComplete="username"
+                    required
+                    dir="ltr"
+                  />
+                </>
+              )}
               <TextField
-                key="org"
-                label={t('restaurantCode')}
-                name="org"
-                autoCapitalize="none"
-                autoComplete="organization"
+                label={t('password')}
+                name="password"
+                type="password"
+                autoComplete="current-password"
                 required
                 dir="ltr"
               />
-              <TextField
-                key="username"
-                label={t('username')}
-                name="username"
-                autoCapitalize="none"
-                autoComplete="username"
-                required
-                dir="ltr"
-              />
-            </>
-          )}
-          <TextField
-            label={t('password')}
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            dir="ltr"
-          />
-          {error ? <ErrorNote message={error} /> : null}
-          <Button type="submit" size="lg" busy={busy} className="w-full">
-            {t('login')}
-          </Button>
-        </form>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-          {mode === 'email' ? (
-            <Link href="/app/forgot" className="font-semibold text-brand-strong underline">
-              {t('signup.forgotLink')}
-            </Link>
-          ) : (
-            <span className="text-muted">{t('signup.staffForgot')}</span>
-          )}
-          <Link href="/app/signup" className="font-semibold text-brand-strong underline">
-            {t('signup.newRestaurant')}
-          </Link>
-        </div>
+              {error ? <ErrorNote message={error} /> : null}
+              <Button type="submit" size="lg" busy={busy} className="w-full">
+                {t('login')}
+              </Button>
+            </form>
+            {founder ? (
+              <div className="mt-4 space-y-3 text-sm">
+                <p className="text-muted">{t('founderLogin.secondStep')}</p>
+                <Link href="/app/login" className="font-semibold text-brand-strong underline">
+                  {t('founderLogin.staffLink')}
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+                {mode === 'email' ? (
+                  <Link href="/app/forgot" className="font-semibold text-brand-strong underline">
+                    {t('signup.forgotLink')}
+                  </Link>
+                ) : (
+                  <span className="text-muted">{t('signup.staffForgot')}</span>
+                )}
+                <Link href="/app/signup" className="font-semibold text-brand-strong underline">
+                  {t('signup.newRestaurant')}
+                </Link>
+              </div>
+            )}
           </>
         )}
       </Card>
@@ -170,7 +202,8 @@ function CodeStep({ next }: { next: string }) {
         window.location.assign(next);
         return;
       }
-      const c = ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
+      const c =
+        ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
       setError(c === 'WRONG_PIN' || c === 'VALIDATION' ? t('wrong') : te.has(c) ? te(c) : te('INTERNAL'));
     } catch {
       setError(te('NETWORK'));

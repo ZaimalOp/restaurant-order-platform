@@ -14,11 +14,15 @@ import { twoStepOn } from '@/modules/identity';
 import { listBranches } from '@/modules/platform';
 import { newRequestId, staffContext } from '@/pipeline/context';
 
-export async function requireUser(): Promise<AuthUser> {
+/**
+ * A logged-in person, or off to the right login page. Restaurant pages use the staff login and its two-step code
+ * (D-83); the founder console has its own door (`/platform/login`, D-87) and its own second step in the console.
+ */
+export async function requireUser(area: 'staff' | 'platform' = 'staff'): Promise<AuthUser> {
+  const login = area === 'platform' ? '/platform/login' : '/app/login';
   const user = await authProvider().current();
-  if (!user) redirect('/app/login');
-  // Two-step login (D-83): the login page asks for the code, then sends the person on.
-  if ((await twoStepOn(user.userId)) && !(await hasMfa(user.userId, 'staff'))) redirect('/app/login');
+  if (!user) redirect(login);
+  if (area === 'staff' && (await twoStepOn(user.userId)) && !(await hasMfa(user.userId, 'staff'))) redirect(login);
   return user;
 }
 

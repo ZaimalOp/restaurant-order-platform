@@ -116,7 +116,7 @@ export function SecondStep({ fresh, onDone }: { fresh: boolean; onDone?: () => v
 
 function Shell({ view, product: _product, children }: { view: View; product: string; children: ReactNode }) {
   const t = useTranslations('platform');
-  const onLogout = useLogout();
+  const onLogout = useLogout('/platform/login');
   const ts = useTranslations('staff');
   const me = usePlatformQuery('platform.me');
   const [mfa, setMfa] = useState(false);

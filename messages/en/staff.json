@@ -1,7 +1,7 @@
 {
   "login": "Log in",
-  "loginTitle": "Staff login",
-  "loginHint": "Managers use email. Waiters and kitchen use the restaurant code and a username.",
+  "loginTitle": "Restaurant login",
+  "loginHint": "For restaurant owners and staff. Owners and managers use email. Waiters and kitchen use the restaurant code and a username.",
   "withEmail": "Email",
   "withUsername": "Username",
   "email": "Email",
@@ -201,5 +201,11 @@
     "continue": "Continue",
     "lostPhone": "Lost your phone? Ask your restaurant owner to reset your two-step login on the Team page.",
     "otherAccount": "Use another account"
+  },
+  "founderLogin": {
+    "title": "Founder console",
+    "hint": "For the {product} team only. It runs every restaurant on the platform.",
+    "staffLink": "Restaurant owner or staff? Log in here",
+    "secondStep": "After your password, the console asks for the code from your authenticator app."
   }
 }

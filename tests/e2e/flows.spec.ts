@@ -274,6 +274,17 @@ test('people see only their own screens', async ({ browser, baseURL }) => {
   const p = await anon.newPage();
   await p.goto('/app/demo-cafe/gulberg/kitchen');
   await expect(p).toHaveURL(/\/app\/login/);
+  // Two doors (D-87): the founder console sends strangers to its own login, which turns restaurant accounts away.
+  await p.goto('/platform');
+  await expect(p).toHaveURL(/\/platform\/login$/);
+  await expect(p.getByRole('heading', { name: 'Founder console' })).toBeVisible();
+  await expect(p.getByRole('link', { name: /Restaurant owner or staff/ })).toHaveAttribute('href', '/app/login');
+  const owner = { email: `demo-owner@${process.env.STAFF_EMAIL_DOMAIN ?? 'staff.invalid'}`, password: demoPassword };
+  const asFounder = await anon.request.post('/api/auth/login', { data: { ...owner, area: 'platform' }, headers: { origin: baseURL! } });
+  expect(asFounder.status()).toBe(401);
+  expect((await anon.request.get('/api/platform/platform.me')).status()).toBe(404);
+  const asStaff = await anon.request.post('/api/auth/login', { data: owner, headers: { origin: baseURL! } });
+  expect(asStaff.ok()).toBeTruthy();
   await p.goto('/demo');
   await expect(p.getByLabel('Access code')).toBeVisible();
   await p.goto('/demo/pane/kitchen');
@@ -292,12 +303,12 @@ test('lost connection is shown to the guest, and the page recovers', async ({ br
 test('founder: wizard creates a restaurant that goes live', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
   await setLang(ctx, baseURL!, 'en');
-  const res = await ctx.request.post('/api/auth/login', {
-    data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD },
-    headers: { origin: baseURL! },
-  });
-  expect(res.ok()).toBeTruthy();
   const p = await ctx.newPage();
+  await p.goto('/platform/login');
+  await p.getByLabel('Email').fill('founder@example.local');
+  await p.getByLabel('Password or PIN').fill(process.env.SEED_ADMIN_PASSWORD!);
+  await p.getByRole('button', { name: 'Log in' }).click();
+  await expect(p).toHaveURL(/\/platform$/);
   await p.goto('/platform/create');
   await p.getByLabel('Restaurant name').fill('Test Dhaba');
   await p.getByRole('button', { name: 'Next' }).click();
