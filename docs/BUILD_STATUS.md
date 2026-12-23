@@ -1,6 +1,6 @@
 # Build status
 
-Last updated: 2026-12-04. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
+Last updated: 2026-12-24. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
 
 ## Where it stands
 
@@ -34,8 +34,8 @@ Last updated: 2026-12-04. When the founder types `continue`: run `pnpm check`, t
 - Founder login works on the live site (with the authenticator step).
 - **Plan prices confirmed** by the founder: Small Rs 3,999, Standard Rs 5,999, Growth Rs 9,999 + Rs 3,999 per extra branch, Chain Rs 6,999 per branch; set-up Rs 5,000 (Rs 10,000 per branch on Growth and Chain). Already in `scripts/lib-plans.ts` (D-81), on the live database (read back 2026-12-04) and on the deck's pricing slide. Nothing to change.
 - **Urdu screens read** by the founder: done.
-- **Vercel secrets** switched to Sensitive by the founder. Found on reading the settings back: `DATABASE_URL` now exists for **Preview only**, not Production. The running deployment still has it; the next deployment would have no database, and previews would reach live data. The founder sets it back to Production only. Do not push until that is fixed.
-- **Resend** account set up by the founder; `RESEND_API_KEY` and `EMAIL_FROM` not in Vercel yet (being added). After they are in and a redeploy: try "Forgot password" on `/app/forgot` with a real address.
+- **Vercel secrets** switched to Sensitive by the founder. Found on reading the settings back: `DATABASE_URL` now exists for **Preview only**, not Production. The running deployment still has it; the next deployment would have no database, and previews would reach live data. Fixed by the founder: read back on 2026-12-24 as Production only.
+- **Resend** account set up by the founder; `RESEND_API_KEY` and `EMAIL_FROM` still not in Vercel on 2026-12-24. After they are in and a redeploy: try "Forgot password" on `/app/forgot` with a real address.
 - Live check: `/api/health` ok (version 396c075), `pnpm cloud:setup --check` all ok, no runtime errors in 24 hours.
 - Parked by the founder: WhatsApp summary, JazzCash/Easypaisa. Paid Vercel plan, legal review and `docs/GO_LIVE_CHECKLIST.md` when the first restaurant signs.
 - Still open before a pitch: the checklist on a real phone with mobile data and a printed QR; demo waiter and kitchen logins tried live by the founder.
