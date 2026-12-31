@@ -28,6 +28,7 @@ Written for the founder. Commands are typed in PowerShell inside the project fol
 | Everything, light on memory | `pnpm preview` (builds the first time; `pnpm preview --build` after changes) |
 | For development | `pnpm dev` |
 | Demo data | `pnpm db:seed:demo` (prints the staff logins) |
+| Refresh the live demo | `pnpm db:reset:demo --production`. It empties the Demo Café first and then rebuilds it, which took 22 minutes from Pakistan on 2027-01-01 (the database is in Tokyo). **Do not stop it halfway, and do not run it shortly before a pitch.** Stopped by accident: run it again. |
 | Plans and your founder login | `pnpm db:seed` (prints the password once) |
 | All checks | `pnpm check` |
 | Browser tests | `pnpm test:e2e` |

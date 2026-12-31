@@ -32,6 +32,7 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - Selling abroad is **not possible yet**: the product is rupees only and partly on Pakistan time (`docs/KNOWN_LIMITATIONS.md`, "Added 2027-01-01").
 - Fixed on the way, both only in Urdu on phones and both older than this change: the sign-up form was pushed out of sight by its hidden anti-bot field; and once a guest had called a waiter, the page became 40 px too wide and dishes could no longer be added (the button's shine effect). Each has a test now.
 - Checks (2027-01-01): typecheck, lint, boundaries, unit 113, integration 134, isolation 203 pass. End to end on the final build: golden path 1, flows 17, guest and new screens in both languages 5, all pass. The staff, owner and platform screens (6) passed on the build just before the last one-line fix to the guest page and were not repeated after it.
+- Live (commit 39088b7): home in both languages, login, the locked sign-up page and the new pictures checked; no runtime errors. The live Demo Café was rebuilt with the new menu order. Not checked live: making an invitation in the founder console (it needs the founder's login; tested in a browser on the local build).
 
 **Exact next step:** currency and time zone per restaurant (guest menu, bills, receipts, reports, plans), if the founder says yes. Founder: `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
