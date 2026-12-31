@@ -224,6 +224,13 @@ test('guest in Urdu: right to left, item names in Urdu, order goes through', asy
   await g.page.getByRole('button', { name: /ٹوکری دیکھیں/ }).click();
   await g.page.getByRole('dialog').getByRole('button', { name: 'آرڈر کریں' }).click();
   await expect(g.page.getByText(/آرڈر .*\d/).first()).toBeVisible();
+  // A called waiter must not push the page sideways: then nothing could be tapped any more.
+  await g.page.waitForTimeout(4500); // the "order received" moment passes
+  await g.page.getByRole('banner').getByRole('button', { name: 'ویٹر بلائیں' }).click();
+  await g.page.getByRole('dialog').getByRole('button').filter({ has: g.page.locator('.ring-bell-loop') }).first().click();
+  await g.page.keyboard.press('Escape');
+  await expect(g.page.getByRole('banner').getByRole('button', { name: 'اطلاع ہو گئی' })).toBeVisible();
+  expect(await g.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   // Another branch, another price: the DHA menu is its own.
   await expect(async () => {
     const page = await g.ctx.newPage();
@@ -446,22 +453,57 @@ test('the owner records an expense and a supplier bill, and the back office adds
   noErrors(o);
 });
 
-test('a new restaurant signs itself up, goes live and takes its first order', async ({ browser, baseURL }) => {
+test('an invited restaurant signs itself up, goes live and takes its first order', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
   const errors: string[] = [];
   p.on('pageerror', (e) => errors.push(e.message));
+  // Nobody is offered a trial on the website, and the sign-up page alone does not open the form (D-88).
   await p.goto('/');
-  await p.getByRole('link', { name: 'Start free' }).first().click();
+  await expect(p.locator('a[href*="/app/signup"]')).toHaveCount(0);
+  await expect(p.getByText('Start free')).toHaveCount(0);
+  await p.goto('/app/signup');
+  await expect(p.getByRole('heading', { name: 'Trials are by invitation' })).toBeVisible();
+  await expect(p.getByLabel('Restaurant or café name')).toHaveCount(0);
+
+  // The founder makes a link for one email.
+  const email = `e2e-${Date.now()}@example.test`;
+  const fctx = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 } });
+  const login = await fctx.request.post('/api/auth/login', { data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD }, headers: { origin: baseURL! } });
+  expect(login.ok()).toBeTruthy();
+  const f = await fctx.newPage();
+  await f.goto('/platform/restaurants');
+  await f.getByRole('button', { name: 'Invite to a trial' }).click();
+  await f.getByLabel("Owner's email").fill(email);
+  await f.getByRole('button', { name: 'Make the link' }).click();
+  const link = await f.getByLabel('Invitation link').inputValue();
+  expect(link).toContain('/app/signup?invite=');
+  await expect(f.getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', new RegExp(`^https://wa\\.me/\\?text=.*${encodeURIComponent(link).slice(-20)}`));
+  await fctx.close();
+
+  // In Urdu too, on a phone: nothing may push the form out of sight.
+  const uctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  await setLang(uctx, baseURL!, 'ur');
+  const u = await uctx.newPage();
+  await u.goto(link);
+  await expect(u.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(u.locator('input[name="restaurant"]')).toBeInViewport();
+  expect(await u.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await uctx.close();
+
+  await p.goto(link);
   await p.getByLabel('Restaurant or café name').fill('E2E Chai Adda');
   await p.getByLabel('Branch', { exact: true }).fill('Johar Town');
   await p.getByLabel('Tables').fill('3');
   await p.getByLabel('Your name').fill('Sana');
   await p.getByLabel('Mobile number').fill('0300 1234567');
-  await p.getByLabel('Email').fill(`e2e-${Date.now()}@example.test`);
+  await p.getByLabel('Email').fill('someone-else@example.test');
   await p.getByLabel('Password', { exact: true }).fill('chai-adda-2026');
   await p.getByLabel('Password again').fill('chai-adda-2026');
   await p.getByRole('checkbox').check();
+  await p.getByRole('button', { name: 'Start free trial' }).click();
+  await expect(p.getByText('This invitation is for a different email address')).toBeVisible();
+  await p.getByLabel('Email').fill(email);
   await p.getByRole('button', { name: 'Start free trial' }).click();
   await p.waitForURL(/\/admin\/start$/);
   await expect(p.getByRole('heading', { name: 'Getting started: E2E Chai Adda' })).toBeVisible();

@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 import { dirOf, type Locale } from '@/core/i18n';
 import { loadMessages } from '@/core/i18n/messages';
 import { Brand } from '@/components/brand';
+import { whatsappHref } from '@/core/contact';
 import { formatPaisa } from '@/core/money';
 import { ChatDemo, DishPic, Journey, Screens, type Role, type Talk } from './scenes';
 import { Faq, Hero, Magnetic, Progress, QuietWall, Reveals, Ribbon, TopBar } from './stage';
@@ -24,28 +25,14 @@ export const product = (): string => process.env.NEXT_PUBLIC_PRODUCT_NAME ?? '';
 
 const base = (locale: Locale) => (locale === 'ur' ? '/ur' : '');
 
-function contactHref(t: T): string | null {
-  const number = (process.env.NEXT_PUBLIC_CONTACT_WHATSAPP ?? '').replace(/\D/g, '');
-  return number ? `https://wa.me/${number}?text=${encodeURIComponent(t('hero.whatsapp'))}` : null;
-}
-
+/** Book a demo: a WhatsApp chat with us. Trials start only from an invitation link (D-88). */
 function Cta({ t, className = '' }: { t: T; className?: string }) {
-  const href = contactHref(t);
+  const href = whatsappHref(t('hero.whatsapp'));
   return (
     <a href={href ?? '/demo'} className={`mk-cta ${className}`}>
       {href ? <MessageCircle aria-hidden /> : <QrCode aria-hidden />}
       {href ? t('hero.cta') : t('hero.ctaNoContact')}
     </a>
-  );
-}
-
-/** Any restaurant starts on its own (D-70). */
-function TrialCta({ t, className = '' }: { t: T; className?: string }) {
-  return (
-    <Link href="/app/signup" prefetch={false} className={`mk-cta ${className}`}>
-      <QrCode aria-hidden />
-      {t('hero.trial')}
-    </Link>
   );
 }
 
@@ -87,12 +74,12 @@ export async function Landing({ locale }: { locale: Locale }) {
   }));
   const scene = {
     ...(t.raw('scene') as Record<string, string>),
-    price1: money(890),
-    price2: money(240),
-    price22: money(480),
-    price3: money(850),
-    gstAmount: money(69),
-    totalAmount: money(1439),
+    price1: money(900),
+    price2: money(350),
+    price22: money(700),
+    price3: money(620),
+    gstAmount: money(80),
+    totalAmount: money(1680),
   };
   const roles: Role[] = (['guest', 'kitchen', 'waiter', 'cashier', 'owner'] as const).map((key) => {
     const shot = key === 'owner' ? 'reports' : key;
@@ -112,8 +99,8 @@ export async function Landing({ locale }: { locale: Locale }) {
       ask: t('ai.ask'),
       answer: t('ai.answer'),
       items: [
-        { name: t('ai.items.1'), price: money(890), pic: 'zinger' },
-        { name: t('ai.items.2'), price: money(850), pic: 'biryani' },
+        { name: t('ai.items.1'), price: money(900), pic: 'burger' },
+        { name: t('ai.items.2'), price: money(720), pic: 'chicken-wrap' },
       ],
     },
     {
@@ -121,21 +108,21 @@ export async function Landing({ locale }: { locale: Locale }) {
       ask: t('ai.ask2'),
       answer: t('ai.answer2'),
       items: [
-        { name: t('ai.items.3'), price: formatPaisa(36_000, 'ur'), pic: 'kheer' },
-        { name: t('ai.items.4'), price: formatPaisa(39_000, 'ur'), pic: 'gulab-jamun' },
+        { name: t('ai.items.3'), price: formatPaisa(82_000, 'ur'), pic: 'molten' },
+        { name: t('ai.items.4'), price: formatPaisa(79_000, 'ur'), pic: 'cheesecake' },
       ],
     },
     {
       lang: 'en',
       ask: t('ai.ask3'),
       answer: t('ai.answer3'),
-      items: [{ name: t('ai.items.5'), price: formatPaisa(24_000, 'en'), pic: 'karak' }],
+      items: [{ name: t('ai.items.5'), price: formatPaisa(105_000, 'en'), pic: 'arrabbiata' }],
     },
   ];
   const branches = [
-    { name: t('branches.names.1'), price: money(280) },
-    { name: t('branches.names.2'), price: money(320) },
-    { name: t('branches.names.3'), price: money(280) },
+    { name: t('branches.names.1'), price: money(900) },
+    { name: t('branches.names.2'), price: money(950) },
+    { name: t('branches.names.3'), price: money(900) },
   ];
   return (
     <div dir={dirOf(locale)} className="mk">
@@ -157,9 +144,11 @@ export async function Landing({ locale }: { locale: Locale }) {
           <Link href="/app/login" prefetch={false} className="mk-top-link mk-top-keep">
             {t('footer.staff')}
           </Link>
-          <Link href="/app/signup" prefetch={false} className="mk-top-link mk-top-keep">
-            {t('nav.trial')}
-          </Link>
+          {whatsappHref('') ? (
+            <a href={whatsappHref(t('hero.whatsapp'))!} className="mk-top-link mk-top-keep">
+              {t('nav.demo')}
+            </a>
+          ) : null}
           <a href={other === 'ur' ? '/ur' : '/'} hrefLang={other} lang={other} className="mk-lang">
             {other === 'ur' ? 'اردو' : 'English'}
           </a>
@@ -174,17 +163,16 @@ export async function Landing({ locale }: { locale: Locale }) {
           badge={t('hero.live.badge')}
           cards={(['scan', 'order', 'ready', 'paid'] as const).map((icon) => ({
             icon,
-            title: t(`hero.live.${icon}.title`, { total: money(1439) }),
-            meta: t(`hero.live.${icon}.meta`, { total: money(1439) }),
+            title: t(`hero.live.${icon}.title`, { total: money(1680) }),
+            meta: t(`hero.live.${icon}.meta`, { total: money(1680) }),
           }))}
           labels={{ pause: t('hero.pause'), play: t('hero.play') }}
         >
           <p className="mk-lead">{t('hero.text')}</p>
           <div className="mk-ctas">
             <Magnetic>
-              <TrialCta t={t} />
+              <Cta t={t} />
             </Magnetic>
-            <Cta t={t} className="mk-cta-quiet" />
             <a href="#how" className="mk-more">
               {t('hero.second')}
               <span aria-hidden />
@@ -193,10 +181,7 @@ export async function Landing({ locale }: { locale: Locale }) {
         </Hero>
 
         <Ribbon
-          names={[
-            ...list('ribbon.en').map((text) => ({ text, lang: 'en' as const })),
-            ...list('ribbon.ur').map((text) => ({ text, lang: 'ur' as const })),
-          ].sort((x, y) => x.text.length - y.text.length)}
+          names={list('ribbon').map((text) => ({ text, lang: locale }))}
         />
 
         <Journey
@@ -255,7 +240,7 @@ export async function Landing({ locale }: { locale: Locale }) {
                   <p key={x.name} style={{ '--i': i } as CSSProperties}>
                     <b>{x.name}</b>
                     <span>
-                      <DishPic name="karak" />
+                      <DishPic name="burger" />
                       {t('branches.dish')}
                     </span>
                     <em>{x.price}</em>
@@ -270,7 +255,7 @@ export async function Landing({ locale }: { locale: Locale }) {
           <div className="mk-in mk-narrow">
             <Heading locale={locale}>{t('faq.title')}</Heading>
             <Faq
-              items={['1', '2', '3', '4', '5', '6', '7', '8'].map((n) => ({
+              items={['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => ({
                 q: t(`faq.items.${n}.q`),
                 a: t(`faq.items.${n}.a`),
               }))}

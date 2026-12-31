@@ -123,9 +123,9 @@ function Scan({ s, qr }: { s: SceneText; qr: string[] }) {
             <small>{s.table}</small>
           </p>
           {[
-            ['zinger', s.dish1, s.price1],
-            ['karak', s.dish2, s.price2],
-            ['biryani', s.dish3, s.price3],
+            ['burger', s.dish1, s.price1],
+            ['fries', s.dish2, s.price2],
+            ['strawberry', s.dish3, s.price3],
           ].map(([k, n, p], i) => (
             <p key={k} className="sc-row" style={at(i)}>
               <span>

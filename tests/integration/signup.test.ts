@@ -10,6 +10,7 @@ import { getConfig } from '@/modules/config';
 import { listTables } from '@/modules/floor';
 import { findOrgBySlug } from '@/modules/platform';
 import { staffContext } from '@/pipeline/context';
+import { INVITE_DAYS, inviteState, inviteToTrial, makeInvite } from '@/pipeline/invite';
 import { goLive } from '@/pipeline/setup';
 import { selfSignup, slugFor } from '@/pipeline/signup';
 import { requireBranch } from '@/core/tenant';
@@ -20,7 +21,7 @@ beforeAll(() => seedPlans());
 const meta = { requestId: 'test-signup', ipHash: 'x' };
 const unique = () => `owner-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.test`;
 
-/** Any restaurant starts on its own (D-70). */
+/** An invited restaurant starts on its own (D-70, D-88). */
 describe('self sign-up', () => {
   it('makes a 14-day trial with its tables, ordering off, and an owner who can log in', async () => {
     const email = unique();
@@ -33,6 +34,7 @@ describe('self sign-up', () => {
       phone: '0300 1234567',
       tables: 6,
       kind: 'cafe_simple',
+      invite: makeInvite(email).token,
     });
     expect(made.orgSlug).toMatch(/^chai-khana-lahore-[a-z0-9]{5}$/);
     const org = (await findOrgBySlug(made.orgSlug))!;
@@ -61,6 +63,7 @@ describe('self sign-up', () => {
       phone: '03001234567',
       tables: 1,
       kind: 'cafe_simple',
+      invite: makeInvite(email).token,
     });
     await expect(
       selfSignup(meta, {
@@ -72,10 +75,69 @@ describe('self sign-up', () => {
         phone: '03001234567',
         tables: 1,
         kind: 'cafe_simple',
+        invite: makeInvite(email).token,
       }),
     ).rejects.toMatchObject({ code: 'DUPLICATE' });
     expect(slugFor('Same Name')).not.toBe(slugFor('Same Name'));
     expect(slugFor('کیفے')).toMatch(/^restaurant-/);
+  });
+});
+
+/** Trials are by invitation (D-88): the server refuses everyone else, whatever the page shows. */
+describe('trial invitations', () => {
+  const details = {
+    restaurant: 'Invited Cafe',
+    branch: 'Main',
+    ownerName: 'I',
+    password: 'a-long-password-1',
+    phone: '+44 20 7946 0000',
+    tables: 1,
+    kind: 'cafe_simple' as const,
+  };
+  const orgs = async () => (await rawSql()<{ n: number }[]>`select count(*)::int as n from organizations`)[0].n;
+
+  it('refuses no link, a changed link and a link made for another email, and makes nothing', async () => {
+    const email = unique();
+    const { token } = makeInvite(email);
+    const [end, link, mark] = token.split('.');
+    const later = String(Number(end) + 86_400);
+    const other = makeInvite(unique()).token;
+    const before = await orgs();
+    for (const invite of ['', 'x', 'a.b.c', `${end}.${link}.`, `${later}.${link}.${mark}`, `${end}.${link}.${link}`, `${token}.x`, other])
+      await expect(selfSignup(meta, { ...details, email, invite }), invite).rejects.toMatchObject({ code: 'INVITE_INVALID' });
+    expect(await orgs()).toBe(before);
+    expect(await authProvider().findUserByEmail(email)).toBeNull();
+  });
+
+  it('works for its own email in any letter case, once, and stops after its last day', async () => {
+    const email = unique();
+    const { token, until } = makeInvite(email.toUpperCase());
+    expect(until.getTime() - clock.now().getTime()).toBeCloseTo(INVITE_DAYS * 86_400_000, -4);
+    expect(inviteState(token)).toBe('ok');
+    expect(inviteState(undefined)).toBe('none');
+    expect(token).not.toContain(email.split('@')[0]);
+    await selfSignup(meta, { ...details, email, invite: token });
+    await expect(selfSignup(meta, { ...details, email, invite: token })).rejects.toMatchObject({ code: 'DUPLICATE' });
+
+    const late = unique();
+    const old = makeInvite(late).token;
+    clock.advance((INVITE_DAYS + 1) * 86_400_000);
+    try {
+      expect(inviteState(old)).toBe('expired');
+      await expect(selfSignup(meta, { ...details, email: late, invite: old })).rejects.toMatchObject({ code: 'INVITE_INVALID' });
+    } finally {
+      clock.set(undefined);
+    }
+  });
+
+  it('keeps who was invited in the platform log, without the link', async () => {
+    const email = unique();
+    const made = await inviteToTrial({ userId: '00000000-0000-4000-8000-000000000001', name: 'Founder' } as never, email);
+    expect(made.path).toMatch(/^\/app\/signup\?invite=/);
+    const [row] = await rawSql()<{ after: { email: string }; all: string }[]>`
+      select after, row_to_json(a)::text as all from audit_logs a where action = 'trial.invite' order by created_at desc limit 1`;
+    expect(row.after.email).toBe(email);
+    expect(row.all).not.toContain(made.path.split('=')[1]);
   });
 });
 
@@ -91,6 +153,7 @@ describe('forgot password', () => {
       phone: '03001234567',
       tables: 1,
       kind: 'cafe_simple',
+      invite: makeInvite(email).token,
     });
     const before = (await rawSql()<{ n: number }[]>`select count(*)::int as n from password_resets`)[0].n;
     expect(await requestPasswordReset(email, 'QRServing')).toEqual({ delivery: 'unavailable' });

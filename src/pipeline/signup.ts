@@ -7,6 +7,7 @@ import { randomToken } from '@/core/ids';
 import { log } from '@/core/logging';
 import { clock } from '@/core/time';
 import type { PresetKey } from '@/modules/config';
+import { requireInvite } from './invite';
 import { createRestaurant } from './setup';
 
 export const TRIAL_DAYS = 14;
@@ -22,6 +23,8 @@ export interface SignupInput {
   phone: string;
   tables: number;
   kind: PresetKey;
+  /** From the link the founder sent (D-88). */
+  invite: string;
 }
 
 /** A restaurant code people can type: from the name, with a short random end so two "Cafe Lahore"s never clash. */
@@ -40,11 +43,12 @@ export function slugFor(name: string): string {
 }
 
 /**
- * Any restaurant can start on its own (D-70): a 14-day trial with its own tables, the owner signed in, guest
- * ordering off until the owner presses Go live on the Getting started page. An email that already has a login
+ * An invited restaurant starts on its own (D-70, D-88): a 14-day trial with its own tables, the owner signed in,
+ * guest ordering off until the owner presses Go live on the Getting started page. An email that already has a login
  * is refused (it would otherwise attach a stranger's account to a new restaurant).
  */
 export async function selfSignup(meta: RequestMeta, i: SignupInput): Promise<{ orgSlug: string; branchSlug: string }> {
+  requireInvite(i.invite, i.email);
   const email = i.email.trim().toLowerCase();
   if (await authProvider().findUserByEmail(email))
     throw new AppError('DUPLICATE', 'This email already has an account. Log in instead.');

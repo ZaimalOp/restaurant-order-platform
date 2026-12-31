@@ -8,7 +8,8 @@ import { DEMO_CODE, guest, setLang, SIZES, staff, type Lang, type Size } from '.
 
 /**
  * Screens in both languages and the sizes they are used at (§19.6), plus an accessibility scan of each.
- * Pictures go to docs/screenshots/<folder>; set SHOTS=1 to refresh the pictures on the marketing page too.
+ * Pictures go to docs/screenshots/<folder>; set SHOTS=1 to refresh the marketing page's waiter
+ * and reports pictures too (the ones with dishes come from shots.spec.ts).
  */
 const DIR = `docs/screenshots/${process.env.SCREENS_DIR ?? 'm10'}`;
 mkdirSync(DIR, { recursive: true });
@@ -40,7 +41,7 @@ async function shot(page: Page, name: string, lang: Lang): Promise<void> {
   mkdirSync('public/images/shots', { recursive: true });
   await page.waitForTimeout(400);
   const png = await page.screenshot({ type: 'png' });
-  await sharp(png).resize({ width: name === 'guest' || name === 'waiter' ? 780 : 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(`public/images/shots/${name}-${lang}.webp`);
+  await sharp(png).resize({ width: name === 'waiter' ? 780 : 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(`public/images/shots/${name}-${lang}.webp`);
 }
 
 
@@ -72,7 +73,6 @@ for (const lang of ['en', 'ur'] as const) {
     const label = lang === 'en' ? '2' : '1';
     const g = await guest(browser, baseURL!, 'gulberg', label, lang);
     await capture(g.page, 'guest-menu', lang, 'phone');
-    await shot(g.page, 'guest', lang);
     const first = lang === 'en' ? 'Karak Chai' : 'کڑک چائے';
     const second = lang === 'en' ? 'Zinger Burger' : 'زنگر برگر';
     await g.page.getByRole('button', { name: new RegExp(`^${second}`) }).first().click();
@@ -115,10 +115,6 @@ for (const lang of ['en', 'ur'] as const) {
       const k = await staff(browser, baseURL!, 'gulberg.kitchen', size, lang);
       await k.page.goto('/app/demo-cafe/gulberg/kitchen');
       await capture(k.page, 'kitchen', lang, size);
-      if (size === 'desktop') {
-        await k.page.setViewportSize({ width: 1280, height: 860 });
-        await shot(k.page, 'kitchen', lang);
-      }
       await k.ctx.close();
     }
     const w = await staff(browser, baseURL!, 'gulberg.waiter1', 'phone', lang);
@@ -140,11 +136,6 @@ for (const lang of ['en', 'ur'] as const) {
       await c.page.goto('/app/demo-cafe/gulberg/cashier');
       await c.page.getByRole('button', { name: /Rs|روپے/ }).first().click();
       await capture(c.page, 'cashier-visit', lang, size);
-      if (size === 'desktop') {
-        await c.page.setViewportSize({ width: 1280, height: 860 });
-        await shot(c.page, 'cashier', lang);
-        await c.page.setViewportSize(SIZES.desktop);
-      }
       await c.page.getByRole('tab').nth(1).click().catch(() => {});
       await capture(c.page, 'cashier-day', lang, size, { axe: size === 'desktop' });
       await c.ctx.close();

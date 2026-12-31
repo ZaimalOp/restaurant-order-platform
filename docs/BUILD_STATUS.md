@@ -1,6 +1,6 @@
 # Build status
 
-Last updated: 2026-12-24. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
+Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, then start at **Exact next step**.
 
 ## Where it stands
 
@@ -23,6 +23,17 @@ Last updated: 2026-12-24. When the founder types `continue`: run `pnpm check`, t
 - `pnpm db:backup` and `pnpm db:restore-test`: passed (70 tables, 21,824 rows, 1,467 bills matched).
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
+
+## 2027-01-01: international look, trials by invitation (D-88)
+
+- Website: burgers, fries, shakes, pasta and cakes instead of chai and desi dishes; no "Lahore" or rupee wording in the selling text; new product pictures from the Demo Café (`pnpm test:e2e --project=shots`). The Demo Café's menu opens with burgers and keeps every Pakistani dish.
+- "Start free" is gone. The website and login page say "Book a demo" (WhatsApp). `/app/signup` opens only with an invitation: founder console, Restaurants, "Invite to a trial" (one email, 14 days, one restaurant).
+- Pitch deck and `docs/PITCH_CHECKLIST.md` say the same.
+- Selling abroad is **not possible yet**: the product is rupees only and partly on Pakistan time (`docs/KNOWN_LIMITATIONS.md`, "Added 2027-01-01").
+- Fixed on the way, both only in Urdu on phones and both older than this change: the sign-up form was pushed out of sight by its hidden anti-bot field; and once a guest had called a waiter, the page became 40 px too wide and dishes could no longer be added (the button's shine effect). Each has a test now.
+- Checks (2027-01-01): typecheck, lint, boundaries, unit 113, integration 134, isolation 203 pass. End to end on the final build: golden path 1, flows 17, guest and new screens in both languages 5, all pass. The staff, owner and platform screens (6) passed on the build just before the last one-line fix to the guest page and were not repeated after it.
+
+**Exact next step:** currency and time zone per restaurant (guest menu, bills, receipts, reports, plans), if the founder says yes. Founder: `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2026-12-04: two logins, pitch deck
 
@@ -84,9 +95,9 @@ Price per kg on every supplier bill, change on the last delivery, cheapest suppl
 
 Advice per dish with suggested prices and what they add a month; one tap to use a price, then publish (D-75). On the demo café: 4 dishes over 35 % food cost, about Rs 35,000 a month.
 
-## Exact next step
+## Exact next step (2026-12-03 list, done)
 
-Last updated 2026-12-03. The founder's list is built, end to end, each with a branch on/off setting where it is optional:
+The current next step is at the top, under 2027-01-01. Last updated 2026-12-03. The founder's list is built, end to end, each with a branch on/off setting where it is optional:
 - [x] Staff attendance and payroll (D-77): clock in from your phone or a shared tablet with PIN, shifts, salaries, advances, payslips; payday books Salaries.
 - [x] Food safety (D-78): opening/closing checklists, fridge temperatures, printable record, missed checks in "things to check". Setting `foodSafety`, off by default.
 - [x] Guest Wi-Fi, loyalty points, sign-up offer codes with expiry and a Guests list for follow-ups (D-79). Settings `wifi`, `loyalty.mode`, `welcomeOffer`, off by default.

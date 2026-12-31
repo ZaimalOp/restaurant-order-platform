@@ -25,3 +25,12 @@
 - Food safety covers opening and closing checklists and temperatures. No HACCP plans, supplier certificates or pest-control contracts are stored. It is a record for the restaurant, not a certificate from the Punjab Food Authority.
 - Sign-up offer messages are sent by staff from their own WhatsApp or email (one tap opens a ready message). There is no bulk sending: that needs the WhatsApp Business API (D-76) and approved templates.
 - Wi-Fi details are shown as typed; the join-by-camera code assumes WPA/WPA2 (or an open network when the password is empty).
+
+## Added 2027-01-01 (D-88): not ready to be sold outside Pakistan yet
+
+- **Money is rupees only.** `formatPaisa` always prints Rs, new restaurants are created with PKR, and the plans are billed in rupees. A restaurant abroad would see rupee prices on its own menu.
+- **Time.** A branch has its own time zone, but dates on several staff, receipt and founder screens are still written in Pakistan time.
+- **Languages** are English and Urdu. No Arabic, French or Malay.
+- **Phone numbers** for the stamp card and sign-up offer are read as Pakistani numbers.
+- **Tax and payment:** one tax profile with free rates works anywhere, but there is no link to any country's fiscal system (Saudi ZATCA, Quebec sales recording and others), and no online card payment outside the Pakistani wallets.
+- An invitation link for a trial cannot be taken back before its 14 days end.

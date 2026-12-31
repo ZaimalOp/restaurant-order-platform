@@ -55,7 +55,7 @@
     "hint": "14 days free. No card needed. Your menu, tables and QR codes in one sitting.",
     "restaurant": "Restaurant or café name",
     "branch": "Branch",
-    "branchHint": "For example, Gulberg or DHA Phase 5",
+    "branchHint": "For example, Downtown or Main Street",
     "tables": "Tables",
     "kind": "How you serve",
     "kinds": {
@@ -79,7 +79,7 @@
     "tooMany": "Too many tries from this connection. Try again later or contact us.",
     "forgotLink": "Forgot password?",
     "staffForgot": "Staff: your manager can reset your password.",
-    "newRestaurant": "New restaurant? Start free",
+    "newRestaurant": "New restaurant? Book a demo",
     "forgotTitle": "Forgot your password?",
     "forgotHint": "We email you a link to choose a new one.",
     "forgotSend": "Email me a link",
@@ -91,7 +91,14 @@
     "newPassword": "New password",
     "resetSave": "Save new password",
     "resetDone": "Your password is changed. Log in with the new one.",
-    "resetExpired": "This link has expired or was used already. Ask for a new one."
+    "resetExpired": "This link has expired or was used already. Ask for a new one.",
+    "demoMessage": "Hello, I would like a free demo for my restaurant.",
+    "inviteTitle": "Trials are by invitation",
+    "inviteText": "Book a free demo first. If it suits your restaurant, we send you a link to start your free 14-day trial.",
+    "inviteExpiredTitle": "This invitation has expired",
+    "inviteExpiredText": "Ask us for a new link and carry on from there.",
+    "inviteEmail": "Use the email address we sent the invitation for.",
+    "bookDemo": "Book a free demo"
   },
   "offline": {
     "off": "No internet. This screen shows what it had. {n, plural, =0 {Nothing waiting.} one {# action saved on this device} other {# actions saved on this device}}{n, plural, =0 {} other {; they will be sent when the connection is back.}}",

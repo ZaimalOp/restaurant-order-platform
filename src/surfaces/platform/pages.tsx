@@ -14,6 +14,7 @@ import { formatDateTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
 import { Tile } from '../reports/charts';
 import { usePlatformCommand, usePlatformQuery } from './api';
+import { InviteButton } from './invite';
 
 export const STATUS_TONE: Record<string, Tone> = { trial: 'new', active: 'ready', past_due: 'prep', suspended: 'alert', cancelled: 'done' };
 /** Estimate in US dollars, from token counts. */
@@ -74,6 +75,7 @@ export function Restaurants() {
   return (
     <>
       <PageHeader title={t('name')}>
+        <InviteButton />
         <Link href="/platform/trial" className="press inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-card px-4 font-semibold">
           <Timer className="size-5" aria-hidden />
           {tt('button')}

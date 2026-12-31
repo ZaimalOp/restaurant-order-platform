@@ -29,5 +29,6 @@
   "INTERNAL": "Something went wrong on our side. Please try again.",
   "QUEUED": "No connection. Saved on this device; it will be sent when the connection is back.",
   "WRONG_PIN": "Wrong PIN. Try again.",
-  "MFA_REQUIRED": "Enter the code from your authenticator app to continue."
+  "MFA_REQUIRED": "Enter the code from your authenticator app to continue.",
+  "INVITE_INVALID": "This invitation is for a different email address, or it has expired. Check the email or ask us for a new link."
 }

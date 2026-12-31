@@ -248,5 +248,19 @@
     "resetAsk": "Reset the demo restaurant?",
     "resetDone": "Demo is ready",
     "open": "Open demo console"
+  },
+  "invite": {
+    "button": "Invite to a trial",
+    "title": "Invite a restaurant to a trial",
+    "hint": "The link opens the sign-up page for this email address only, once, and works for {days} days.",
+    "email": "Owner's email",
+    "create": "Make the link",
+    "link": "Invitation link",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "whatsapp": "Send on WhatsApp",
+    "another": "Invite another",
+    "until": "Works until {date}, for {email}.",
+    "message": "Here is your invitation to try {product} free for {trial} days with your own menu. Sign up with {email}: {url}"
   }
 }

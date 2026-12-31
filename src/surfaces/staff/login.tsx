@@ -8,6 +8,7 @@ import { Button, Card, ErrorNote, Segmented, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
 import { Brand } from '@/components/brand';
 import { Glow } from '@/components/glow';
+import { whatsappHref } from '@/core/contact';
 
 /**
  * The two doors (D-87): `area="staff"` is the restaurant login (email, or restaurant code and username);
@@ -169,9 +170,9 @@ export function LoginForm({
                 ) : (
                   <span className="text-muted">{t('signup.staffForgot')}</span>
                 )}
-                <Link href="/app/signup" className="font-semibold text-brand-strong underline">
+                <a href={whatsappHref(t('signup.demoMessage')) ?? '/'} className="font-semibold text-brand-strong underline">
                   {t('signup.newRestaurant')}
-                </Link>
+                </a>
               </div>
             )}
           </>

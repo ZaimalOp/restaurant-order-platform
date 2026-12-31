@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "QR ordering for dine-in cafés and restaurants in Lahore",
+    "title": "QR ordering for cafés and restaurants",
     "description": "Guests scan the table, read your menu in English or Urdu and order. Kitchen, waiters and cashier see it at once. No app to download."
   },
   "hero": {
@@ -16,7 +16,6 @@
     "altKitchen": "The kitchen screen with new orders",
     "pause": "Pause the animation",
     "play": "Play the animation",
-    "trial": "Start free for 14 days",
     "live": {
       "badge": "Demo Café, one order, live",
       "scan": {
@@ -25,7 +24,7 @@
       },
       "order": {
         "title": "Order 32 is in the kitchen",
-        "meta": "Karak chai ×2, Club sandwich · 0:01"
+        "meta": "Smash burger, Fries ×2 · 0:01"
       },
       "ready": {
         "title": "Ready at the pass",
@@ -33,7 +32,7 @@
       },
       "paid": {
         "title": "Bill paid, {total}",
-        "meta": "JazzCash, checked by the cashier"
+        "meta": "Card, checked by the cashier"
       }
     }
   },
@@ -93,7 +92,7 @@
     },
     "cashier": {
       "title": "Cashier",
-      "text": "The right total, every time, in rupees.",
+      "text": "The right total, every time.",
       "points": [
         "Service charge, tax and discounts worked out for you",
         "Check payment claims before a bill is marked paid",
@@ -113,30 +112,30 @@
   "ai": {
     "title": "A menu that answers questions",
     "text": "Guests ask in English, Urdu or Roman Urdu. The assistant answers only from your published menu, what is in stock, and the answers you wrote. It suggests; the guest decides and confirms.",
-    "ask": "kuch spicy dikhao 900 tak, chicken",
-    "answer": "These are spicy chicken dishes under Rs 900:",
+    "ask": "Something spicy with chicken, under 1,000?",
+    "answer": "These are spicy chicken dishes under Rs 1,000:",
     "items": {
-      "1": "Zinger Burger",
-      "2": "Chicken Biryani",
-      "3": "کھیر",
-      "4": "گلاب جامن",
-      "5": "Karak Chai"
+      "1": "Chicken Burger",
+      "2": "Chicken Wrap",
+      "3": "مولٹن لاوا کیک",
+      "4": "چیز کیک",
+      "5": "Penne Arrabbiata"
     },
     "note": "For allergies it always asks guests to confirm with your staff.",
     "ask2": "کھانے کے بعد کچھ میٹھا؟",
     "answer2": "آج کے مینو سے دو میٹھے:",
-    "ask3": "Is the karak chai very sweet?",
-    "answer3": "You choose the sugar: normal, less, none, or gur instead."
+    "ask3": "Is the arrabbiata very spicy?",
+    "answer3": "You choose how spicy: mild, medium or hot."
   },
   "branches": {
     "title": "One branch or ten",
     "text": "One menu for the whole restaurant, with different prices or hidden items where a branch needs them. Each branch runs its own tables, staff, kitchen and hours.",
     "menu": "One menu",
-    "dish": "Doodh Patti",
+    "dish": "Chicken Burger",
     "names": {
-      "1": "Gulberg",
-      "2": "DHA",
-      "3": "Johar Town"
+      "1": "Downtown",
+      "2": "Airport",
+      "3": "Riverside"
     }
   },
   "faq": {
@@ -173,12 +172,16 @@
       "8": {
         "q": "What do I need to start?",
         "a": "Any tablet or computer for the kitchen, phones for waiters, and printed QR cards for the tables. We import your menu with you."
+      },
+      "9": {
+        "q": "Can I try it before I pay?",
+        "a": "Yes. Book a free demo first. If it suits your restaurant, we send you an invitation to a free 14-day trial with your own menu."
       }
     }
   },
   "end": {
     "title": "See it with your own menu",
-    "text": "We set up a trial of your café while you watch, and you order from your own phone."
+    "text": "Book a demo. We set up your restaurant while you watch, and you order from your own phone."
   },
   "footer": {
     "privacy": "Privacy",
@@ -252,42 +255,38 @@
   "nav": {
     "screens": "Screens",
     "questions": "Questions",
-    "trial": "Start free"
+    "demo": "Book a demo"
   },
-  "ribbon": {
-    "en": [
-      "Karak Chai",
-      "Zinger Burger",
-      "Kashmiri Chai",
-      "Chicken Biryani",
-      "Halwa Puri",
-      "Falooda"
-    ],
-    "ur": [
-      "کڑک چائے",
-      "حلوہ پوری",
-      "چکن بریانی",
-      "گاجر کا حلوہ",
-      "زنگر برگر",
-      "کشمیری چائے"
-    ]
-  },
+  "ribbon": [
+    "Smash Burger",
+    "Loaded Fries",
+    "Club Sandwich",
+    "Chicken Wrap",
+    "Molten Lava Cake",
+    "Strawberry Shake",
+    "Penne Arrabbiata",
+    "Iced Latte",
+    "Baked Cheesecake",
+    "Mac & Cheese",
+    "Mint Lemonade",
+    "Lasagne"
+  ],
   "scene": {
     "cafe": "Demo Café",
     "table": "Table 5",
     "tent": "Scan to order",
     "order": "Order 24",
-    "dish1": "Zinger Burger",
-    "dish2": "Karak Chai",
-    "dish3": "Chicken Biryani",
-    "note": "Less sugar in one",
+    "dish1": "Chicken Burger",
+    "dish2": "Loaded Fries",
+    "dish3": "Strawberry Shake",
+    "note": "One without salt",
     "waiting": "Waiting for staff",
     "approve": "Approve",
     "sent": "Sent to kitchen",
     "preparing": "Preparing",
     "ready": "Ready",
     "serve": "Table 5 is ready",
-    "serveItems": "Zinger Burger, 2 Karak Chai",
+    "serveItems": "Chicken Burger, 2 Loaded Fries",
     "going": "I'll go",
     "bill": "Bill",
     "gst": "Tax 5%",

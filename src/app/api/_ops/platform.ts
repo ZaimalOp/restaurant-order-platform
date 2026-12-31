@@ -20,6 +20,7 @@ import { webhooksToReview } from '@/modules/payments';
 import { entitlements, findOrg, getSubscription, listBranches, listKillSwitches, listOrgs, listPlans, recordSubscriptionPayment, savePlan, setKillSwitch, setOrgStatus, setTotp, updateSubscription, type PlatformActor } from '@/modules/platform';
 import { platformContext, type RequestMeta } from '@/pipeline/context';
 import { DEMO_SLUG, seedDemo } from '@/pipeline/demo/seed';
+import { inviteToTrial } from '@/pipeline/invite';
 import { applyCafeTemplate, deleteOrg } from '@/pipeline/platform';
 import { createRestaurant, founderBranchContext, goLive, publishMenu } from '@/pipeline/setup';
 
@@ -146,6 +147,13 @@ export const platformOps = {
       });
       return { orgId: org.id, branchId: branch.id, orgSlug: org.slug, branchSlug: branch.slug };
     },
+  }),
+  /** Trials are by invitation (D-88): a sign-up link for one restaurant owner's email. */
+  'platform.invite': op({
+    kind: 'command',
+    admin: true,
+    input: z.object({ email: z.email().max(200) }),
+    run: (a, i) => inviteToTrial(a, i.email),
   }),
   /** "Your menu in 15 minutes" (§20.3): a trial with ten tables, ready for their own menu photos. */
   'platform.quickTrial': op({

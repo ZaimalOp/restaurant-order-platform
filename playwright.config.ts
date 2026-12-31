@@ -7,6 +7,9 @@ const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Appli
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'];
 const channel = process.env.PW_CHANNEL ?? (process.env.CI ? undefined : CHROME.some(existsSync) ? 'chrome' : EDGE.some(existsSync) ? 'msedge' : undefined);
 
+// Workers read this file again without the command line, but they do get the environment.
+if (process.argv.some((x) => x.includes('shots'))) process.env.WEBSITE_SHOTS = '1';
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 120_000,
@@ -29,5 +32,7 @@ export default defineConfig({
     { name: 'golden', testMatch: /golden\.spec\.ts/ },
     { name: 'flows', testMatch: /flows\.spec\.ts/, dependencies: ['golden'] },
     { name: 'screens', testMatch: /screens\.spec\.ts/, dependencies: ['flows'] },
+    // Only when asked for by name (`--project=shots`): it rewrites the website's pictures.
+    ...(process.env.WEBSITE_SHOTS ? [{ name: 'shots', testMatch: /shots\.spec\.ts/ }] : []),
   ],
 });

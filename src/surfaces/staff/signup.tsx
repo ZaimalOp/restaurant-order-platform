@@ -1,5 +1,7 @@
 'use client';
 
+import { MessageCircle } from 'lucide-react';
+
 import { Brand } from '@/components/brand';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -8,6 +10,7 @@ import { useState, type CSSProperties, type FormEvent, type ReactNode } from 're
 import { Button, Card, ErrorNote, Field, Select, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
 import { Glow } from '@/components/glow';
+import { whatsappHref } from '@/core/contact';
 
 const KINDS = ['cafe_simple', 'restaurant_stations', 'qr_repeat_orders', 'staff_controlled'] as const;
 
@@ -77,8 +80,33 @@ async function post(
   }
 }
 
-/** A restaurant signs itself up (D-70): a 14-day trial, its tables made, the owner logged in and sent to Getting started. */
-export function SignupForm({ product }: { product: string }) {
+/** The sign-up page without a working invitation (D-88): how to get one. */
+export function InviteOnly({ product, expired }: { product: string; expired: boolean }) {
+  const t = useTranslations('staff.signup');
+  const demo = whatsappHref(t('demoMessage'));
+  return (
+    <Frame product={product} title={t(expired ? 'inviteExpiredTitle' : 'inviteTitle')} hint={t(expired ? 'inviteExpiredText' : 'inviteText')}>
+      {demo ? (
+        <a
+          href={demo}
+          className="press flex min-h-14 items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-on-brand"
+        >
+          <MessageCircle className="size-5" aria-hidden />
+          {t(expired ? 'whatsappUs' : 'bookDemo')}
+        </a>
+      ) : null}
+      <p className="mt-4 text-center text-sm text-muted">
+        {t('haveAccount')}{' '}
+        <Link href="/app/login" className="font-semibold text-brand-strong underline">
+          {t('login')}
+        </Link>
+      </p>
+    </Frame>
+  );
+}
+
+/** An invited restaurant signs itself up (D-70, D-88): a 14-day trial, its tables made, the owner logged in and sent to Getting started. */
+export function SignupForm({ product, invite }: { product: string; invite: string }) {
   const t = useTranslations('staff.signup');
   const message = useErrorMessage();
   const [busy, setBusy] = useState(false);
@@ -100,6 +128,7 @@ export function SignupForm({ product }: { product: string }) {
       tables: Number(f.tables),
       kind: f.kind,
       agree: f.agree === 'on',
+      invite,
       website: f.website || undefined,
     });
     if (r.ok) {
@@ -153,12 +182,12 @@ export function SignupForm({ product }: { product: string }) {
           inputMode="tel"
           required
           pattern="\+?[0-9\s\-]{10,16}"
-          placeholder="03xx xxxxxxx"
           dir="ltr"
           autoComplete="tel"
         />
         <TextField
           label={t('email')}
+          hint={t('inviteEmail')}
           name="email"
           type="email"
           required
@@ -192,7 +221,7 @@ export function SignupForm({ product }: { product: string }) {
           tabIndex={-1}
           autoComplete="off"
           aria-hidden
-          className="absolute -left-[9999px] h-px w-px opacity-0"
+          className="sr-only"
         />
         <label className="flex items-start gap-3 text-sm sm:col-span-2">
           <input type="checkbox" name="agree" required className="mt-1 size-5 accent-[var(--brand)]" />

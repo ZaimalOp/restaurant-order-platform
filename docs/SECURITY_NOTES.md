@@ -70,7 +70,7 @@ A migration that adds tenant tables calls `SELECT app.adopt_tables();` (RLS on, 
 
 ## Self sign-up and password resets (D-70)
 
-- Sign-up is public: rate-limited per address (3 a day) and for the whole site (40 an hour), with a hidden bot field. It refuses an email that already has a login, so nobody can attach someone else's account to a restaurant they create. New restaurants start with guest ordering off.
+- Sign-up needs an invitation (D-88): the link carries an end date and two HMACs (keyed with `GUEST_COOKIE_SECRET`), one over the date and one over the date and the invited email. The server checks both before anything else, so strangers cannot create restaurants, learn whether an email has an account, or use up the sign-up limits. Changing `GUEST_COOKIE_SECRET` cancels every open invitation. Behind it: 3 sign-ups a day per address, 40 an hour for the whole site, a hidden bot field. It refuses an email that already has a login, so nobody can attach someone else's account to a restaurant they create. New restaurants start with guest ordering off.
 - Reset links: 32 random bytes, only their SHA-256 kept, 30 minutes, one use, and using one cancels every other open link for that person. The request answer is the same whether or not the email has an account. Limits: 10 an hour per address, 3 an hour per email. The reset page sends no referrer, so the token never leaks to another site.
 - The `password_resets` table has row-level security on and no browser grants.
 

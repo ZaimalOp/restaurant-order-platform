@@ -11,6 +11,7 @@ import { sha256 } from '@/core/ids';
 import { assertNotLimited, rateLimit } from '@/core/ratelimit';
 import { checkTwoStep, ensureProfile, findUsername, twoStepOn } from '@/modules/identity';
 import { findOrgBySlug, findPlatformUser, upsertPlatformUser } from '@/modules/platform';
+import { requireInvite } from '@/pipeline/invite';
 import { assertSameOrigin, errorResponse, json, metaOf, readInput } from '../../_lib/http';
 
 const login = z.union([
@@ -39,6 +40,7 @@ const signup = z.object({
   tables: z.number().int().min(1).max(60),
   kind: z.enum(['cafe_simple', 'restaurant_stations', 'qr_repeat_orders', 'staff_controlled']),
   agree: z.literal(true),
+  invite: z.string().min(1).max(200),
   /** Hidden from people; only bots fill it. */
   website: z.string().max(200).optional(),
 });
@@ -59,11 +61,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
       await forgetMfa('staff');
       return json({ data: { ok: true } });
     }
-    // ── A restaurant starts on its own (D-70) ──────────────────────────────
+    // ── An invited restaurant starts on its own (D-70, D-88) ──────────────────────────────
     if (action === 'signup') {
       const s = await readInput(req, signup);
       // A filled hidden field is a bot: it is told "fine" and nothing is made.
       if (s.website) return json({ data: { ok: true } });
+      // Before the limits, so strangers without a link cannot use up the day's sign-ups.
+      requireInvite(s.invite, s.email);
       await rateLimit('signupPerIp', meta.ipHash ?? 'x');
       await rateLimit('signupGlobal', 'all');
       const { selfSignup } = await import('@/pipeline/signup');

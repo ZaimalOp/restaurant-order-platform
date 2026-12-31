@@ -47,6 +47,7 @@ pnpm dev               # run locally
 pnpm build             # production build
 pnpm check             # typecheck + lint + boundaries + unit + integration + isolation
 pnpm test:e2e          # Playwright end-to-end + screenshots
+                       # --project=shots: retake the website's pictures
 pnpm db:migrate        # apply migrations
 pnpm db:seed           # base seed (plans, platform admin)
 pnpm db:seed:demo      # demo restaurant
@@ -57,7 +58,7 @@ pnpm db:restore <file> # load a backup into an empty database
 pnpm reset:two-step <email> # turn off someone's two-step login (lost phone)
 pnpm reset:password <email> # new password, printed once (no reset emails until an email provider is set)
 pnpm preview           # production build around the local database (light on memory)
-# Public pages: /app/login (restaurants), /platform/login (founder, D-87), /app/signup (self sign-up, D-70), /app/forgot and /app/reset
+# Public pages: /app/login (restaurants), /platform/login (founder, D-87), /app/signup (only with the founder's invitation link, D-70, D-88), /app/forgot and /app/reset
 pnpm cloud:setup       # prepare Supabase; --check only looks
 pnpm cloud:password    # write the database password into .env.live correctly; --ask, --copy
                        # add --production to any db: script for .env.live
