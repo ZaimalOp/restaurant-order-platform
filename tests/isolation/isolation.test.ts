@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rawSql, withTx } from '@/core/db';
 import { signalsSince } from '@/core/realtime';
 import { isEnabled } from '@/core/flags';
+import { newId } from '@/core/ids';
 import { saveFaq } from '@/modules/ai';
 import { getConfig, saveTaxProfile, savePaymentMethod } from '@/modules/config';
 import { killedFlags, setKillSwitch, setOrgStatus } from '@/modules/platform';
@@ -803,5 +804,55 @@ describe('realtime, suspension, flags, demo', () => {
     const left = await rawSql()`select 1 from organizations where id = ${demo.id}`;
     expect(left).toHaveLength(0);
     expect(await fingerprint(B.id)).toBe(before);
+  });
+
+  it('deleting a cancelled restaurant removes its orders, bills and stock log, and nothing else', async () => {
+    const gone = await makeOrg({ oneBranch: true, config: CONFIG });
+    await populate(gone.one);
+    await rawSql()`insert into stock_moves (org_id, branch_id, stock_item_id, kind, quantity, cost_paisa, order_id, order_item_id)
+      select o.org_id, o.branch_id, s.id, 'sale', -1, 1, o.id, i.id from orders o join order_items i on i.org_id = o.org_id and i.order_id = o.id
+      cross join lateral (select id from stock_items where org_id = o.org_id limit 1) s where o.org_id = ${gone.id} on conflict do nothing`;
+    const count = async () => {
+      const [r] = await rawSql()<{ moves: number; lines: number; orders: number; audit: number }[]>`
+        select (select count(*)::int from stock_moves where org_id = ${gone.id}) as moves, (select count(*)::int from bill_lines where org_id = ${gone.id}) as lines,
+               (select count(*)::int from orders where org_id = ${gone.id}) as orders, (select count(*)::int from audit_logs where org_id = ${gone.id}) as audit`;
+      return r;
+    };
+    for (const n of Object.values(await count())) expect(n).toBeGreaterThan(0);
+    await rawSql()`update organizations set status = 'cancelled' where id = ${gone.id}`;
+    const before = await fingerprint(B.id);
+    await rawSql()`select app.delete_cancelled_org(${gone.id})`;
+    expect(await count()).toEqual({ moves: 0, lines: 0, orders: 0, audit: 0 });
+    expect(await rawSql()`select 1 from organizations where id = ${gone.id}`).toHaveLength(0);
+    expect(await fingerprint(B.id)).toBe(before);
+  });
+
+  it('wiping refuses every restaurant it is not meant for, and a refusal changes nothing', async () => {
+    const demo = await makeOrg({ isDemo: true, oneBranch: true, config: CONFIG });
+    const cancelled = await makeOrg({ oneBranch: true, config: CONFIG });
+    await rawSql()`update organizations set status = 'cancelled' where id = ${cancelled.id}`;
+    const ids = [A.id, demo.id, cancelled.id];
+    const before = await Promise.all(ids.map(fingerprint));
+    // A real restaurant stays safe from the demo reset even after it has left.
+    for (const id of [A.id, cancelled.id, newId()]) await expect(rawSql()`select app.wipe_demo_org(${id})`).rejects.toThrow(/REFUSED/);
+    for (const id of [A.id, demo.id, newId()]) await expect(rawSql()`select app.delete_cancelled_org(${id})`).rejects.toThrow(/REFUSED/);
+    expect(await Promise.all(ids.map(fingerprint))).toEqual(before);
+  });
+
+  it('the wipe functions keep their rights, and the audit log is locked again straight after a wipe', async () => {
+    const functions = await rawSql()<{ name: string; definer: boolean; config: string[]; anyone: boolean; browser: boolean }[]>`
+      select p.proname as name, p.prosecdef as definer, p.proconfig as config,
+             exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE') as anyone,
+             has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') as browser
+      from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('wipe_demo_org', 'delete_cancelled_org') order by 1`;
+    const safe = { definer: true, config: ['search_path=""'], anyone: false, browser: false };
+    expect(functions.map((f) => ({ ...f }))).toEqual([{ name: 'delete_cancelled_org', ...safe }, { name: 'wipe_demo_org', ...safe }]);
+    const demo = await makeOrg({ isDemo: true, oneBranch: true, config: CONFIG });
+    await expect(
+      rawSql().begin(async (tx) => {
+        await tx`select app.wipe_demo_org(${demo.id})`;
+        await tx`delete from audit_logs where org_id = ${A.id}`;
+      }),
+    ).rejects.toThrow(/append-only/);
   });
 });

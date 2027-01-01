@@ -456,8 +456,8 @@ test('demo console: four live panes, simulator and reset', async ({ browser, bas
   await p.getByRole('button', { name: /^Stop/ }).click();
   await p.getByRole('button', { name: 'Reset', exact: true }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click();
-  // 28 to 53 s on the founder's laptop: wiping the old demo does slow foreign-key lookups (KNOWN_LIMITATIONS).
-  await expect(p.getByText('Demo is fresh')).toBeVisible({ timeout: 75_000 });
+  // About 10 s on the founder's laptop (D-91); it was 24 to 53 s.
+  await expect(p.getByText('Demo is fresh')).toBeVisible({ timeout: 40_000 });
   await expect(kitchen.getByRole('article')).toHaveCount(0);
 });
 

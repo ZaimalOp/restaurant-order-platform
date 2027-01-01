@@ -182,8 +182,11 @@ export async function writeArt(orgId: string, key: string, art: Art, color: stri
   const base = `org/${orgId}/menu/demo-${key}`;
   const photo = demoPhoto(key);
   const svg = Buffer.from(artSvg(art, color, background, key));
+  const size = photo ? await sharp(photo).metadata() : null;
   for (const width of IMAGE_SIZES) {
-    const out = await (photo ? sharp(photo) : sharp(svg, { density: 144 })).resize(width, width).webp({ quality: 80 }).toBuffer();
+    // The photos are kept as 1080 px WebP, the largest size we serve: that one is copied, not encoded again (D-91).
+    const ready = photo && size?.format === 'webp' && size.width === width && size.height === width;
+    const out = ready ? photo : await (photo ? sharp(photo) : sharp(svg, { density: 144 })).resize(width, width).webp({ quality: 80 }).toBuffer();
     await storage().write('menu', `${base}-${width}.webp`, out, 'image/webp');
   }
   return base;

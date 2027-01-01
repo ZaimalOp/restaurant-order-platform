@@ -24,6 +24,14 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
+## 2027-01-01 (night): demo reset in about 10 s (D-91) — built, **not live yet**
+
+- Three resets in a row on this laptop: 36.5, 40.3 and 24.2 s before; 9.7, 9.0 and 8.7 s after. Causes and the idea that did not work are in D-91.
+- Migration 0032 only adds or replaces indexes, so it may run before or after the code. Building them holds up new stock and bill rows for a moment; the live tables are small.
+- Cancelling an order looks up its stock about ten times faster; taking an order and making a bill cost the same as before.
+- Checks (2027-01-01, local): typecheck, lint, boundaries, unit 140, integration 164, isolation 207 (3 new) pass, run in parts and not with one `pnpm check`. On a local production build: Reset through the app 9.7 and 8.3 s, the demo console test (its wait is back to 40 s) and the golden path pass. The other browser tests were not run again.
+- Not measured: the live reset, and deleting a cancelled restaurant with a year of orders (KNOWN_LIMITATIONS).
+
 ## 2027-01-01 (evening): table protection (D-90) — **live**
 
 - Each phone waits for the waiter with its own card. A joke order from a photo of the QR no longer blocks the table, shows on the real guest's screen, or gets approved with theirs.

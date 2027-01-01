@@ -69,7 +69,14 @@ export const billLines = pgTable(
     lineTotalPaisa: paisa('line_total_paisa').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
   },
-  (t) => [tenantKey('bill_lines', t), unique('bill_lines_item_key').on(t.billId, t.orderItemId), index('bill_lines_bill_idx').on(t.orgId, t.billId)],
+  (t) => [
+    tenantKey('bill_lines', t),
+    unique('bill_lines_item_key').on(t.billId, t.orderItemId),
+    index('bill_lines_bill_idx').on(t.orgId, t.billId),
+    // For the foreign keys to orders and their lines: without them a restaurant's deletion reads every bill line per order (D-91).
+    index('bill_lines_order_idx').on(t.orgId, t.orderId),
+    index('bill_lines_order_item_idx').on(t.orgId, t.orderItemId),
+  ],
 );
 
 export const billAdjustments = pgTable(

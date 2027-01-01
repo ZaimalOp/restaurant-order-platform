@@ -225,6 +225,13 @@
       "when": 1798799476239,
       "tag": "0031_table_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798804786195,
+      "tag": "0032_order_reference_indexes",
+      "breakpoints": true
     }
   ]
 }

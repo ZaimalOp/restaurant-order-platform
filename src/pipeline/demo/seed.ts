@@ -97,9 +97,12 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
   await wipeDemo();
   await ensureLogins();
   const art = new Map<string, string>();
-  for (const c of MENU)
-    for (const it of c.items)
-      art.set(it.key, (it.photo ? art.get(it.photo) : undefined) ?? (await writeArt(ORG_ID, it.key, ...it.art)));
+  const dishes = MENU.flatMap((c) => c.items);
+  const own = dishes.filter((it) => !it.photo);
+  // A few pictures at a time: one by one they took a quarter of the reset, all at once is heavy on a small server.
+  for (let n = 0; n < own.length; n += 4)
+    await Promise.all(own.slice(n, n + 4).map(async (it) => art.set(it.key, await writeArt(ORG_ID, it.key, ...it.art))));
+  for (const it of dishes) if (it.photo) art.set(it.key, art.get(it.photo) ?? (await writeArt(ORG_ID, it.key, ...it.art)));
   const logo = await writeLogo(ORG_ID);
   const payQr = await writeDemoPaymentQr(
     ORG_ID,

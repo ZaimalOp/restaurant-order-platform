@@ -120,7 +120,11 @@ export const stockMoves = pgTable(
       .on(t.orgId, t.orderItemId, t.stockItemId)
       .where(sql`${t.kind} = 'item_undo'`),
     oneOf('stock_moves_kind_check', t.kind, STOCK_MOVES),
-    index('stock_moves_purchase_idx').on(t.orgId, t.purchaseId),
+    // Each of these three fits a foreign key. Without them, deleting or cancelling an order read the restaurant's whole
+    // stock log (D-91). Partial, so a sale is written to one of them, as before.
+    index('stock_moves_purchase_idx').on(t.orgId, t.purchaseId).where(sql`${t.purchaseId} is not null`),
+    index('stock_moves_order_idx').on(t.orgId, t.orderId).where(sql`${t.orderId} is not null`),
+    index('stock_moves_order_item_idx').on(t.orgId, t.orderItemId).where(sql`${t.orderItemId} is not null`),
     check(
       'stock_moves_reason_check',
       sql`${t.reason} is null or ${t.reason} in ('expired', 'spoiled', 'damaged', 'overcooked', 'staff_meal', 'other')`,
