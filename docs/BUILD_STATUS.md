@@ -35,6 +35,10 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - Checks (2027-01-01, local, final code): typecheck, lint, boundaries, unit 165 (25 new), integration 171 (7 new), isolation 208 pass, run in parts. Browser tests on the final build: golden path 1, flows 19, screens 11, **31 of 31 pass**. The run before it had 2 failures: a colour warning on the style tiles (the dark phone picture ran on, hidden, behind the name; it now ends where it is seen to end) and the freeze below.
 - Seen in pictures: all ten styles in both languages, phone sizes from 320 px, every option, the whole owner's way in English and Urdu, guest order, receipt, waiter, kitchen, floor, cashier, table cards, Getting started, create wizard, trial. Not tried: real phones, a real printer. On a 320 px phone a long word in the name can break in two.
 
+- **Live since 2027-01-01** (founder: "put it live once the tests pass"): backup `2027-01-01T17-59-12` (98 tables, 44,339 rows, restore test passed), no migration, commit 8820a58. Checked afterwards, reading only: health, the public, login and demo pages answer, Design asks for a login, only the Design preview may be shown in a frame (and only by our own site), the Demo Café's guest page looks as before in English and Urdu (the banner's dishes are slightly smaller), no page errors, no runtime errors. Not checked on the live site: the Design page signed in, and an order.
+
+**Exact next step:** the founder opens Design on the live site as an owner and tries a full order on two real phones (watch for the freeze above). Then, on the founder's word, a restaurant's own web address (`order.theirsite.com`): details under D-90 below. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+
 ## 2027-01-01 (night): demo reset in about 10 s (D-91) — **live**
 
 - Three resets in a row on this laptop: 36.5, 40.3 and 24.2 s before; 9.7, 9.0 and 8.7 s after. Causes and the idea that did not work are in D-91.
@@ -61,7 +65,7 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - Checked on the live Demo Café with headless Chrome as three guest phones and the waiter's commands run from a script: 17 of 17 (separate cards, code, refusal with reason, a blocked phone can neither order nor call, block lifted). No page errors, table left free. Not tried on real phones, and the staff screens themselves were not clicked on the live site.
 - `pnpm db:restore-test` could not read a live backup (Supabase's login table has more columns than the local stand-in). Fixed: the throwaway copy gets the extra columns first.
 
-**Exact next step:** the founder tries a full order on two real phones. Then, on the founder's word, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Press Reset once on the live `/demo`, well before a pitch, and note how long it takes. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+**Next step noted then** (the current one is at the top): the founder tries a full order on two real phones. Then, on the founder's word, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Press Reset once on the live `/demo`, well before a pitch, and note how long it takes. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2027-01-01 (later): every restaurant in its own currency and time zone (D-89)
 
