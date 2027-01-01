@@ -1,5 +1,7 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+
+import { and, asc, count, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 
 import { changed, db, isUniqueViolation, one, type Conn, type Tx } from '@/core/db';
 import { AppError } from '@/core/errors';
@@ -12,6 +14,11 @@ export type VisitRow = typeof tableSessions.$inferSelect;
 export type GuestRow = typeof sessionGuests.$inferSelect;
 
 const CLOSED: VisitStatus[] = ['CLOSED', 'CANCELLED'];
+/** A waiting visit is one phone's request; it does not hold the table (D-90). */
+const NOT_SEATED: VisitStatus[] = ['PENDING_APPROVAL', ...CLOSED];
+const BLOCK_HOURS = 12;
+/** Why a waiting visit ended when its phone joined the open one: nothing was refused, so the guest never sees it. */
+export const JOINED = 'joined the open visit';
 const scope = (ctx: TenantContext) => {
   const b = requireBranch(ctx);
   return and(eq(tableSessions.orgId, b.orgId), eq(tableSessions.branchId, b.branchId));
@@ -39,13 +46,44 @@ export async function lockVisit(tx: Tx, ctx: TenantContext, id: string): Promise
   );
 }
 
-/** The dine-in visit holding this table. A takeaway point never has one: each guest's visit is their own (D-60). */
+/**
+ * The dine-in visit holding this table. Phones still waiting for a yes do not hold it (D-90), and a takeaway
+ * point never has one: each guest's visit is their own (D-60).
+ */
 export async function liveVisitAtTable(ctx: TenantContext, tableId: string, conn: Conn = db()): Promise<VisitRow | null> {
   const [row] = await conn
     .select()
     .from(tableSessions)
-    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(tableSessions.kind, 'dine_in'), notInArray(tableSessions.status, CLOSED)));
+    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(tableSessions.kind, 'dine_in'), notInArray(tableSessions.status, NOT_SEATED)));
   return row ?? null;
+}
+
+/**
+ * The dine-in visit a phone takes part in at this table (D-90): the open one it was let into, else its own
+ * waiting one, else the open one when the branch lets every phone in. Null: a phone nobody knows here yet.
+ */
+export async function visitForPhone(ctx: TenantContext, i: { tableId: string; seated: VisitRow | null; deviceHash: string | null; anyPhone: boolean }, conn: Conn = db()): Promise<VisitRow | null> {
+  if (i.seated && i.deviceHash && (await guestOf(ctx, i.seated.id, i.deviceHash, conn))) return i.seated;
+  if (i.deviceHash) {
+    const [own] = await conn
+      .select({ visit: tableSessions })
+      .from(sessionGuests)
+      .innerJoin(tableSessions, and(eq(tableSessions.orgId, sessionGuests.orgId), eq(tableSessions.id, sessionGuests.sessionId)))
+      .where(and(scope(ctx), eq(tableSessions.tableId, i.tableId), eq(tableSessions.kind, 'dine_in'), eq(tableSessions.status, 'PENDING_APPROVAL'), eq(sessionGuests.deviceTokenHash, i.deviceHash)))
+      .orderBy(desc(tableSessions.createdAt))
+      .limit(1);
+    if (own) return own.visit;
+  }
+  return i.anyPhone ? i.seated : null;
+}
+
+/** How many phones wait for a yes at this table. */
+export async function waitingAtTable(ctx: TenantContext, tableId: string, conn: Conn = db()): Promise<number> {
+  const [row] = await conn
+    .select({ n: count() })
+    .from(tableSessions)
+    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(tableSessions.status, 'PENDING_APPROVAL')));
+  return Number(row?.n ?? 0);
 }
 
 /** This device's live takeaway visit at this counter, if any. */
@@ -89,13 +127,13 @@ export async function visitOfDevice(ctx: TenantContext, deviceHash: string, conn
   return row ?? null;
 }
 
-/** The device's most recent visit at this table, even if closed: lets a guest see the receipt after paying. */
+/** The device's most recent visit at this table, even if closed or refused: lets a guest see the receipt after paying, or why an order was turned down. */
 export async function lastVisitOfDevice(ctx: TenantContext, tableId: string, deviceHash: string): Promise<VisitRow | null> {
   const [row] = await db()
     .select({ visit: tableSessions })
     .from(sessionGuests)
     .innerJoin(tableSessions, and(eq(tableSessions.orgId, sessionGuests.orgId), eq(tableSessions.id, sessionGuests.sessionId)))
-    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(sessionGuests.deviceTokenHash, deviceHash)))
+    .where(and(scope(ctx), eq(tableSessions.tableId, tableId), eq(sessionGuests.deviceTokenHash, deviceHash), sql`${tableSessions.closeReason} is distinct from ${JOINED}`))
     .orderBy(desc(tableSessions.createdAt))
     .limit(1);
   return row?.visit ?? null;
@@ -149,6 +187,7 @@ export async function openVisitTx(
         kind: i.takeaway ? 'takeaway' : 'dine_in',
         pickupName: i.takeaway?.name ?? null,
         pickupAt: i.takeaway?.at ?? null,
+        joinCode: i.takeaway ? null : String(randomInt(10_000)).padStart(4, '0'),
         createdAt: now,
         lastActivityAt: now,
       })
@@ -225,6 +264,20 @@ export async function joinVisit(tx: Conn, ctx: TenantContext, visitId: string, d
   return row;
 }
 
+/** The phones of a waiting visit take part in the open one from now on. Their ids stay, so their orders still name them. */
+export async function moveGuests(tx: Tx, ctx: TenantContext, fromVisitId: string, toVisitId: string): Promise<void> {
+  await tx
+    .update(sessionGuests)
+    .set({ sessionId: toVisitId })
+    .where(
+      and(
+        eq(sessionGuests.orgId, ctx.orgId),
+        eq(sessionGuests.sessionId, fromVisitId),
+        sql`not exists (select 1 from session_guests there where there.session_id = ${toVisitId} and there.device_token_hash = ${sessionGuests.deviceTokenHash})`,
+      ),
+    );
+}
+
 export async function setGuestBlocked(tx: Tx, ctx: TenantContext, guestId: string, blocked: boolean): Promise<void> {
   const [row] = await tx
     .update(sessionGuests)
@@ -233,6 +286,39 @@ export async function setGuestBlocked(tx: Tx, ctx: TenantContext, guestId: strin
     .returning();
   const guest = one(row ? [row] : [], 'Guest not found');
   await getVisit(ctx, guest.sessionId, tx); // must belong to this branch
+  // A block counts on every table of the branch, so lifting it lifts every one this phone has here.
+  if (!blocked) {
+    const here = tx.select({ id: tableSessions.id }).from(tableSessions).where(scope(ctx));
+    await tx
+      .update(sessionGuests)
+      .set({ blocked: false })
+      .where(and(eq(sessionGuests.orgId, ctx.orgId), eq(sessionGuests.deviceTokenHash, guest.deviceTokenHash), eq(sessionGuests.blocked, true), inArray(sessionGuests.sessionId, here)));
+  }
+}
+
+/** Every phone of a refused visit (D-90). Returns how many. */
+export async function blockGuestsOfVisit(tx: Tx, ctx: TenantContext, visitId: string): Promise<number> {
+  const rows = await tx
+    .update(sessionGuests)
+    .set({ blocked: true })
+    .where(and(eq(sessionGuests.orgId, ctx.orgId), eq(sessionGuests.sessionId, visitId)))
+    .returning({ id: sessionGuests.id });
+  return rows.length;
+}
+
+const blockedSince = () => sql`${sessionGuests.lastSeenAt} > ${new Date(clock.now().getTime() - BLOCK_HOURS * 3_600_000).toISOString()}::timestamptz`;
+
+/** Phones blocked in this branch right now, newest first, each once: a manager can lift a mistake. */
+export async function blockedPhones(ctx: TenantContext): Promise<{ guestId: string; tableId: string; lastSeenAt: Date }[]> {
+  const rows = await db()
+    .select({ guestId: sessionGuests.id, device: sessionGuests.deviceTokenHash, tableId: tableSessions.tableId, lastSeenAt: sessionGuests.lastSeenAt })
+    .from(sessionGuests)
+    .innerJoin(tableSessions, and(eq(tableSessions.orgId, sessionGuests.orgId), eq(tableSessions.id, sessionGuests.sessionId)))
+    .where(and(scope(ctx), eq(sessionGuests.blocked, true), blockedSince()))
+    .orderBy(desc(sessionGuests.lastSeenAt))
+    .limit(100);
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(r.device) && Boolean(seen.add(r.device))).map(({ guestId, tableId, lastSeenAt }) => ({ guestId, tableId, lastSeenAt }));
 }
 
 /** A device blocked on its latest visit stays blocked for 12 hours, on any table of the branch. */
@@ -241,7 +327,7 @@ export async function isDeviceBlocked(ctx: TenantContext, deviceHash: string, co
     .select({ id: sessionGuests.id })
     .from(sessionGuests)
     .innerJoin(tableSessions, and(eq(tableSessions.orgId, sessionGuests.orgId), eq(tableSessions.id, sessionGuests.sessionId)))
-    .where(and(scope(ctx), eq(sessionGuests.deviceTokenHash, deviceHash), eq(sessionGuests.blocked, true), sql`${sessionGuests.lastSeenAt} > ${new Date(clock.now().getTime() - 12 * 3_600_000).toISOString()}::timestamptz`))
+    .where(and(scope(ctx), eq(sessionGuests.deviceTokenHash, deviceHash), eq(sessionGuests.blocked, true), blockedSince()))
     .limit(1);
   return Boolean(row);
 }

@@ -290,8 +290,8 @@ function TableDialog({ table, areas, onClose }: { table: TableRow; areas: Area[]
   );
 }
 
-/** A4 page of table tents: logo, table, QR, short instructions in both languages (§11.6). */
-export function QrSheet({ logo, restaurant }: { logo: string | null; restaurant: string }) {
+/** A4 page of table tents: logo, table, QR, short instructions (§11.6). Urdu lines only where the branch's menu speaks Urdu. */
+export function QrSheet({ logo, restaurant, urdu }: { logo: string | null; restaurant: string; urdu: boolean }) {
   const t = useTranslations('admin.sheet');
   const tc = useTranslations('common');
   const errText = useErrorText();
@@ -316,17 +316,21 @@ export function QrSheet({ logo, restaurant }: { logo: string | null; restaurant:
             </header>
             <QrImage text={guestUrl(x.token!)} alt={tc('table', { label: x.label })} className="qr-code" />
             <p className="qr-table">
-              {t('tableEn')} {x.label} <span lang="ur">{t('tableUr')}</span>
+              {t('tableEn')} {x.label} {urdu ? <span lang="ur">{t('tableUr')}</span> : null}
             </p>
             <p className="qr-line">{t('scanEn')}</p>
-            <p className="qr-line" lang="ur" dir="rtl">
-              {t('scanUr')}
-            </p>
+            {urdu ? (
+              <p className="qr-line" lang="ur" dir="rtl">
+                {t('scanUr')}
+              </p>
+            ) : null}
             <p className="qr-help">
               {t('helpEn')}
-              <span lang="ur" dir="rtl">
-                {t('helpUr')}
-              </span>
+              {urdu ? (
+                <span lang="ur" dir="rtl">
+                  {t('helpUr')}
+                </span>
+              ) : null}
             </p>
           </article>
         ))}

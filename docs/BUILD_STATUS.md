@@ -24,6 +24,22 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
+## 2027-01-01 (evening): table protection (D-90) — built, **not live yet**
+
+- Each phone waits for the waiter with its own card. A joke order from a photo of the QR no longer blocks the table, shows on the real guest's screen, or gets approved with theirs.
+- An open table is closed to new phones: they see "This table is already open" and nothing else (no orders, bill, Wi-Fi) until they type the 4-digit table code or a waiter approves their order. The code is on the first phone (Our orders) and on the waiter, floor and cashier screens.
+- Refusing with "Nobody at this table" blocks that phone for 12 hours on every table of the branch; managers can unblock on the floor screen.
+- Branch setting "New phones need the table code", on by default, also for existing restaurants.
+- Fixed with it: a refused or expired order vanished from the guest's screen (now it stays for 30 minutes with the reason); a guest whose table was moved could not order for the new table.
+- QR print sheets have no Urdu lines where the branch's menu has no Urdu.
+- The Wi-Fi password shows after the first yes, not while the order still waits.
+- Checks (2027-01-01, local): typecheck, lint, boundaries, unit 140, integration 164 (20 new), isolation 204 (1 new) pass. End to end on a local production build: golden path 1 and flows 19 (one new: a friend with the code, a joker refused and blocked). In the full run 17 of these 20 passed; two tests still expected the old rules (a guest at a table the waiter opened now needs the code; Wi-Fi only after approval) and were updated, the third waited 40 s for the demo reset, which takes 28 to 53 s on this laptop, and now waits up to 75 s. Those three passed when run again. Screens in both languages with the accessibility scan: 11, of which 9 passed in the full run; the other two (one test, English and Urdu) also expected the Wi-Fi before approval and passed after the same change.
+- One earlier golden run stopped after 2 minutes with the guest's page not answering. It did not come back in 3 later golden runs on a fresh demo, 13 rounds of the same guest steps or the picture runs; the laptop was short of memory. Cause not proven. Worth a look on a real phone.
+- Seen in pictures, local build, English and Urdu: waiter, guest, floor, cashier, settings, print sheet.
+- Needs migration 0031 on the live database **before** the code: it adds one column, gives open tables a code, and loosens one unique index. By reading, the old code keeps working on the new database for the minutes in between; that was not run as a test.
+
+**Exact next step:** founder's yes, then: `pnpm db:backup --production`, `pnpm db:migrate --production`, push to `main`, check the live Demo Café with two phones. After that, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+
 ## 2027-01-01 (later): every restaurant in its own currency and time zone (D-89)
 
 - Twelve countries: Pakistan, United Kingdom, Ireland, United States, Canada, Australia, New Zealand, UAE, Qatar, Saudi Arabia, Malaysia, Singapore. Choosing the country (create wizard, trial, or the owner's own sign-up form, which starts with the country of their device) sets the currency; branches pick one of that country's time zones.
@@ -34,13 +50,6 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - **Live since 2027-01-01** (founder: "put that live"): backup `2027-01-01T10-03-26` (98 tables, 44,225 rows, not restore-tested), migration 0030, then commit 7a34d0e. Checked afterwards, reading only: public and login pages answer, the Demo Café's guest page is in rupees, all 6 restaurants are PK/PKR, no runtime errors.
 - Checks (2027-01-01): typecheck, lint, boundaries, unit 140, integration 144, isolation 203 pass. End to end on a local production build: golden path 1, flows 18 (one new: a London restaurant from invitation to a bill paid in pounds), screens 11 in both languages, all pass. Integration and isolation ran before the last text and label fixes; one line (small numbers on a chart's scale) came after the browser runs and is covered by a unit test only.
 - Seen in pictures, local build: London, Perth and Dubai restaurants, guest, cashier, owner and founder screens, sign-up in English and Urdu, receipts. 75 staff and owner screens searched for rupee or Pakistani wording: none.
-
-**Open question to the founder (2027-01-01):** which first, (1) table protection or (2) a restaurant's own web address. Neither is built.
-
-1. *Table protection.* A table has one shared visit, so a joke order sent from a photo of the QR lands on the real guest's screen, and one tap on Approve sends both orders to the kitchen (`tests/integration/ordering.test.ts`, "two phones ordering at once share one visit"). After approval any phone with the link can order, see the bill and see the Wi-Fi password. Proposal: an unapproved order never occupies the table (one approval card per phone); once a table is open, a new phone needs a short code shown on the first phone or a waiter's yes; refusing with "nobody at the table" blocks that phone; optional distance hint for the waiter.
-2. *Own web address.* `order.theirsite.com` for the guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website. Guest links already work on any host (the request check compares with the request's own host). Needs the domain added in Vercel and one DNS record at the restaurant.
-
-**Exact next step:** build what the founder picks. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2027-01-01: international look, trials by invitation (D-88)
 

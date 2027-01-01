@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { createHmac } from 'node:crypto';
 
-import { addItem, DEMO_CODE, demoPassword, guest, noErrors, qrToken, setLang, SIZES, staff } from './helpers';
+import { addItem, approve, DEMO_CODE, demoPassword, guest, noErrors, qrToken, setLang, SIZES, staff } from './helpers';
 
 // Live screens keep connections open: close each test's browsers before the next.
 test.afterEach(async ({ browser }) => {
@@ -74,6 +74,12 @@ test('kitchen removes an unavailable item; staff take an order; cash with change
   }
   await pad.getByRole('button', { name: 'Send to kitchen' }).click();
   await expect(w.page.getByText(/Order \d+ sent/)).toBeVisible();
+
+  // The waiter opened the table, so the guest's phone is let in with the code the waiter reads out (D-90).
+  const code = (await w.page.getByText(/^\d{4}$/).first().innerText()).trim();
+  await g.page.getByLabel('Table code, 4 digits').fill(code);
+  await g.page.getByRole('button', { name: 'Join table' }).click();
+  await expect(g.page.getByText('You have joined the table')).toBeVisible();
 
   await k.page.goto('/app/demo-cafe/gulberg/kitchen');
   const ticket = k.page.getByRole('article', { name: /Table R2$/ }).filter({ hasText: 'Club Sandwich' });
@@ -360,6 +366,64 @@ test('founder: wizard creates a restaurant that goes live', async ({ browser, ba
   await expect(op.getByText('This page does not exist')).toBeVisible();
 });
 
+test('a friend joins with the table code; an order from a photo of the QR code is refused and the phone blocked', async ({
+  browser,
+  baseURL,
+}) => {
+  const w = await staff(browser, baseURL!, 'gulberg.waiter2', 'phone');
+  const m = await staff(browser, baseURL!, 'gulberg.manager');
+  const first = await guest(browser, baseURL!, 'gulberg', '3');
+  const friend = await guest(browser, baseURL!, 'gulberg', '3');
+  const joker = await guest(browser, baseURL!, 'gulberg', '3');
+  await w.page.goto('/app/demo-cafe/gulberg/waiter');
+  await m.page.goto('/app/demo-cafe/gulberg/floor');
+  const order = async (p: typeof first.page, item: string) => {
+    await p.getByRole('button', { name: 'Menu', exact: true }).click();
+    await addItem(p, item);
+    await p.getByRole('button', { name: /View cart/ }).click();
+    await p.getByRole('button', { name: 'Place order' }).click();
+    await expect(p.getByText(/Order \d+ received/)).toBeVisible();
+  };
+
+  // The joke order comes first and still does not hold up the guest who sits there.
+  await order(joker.page, 'Doodh Patti');
+  await order(first.page, 'Karak Chai');
+  await w.page.getByRole('tab', { name: /Approve/ }).click();
+  const card = (item: string) => w.page.locator('[data-flip]').filter({ hasText: 'Table 3' }).filter({ hasText: item });
+  await expect(card('Doodh Patti')).toBeVisible();
+  await card('Karak Chai').getByRole('button', { name: 'Approve' }).click();
+  await expect(first.page.getByText('Sent to kitchen').first()).toBeVisible();
+  const code = (await first.page.getByRole('region', { name: 'Table code' }).getByText(/^\d{4}$/).innerText()).trim();
+
+  // The waiter refuses the joke: that phone is blocked and reads why.
+  await expect(card('Doodh Patti')).toContainText('Guests sit at this table already');
+  await card('Doodh Patti').getByRole('button', { name: 'Reject' }).click();
+  await w.page.getByRole('dialog').getByRole('button', { name: 'Nobody at this table' }).click();
+  await expect(w.page.getByRole('dialog').getByRole('switch', { name: 'Block this phone for 12 hours' })).toBeChecked();
+  await w.page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click();
+  await expect(w.page.getByText('Order rejected and phone blocked')).toBeVisible();
+  await expect(joker.page.getByText('Nobody at this table')).toBeVisible();
+
+  // The friend scans the same code on the table: sees nothing until the table code is typed.
+  await expect(friend.page.getByText('This table is already open')).toBeVisible();
+  const box = friend.page.getByLabel('Table code, 4 digits');
+  await box.fill(String((Number(code) + 1) % 10_000).padStart(4, '0'));
+  await friend.page.getByRole('button', { name: 'Join table' }).click();
+  await expect(friend.page.getByText('That code is not right.', { exact: false })).toBeVisible();
+  await box.fill(code);
+  await friend.page.getByRole('button', { name: 'Join table' }).click();
+  await expect(friend.page.getByText('You have joined the table')).toBeVisible();
+  await order(friend.page, 'Kashmiri Chai');
+  await expect(first.page.getByText('Kashmiri Chai')).toBeVisible();
+  await expect(w.page.getByText('No orders waiting for approval')).toBeVisible();
+
+  // The manager sees the blocked phone and can lift the block.
+  await expect(m.page.getByRole('heading', { name: 'Blocked phones' })).toBeVisible();
+  await m.page.getByRole('button', { name: 'Unblock' }).click();
+  await expect(m.page.getByRole('heading', { name: 'Blocked phones' })).toHaveCount(0);
+  noErrors(w, m, first, friend, joker);
+});
+
 test('demo console: four live panes, simulator and reset', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: SIZES.desktop });
   await setLang(ctx, baseURL!, 'en');
@@ -392,7 +456,8 @@ test('demo console: four live panes, simulator and reset', async ({ browser, bas
   await p.getByRole('button', { name: /^Stop/ }).click();
   await p.getByRole('button', { name: 'Reset', exact: true }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click();
-  await expect(p.getByText('Demo is fresh')).toBeVisible({ timeout: 40_000 });
+  // 28 to 53 s on the founder's laptop: wiping the old demo does slow foreign-key lookups (KNOWN_LIMITATIONS).
+  await expect(p.getByText('Demo is fresh')).toBeVisible({ timeout: 75_000 });
   await expect(kitchen.getByRole('article')).toHaveCount(0);
 });
 
@@ -678,6 +743,10 @@ test('guests get the Wi-Fi, a sign-up code and games; the owner sees team, guest
   await addItem(g.page, 'Doodh Patti');
   await g.page.getByRole('button', { name: /View cart/ }).click();
   await g.page.getByRole('dialog').getByRole('button', { name: 'Place order' }).click();
+  // The Wi-Fi password is for guests a waiter has seen, not for everyone with a photo of the QR code (D-90).
+  await expect(g.page.getByText('Waiting for staff').first()).toBeVisible();
+  await expect(g.page.getByText('Demo-Gulberg-Guest')).toHaveCount(0);
+  await approve(browser, baseURL!, '7', 'Doodh Patti');
   await expect(g.page.getByText('Demo-Gulberg-Guest')).toBeVisible();
   await g.page.getByRole('button', { name: 'Get my code' }).click();
   await g.page.getByRole('textbox', { name: 'Your name' }).fill('E2E Guest');

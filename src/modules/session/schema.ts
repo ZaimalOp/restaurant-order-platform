@@ -31,6 +31,8 @@ export const tableSessions = pgTable(
     pickupAt: ts('pickup_at'),
     /** How the guest said they will pay (D-67): cash, card_counter, static_qr or provider. Sets the bill's tax. */
     payMethod: text('pay_method'),
+    /** Four digits that let another phone into an open dine-in visit (D-90). Shown to phones already in it and to staff. */
+    joinCode: text('join_code'),
     lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
     version: version(),
     createdAt: createdAt(),
@@ -39,10 +41,11 @@ export const tableSessions = pgTable(
   (t) => [
     tenantKey('table_sessions', t),
     branchKey('table_sessions', t),
-    // At most one live dine-in visit per table, enforced by the database.
+    // At most one open dine-in visit per table, enforced by the database. Waiting ones do not hold the table (D-90).
     uniqueIndex('table_sessions_one_open_per_table')
       .on(t.tableId)
-      .where(sql`${t.status} not in ('CLOSED','CANCELLED') and ${t.kind} = 'dine_in'`),
+      .where(sql`${t.status} not in ('PENDING_APPROVAL','CLOSED','CANCELLED') and ${t.kind} = 'dine_in'`),
+    check('table_sessions_join_code_check', sql`${t.joinCode} is null or ${t.joinCode} ~ '^[0-9]{4}$'`),
     oneOf('table_sessions_kind_check', t.kind, ['dine_in', 'takeaway']),
     check('table_sessions_pay_method_check', sql`${t.payMethod} is null or ${t.payMethod} in ('cash', 'card_counter', 'static_qr', 'provider')`),
     index('table_sessions_branch_status_idx').on(t.orgId, t.branchId, t.status),
@@ -51,6 +54,7 @@ export const tableSessions = pgTable(
   ],
 );
 
+/** A phone that takes part in a visit. Being here is what lets it see the orders, the bill and the Wi-Fi (D-90). */
 export const sessionGuests = pgTable(
   'session_guests',
   {

@@ -237,6 +237,7 @@
       "guestApp_menuViewableWhenOrderingClosed": "آرڈر بند ہو تب بھی مینو نظر آئے",
       "guestApp_showPoweredBy": "پلیٹ فارم کا نام دکھائیں",
       "session_opening": "میز کون کھولتا ہے",
+      "session_tableCode": "نئے فون کے لیے میز کا کوڈ ضروری",
       "session_pendingApprovalExpiryMinutes": "نامنظور آرڈر کتنی دیر بعد ختم",
       "session_idleWarningMinutes": "میز خاموش ہو تو کتنی دیر بعد بتائیں",
       "ordering_qrOrderingEnabled": "مہمان فون سے آرڈر کر سکتے ہیں",
@@ -304,7 +305,8 @@
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "بند ہو تو مہمان کو مختصر پیغام نظر آئے گا۔",
-      "session_opening": "منظوری جعلی آرڈر روکتی ہے: عملہ ہر میز کا پہلا آرڈر دیکھتا ہے۔",
+      "session_opening": "منظوری جعلی آرڈر روکتی ہے: عملہ ہر فون کا پہلا آرڈر دیکھتا ہے۔",
+      "session_tableCode": "میز کھلنے کے بعد دوسرا فون پہلے فون کے 4 ہندسوں والے کوڈ سے، یا ویٹر کی ہاں سے شامل ہوتا ہے۔ تب تک اسے آرڈر، بل اور وائی فائی نظر نہیں آتے۔ بند ہو تو QR کوڈ سکین کرنے والا ہر فون میز میں شامل ہو جاتا ہے۔",
       "ordering_respectOpeningHours": "اوقات ’اوقات‘ میں لکھیں۔",
       "ordering_scope": "صرف دوبارہ آرڈر: پہلا آرڈر عملہ خود لیتا ہے۔",
       "kitchen_print_enabled": "کچن سکرین کا پرنٹر استعمال ہوتا ہے۔ سکرین بھی آن رکھیں۔",

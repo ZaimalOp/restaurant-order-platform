@@ -14,6 +14,8 @@
   "ITEMS_UNAVAILABLE": "Some items cannot be ordered right now. Please check your cart.",
   "ORDERING_CLOSED": "Ordering is closed right now. Please ask our staff.",
   "VISIT_CLOSED": "This visit has ended. Please ask our staff.",
+  "TABLE_BUSY": "The last bill at this table is still open. Close that visit first, then approve.",
+  "WRONG_CODE": "That code is not right. Look at the first phone again, or ask the waiter.",
   "BILL_UNPAID": "The bill is not paid yet.",
   "ACTIVE_ORDERS": "Some orders are still in progress.",
   "COOLDOWN": "We already told the staff. Someone is on the way.",

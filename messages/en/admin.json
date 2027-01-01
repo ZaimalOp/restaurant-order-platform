@@ -237,6 +237,7 @@
       "guestApp_menuViewableWhenOrderingClosed": "Menu stays readable when ordering is closed",
       "guestApp_showPoweredBy": "Show the platform name",
       "session_opening": "Who opens a table",
+      "session_tableCode": "New phones need the table code",
       "session_pendingApprovalExpiryMinutes": "Forget an unapproved order after",
       "session_idleWarningMinutes": "Warn when a table is quiet for",
       "ordering_qrOrderingEnabled": "Guests can order from their phone",
@@ -304,7 +305,8 @@
     },
     "h": {
       "guestApp_menuViewableWhenOrderingClosed": "Off: guests see a short message instead.",
-      "session_opening": "Approval stops fake orders: staff confirm the first order of each table.",
+      "session_opening": "Approval stops fake orders: staff confirm the first order of each phone.",
+      "session_tableCode": "Once a table is open, another phone joins with the 4-digit code from the first phone, or after a waiter's yes. Until then it cannot see the orders, the bill or the Wi-Fi. Off: any phone that scans the QR code joins the table.",
       "ordering_respectOpeningHours": "Set the hours under Opening hours.",
       "ordering_scope": "Repeat orders only: staff take the first one in person.",
       "kitchen_print_enabled": "Uses the printer of the kitchen screen. Keep the screen on as backup.",

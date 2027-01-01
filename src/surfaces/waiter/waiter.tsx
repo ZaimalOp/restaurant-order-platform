@@ -6,7 +6,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 
 import { useFlip } from '@/components/motion';
 
-import { Button, Card, cn, ConfirmDialog, EmptyState, ErrorNote, Pill, Segmented, SkeletonList, Stepper, VISIT_TONE } from '@/components/ui';
+import { Button, Card, cn, EmptyState, ErrorNote, Pill, Segmented, SkeletonList, Stepper, VISIT_TONE } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
@@ -16,6 +16,7 @@ import { REQUEST_ICON } from '../guest/assist';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { OrderPad } from '../staff/order-pad';
 import { usePlace, type Takeaway } from '../staff/place';
+import { RejectDialog } from '../staff/reject-dialog';
 import { StaffShell } from '../staff/shell';
 
 type Home = Json<StaffOutput<'waiter.home'>>;
@@ -285,7 +286,6 @@ function Approvals({ d, now }: { d: Home; now: number }) {
   const locale = useLocale();
   const errText = useErrorText();
   const approve = useStaffCommand('visit.approve', { invalidate: ['waiter.home'] });
-  const reject = useStaffCommand('visit.reject', { invalidate: ['waiter.home'] });
   const [rejecting, setRejecting] = useState<string | null>(null);
   if (d.approvals.length === 0) return <EmptyState icon={ClipboardCheck} title={t('noApprovals')} />;
   return (
@@ -297,6 +297,12 @@ function Approvals({ d, now }: { d: Home; now: number }) {
             <Pill tone="hold">{tc('visit.PENDING_APPROVAL')}</Pill>
           </div>
           <p className="text-sm text-muted tnum">{t('waiting', { time: clockText((now - Date.parse(v.createdAt)) / 1000) })}</p>
+          {v.joins ? (
+            <p className={cn('mt-2 flex items-start gap-2 rounded-xl px-3 py-2 text-sm font-semibold', ['BILL_OPEN', 'PAID'].includes(v.joins) ? 'bg-s-prep-soft text-s-prep' : 'bg-s-new-soft text-s-new')}>
+              <Users className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {['BILL_OPEN', 'PAID'].includes(v.joins) ? t('joinsBusy') : t('joins')}
+            </p>
+          ) : null}
           {v.orders.map((o) => (
             <div key={o.id} className="mt-3 rounded-xl bg-sunk p-3">
               <ul className="space-y-1">
@@ -322,30 +328,13 @@ function Approvals({ d, now }: { d: Home; now: number }) {
             <Button size="lg" variant="quietDanger" onClick={() => setRejecting(v.visitId)}>
               {t('reject')}
             </Button>
-            <Button size="lg" variant="ready" className="flex-1" busy={approve.isPending} onClick={() => approve.mutate({ visitId: v.visitId }, { onSuccess: () => toast(t('approved', { label: v.table })), onError: (e) => toast(errText(e), 'error') })}>
+            <Button size="lg" variant="ready" className="flex-1" busy={approve.isPending} onClick={() => approve.mutate({ visitId: v.visitId }, { onSuccess: () => toast(t(v.joins ? 'approvedJoin' : 'approved', { label: v.table })), onError: (e) => toast(errText(e), 'error') })}>
               {t('approve')}
             </Button>
           </div>
         </Card>
       ))}
-      <ConfirmDialog
-        open={rejecting !== null}
-        onOpenChange={(o) => !o && setRejecting(null)}
-        title={t('rejectTitle')}
-        body={t('rejectBody')}
-        confirmLabel={t('reject')}
-        danger
-        busy={reject.isPending}
-        reason={{ label: tc('reason'), required: true, suggestions: [t('rejectReasons.nobody'), t('rejectReasons.duplicate'), t('rejectReasons.closed')] }}
-        onConfirm={async (reason) => {
-          try {
-            await reject.mutateAsync({ visitId: rejecting!, reason });
-            setRejecting(null);
-          } catch (e) {
-            toast(errText(e), 'error');
-          }
-        }}
-      />
+      <RejectDialog visitId={rejecting} onClose={() => setRejecting(null)} />
     </>
   );
 }
@@ -399,6 +388,14 @@ function Tables({ d, now }: { d: Home; now: number }) {
                   </button>
                   {openId === x.id ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                      {x.code ? (
+                        <p className="flex w-full items-center justify-between gap-3 rounded-xl bg-sunk px-3 py-2">
+                          <span className="text-sm text-muted">{t('tableCode')}</span>
+                          <span className="font-mono text-2xl font-extrabold tracking-widest" dir="ltr">
+                            {x.code}
+                          </span>
+                        </p>
+                      ) : null}
                       {x.visitId ? null : (
                         <>
                           <Stepper label={t('guests')} value={guests} max={30} onChange={setGuests} />

@@ -12,7 +12,7 @@ import { isDeviceBlocked, lastVisitOfDevice, type VisitRow } from '@/modules/ses
 import { claimPayment, guestChooseMethod, startProviderPayment } from '@/pipeline/billing';
 import { guestMenu, guestState, type GuestScope } from '@/pipeline/guest';
 import { joinLoyalty, signUpForOffer } from '@/pipeline/loyalty';
-import { guestCancelOrder, placeOrder } from '@/pipeline/orders';
+import { guestCancelOrder, joinWithCode, placeOrder } from '@/pipeline/orders';
 import { createServiceRequest, leaveFeedback, requestBill } from '@/pipeline/visits';
 
 /**
@@ -54,8 +54,18 @@ export const guestOps = {
     run: async (s, input, locale) => {
       await rateLimit('orderPerDevice', `${s.ctx.orgId}:${s.device}`);
       await rateLimit('orderPerTable', s.table.id);
-      const { order, visit, repeated } = await placeOrder(s.ctx, { tableId: s.table.id, input, source: 'guest_qr', device: { hash: s.device, locale }, qrEnabled: s.flags['ordering.qr'] });
+      const { order, visit, repeated } = await placeOrder(s.ctx, { tableId: s.visit?.tableId ?? s.table.id, input, source: 'guest_qr', device: { hash: s.device, locale }, qrEnabled: s.flags['ordering.qr'] });
       return { orderId: order.id, orderNumber: order.orderNumber, status: order.status, visitId: visit.id, repeated };
+    },
+  }),
+  /** Another phone at an open table types the code from the first one (D-90). */
+  join: guestOp({
+    kind: 'command',
+    input: z.object({ code: z.string().regex(/^\d{4}$/) }),
+    run: async (s, i, locale) => {
+      assertOrgWritable(s.ctx);
+      const r = await joinWithCode(s.ctx, { tableId: s.table.id, deviceHash: s.device, locale, code: i.code });
+      return { orders: r.orders };
     },
   }),
   cancelOrder: guestOp({ kind: 'command', input: z.object({ orderId: z.uuid() }), run: (s, i) => guestCancelOrder(s.ctx, liveVisit(s).id, i.orderId) }),

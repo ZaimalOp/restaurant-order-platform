@@ -33,10 +33,10 @@ Target: ready in under 30 minutes of your time, live within one quiet afternoon.
 - [ ] Printer, if used: one ticket, one reprint.
 
 ## Train (20 minutes each, on their own tables)
-- [ ] Waiters: approve a table, take an order, serve, answer a request, request a bill.
+- [ ] Waiters: look at the table before approving, read out the table code to a second phone, refuse with "Nobody at this table" (blocks that phone), take an order, serve, answer a request, request a bill.
 - [ ] Kitchen: accept, start, ready, undo, sold out, item unavailable.
 - [ ] Cashier: bill, discount, cash with change, card, **verify a QR claim in the bank app first**, close, day summary.
-- [ ] Manager: floor, pause a table, pause the branch, move a table, change a price, publish.
+- [ ] Manager: floor, unblock a phone, pause a table, pause the branch, move a table, change a price, publish.
 - [ ] Owner: reports, activity list.
 
 ## Rehearsal

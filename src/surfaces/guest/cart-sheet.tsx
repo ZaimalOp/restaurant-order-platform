@@ -101,7 +101,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
                 <p className="mt-1 text-sm">{t('checkingHint')}</p>
               </div>
             ) : null}
-            {state.needsApproval && phase === 'idle' && !error ? <p className="text-sm text-muted">{t('needsApproval')}</p> : null}
+            {state.needsApproval && phase === 'idle' && !error ? <p className="text-sm text-muted">{state.canJoin ? t('join.cart') : t('needsApproval')}</p> : null}
             <Button size="lg" className={cn('w-full', busy && 'stripes')} busy={busy} disabled={!state.ordering.allowed || (askPickup && !pickupName.trim())} onClick={place}>
               {busy ? t('sending') : t('placeOrder')}
             </Button>

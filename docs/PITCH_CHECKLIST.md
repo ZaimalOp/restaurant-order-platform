@@ -10,6 +10,7 @@
 ## The ten-minute story
 1. Owner scans table 1 with **their** phone, switches to Urdu, orders a chai and a Zinger. Point out the real photos, "Goes well with" in the cart, and (3–6 pm) the happy-hour price on shakes.
 2. Waiter pane: **Approve**. Kitchen pane: Accept, Start, Ready. Waiter pane: Served. The owner's phone follows each step.
+   *If they ask "what if someone orders from home with a photo of the QR?"*: scan table 1 with a second phone. It sees "This table is already open" and nothing else. Order on it: the waiter gets a separate card; refuse with "Nobody at this table" and that phone is blocked. Then show the table code on the first phone (Our orders).
 3. Owner taps **Call waiter**. Show it arrive with a sound.
 4. Ask the assistant: "kuch spicy dikhao 900 tak, chicken".
 5. On the bill tab the owner gives their mobile number for the **stamp card**. While waiting: show the Wi-Fi password, sign up for the **welcome offer** (name, number, email, birthday → a code with an end date), and play one round of a game.

@@ -11,6 +11,7 @@ import { pick } from '@/core/i18n';
 import { useMoney } from '@/core/region/client';
 import { GuestError, guestCommand, type State } from './api';
 import { GuestExtras } from './extras';
+import { JoinTable, TableCode } from './join';
 
 const STEPS = ['SUBMITTED', 'PREPARING', 'READY', 'SERVED'] as const;
 const STEP_ICON = [Bell, Flame, CircleCheck, UtensilsCrossed] as const;
@@ -37,6 +38,8 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
           </Button>
         ) : null}
       </div>
+      {state.tableCode ? <TableCode code={state.tableCode} /> : null}
+      <JoinTable token={token} state={state} refresh={refresh} className="mb-4" />
       {orders.length === 0 ? <EmptyState icon={ClipboardList} title={t('ordersEmpty')} hint={t('ordersEmptyHint')} /> : null}
       {state.takeaway && orders.some((o) => o.status === 'READY') ? (
         <p role="status" className="enter-pop mb-4 rounded-3xl bg-s-ready-soft px-5 py-4 text-lg font-bold text-s-ready shadow-lift-1">

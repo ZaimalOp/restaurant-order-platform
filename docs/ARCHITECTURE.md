@@ -43,6 +43,8 @@ The same registry gives the browser its types and gives the isolation suite its 
 
 A guest's whole identity is the table's QR token plus an anonymous device cookie (a hash per restaurant). They poll a compact state endpoint with ETags: every 4 s while something is happening, every 15 s otherwise, never while the phone is asleep.
 
+Scanning a table does not let a phone into it (D-90). `resolveGuest` gives the visit the phone takes part in (`visit`), and separately whether somebody else's visit is open there (`closedTo`), which guest screens may only use to offer the table code. A phone is in when it has a `session_guests` row: it opened the visit, typed the code (`joinWithCode`) or was approved (`approveVisit`). A waiting visit is one phone's request and does not hold the table, so several can wait beside one open visit; staff screens list them separately. Lock order: table, waiting visit, open visit.
+
 ## State machines
 
 Visit, order, kitchen ticket, bill, payment attempt and task each have one table of allowed moves in their module's `domain/`. A change is a conditional update on `version`; the loser of a race gets `CONFLICT` and refetches. Orders and payments are idempotent by key.

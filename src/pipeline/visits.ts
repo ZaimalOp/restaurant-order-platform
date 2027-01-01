@@ -12,7 +12,7 @@ import { getTable, lockTable } from '@/modules/floor';
 import { handOffTickets } from '@/modules/kitchen';
 import { activeOrderCount, lockOrder, moveOrder, ordersOfVisit } from '@/modules/ordering';
 import { cancelRequestsOfVisit, completeRequestTx, completeTaskTx, insertRequest, moveTasksToTable, type RequestRow } from '@/modules/service';
-import { addFeedback, liveVisitAtTable, lockVisit, moveVisitStatus, openVisitTx, setGuestCount, setVisitTable, type VisitRow, setPayMethod } from '@/modules/session';
+import { addFeedback, getVisit, liveVisitAtTable, lockVisit, moveVisitStatus, openVisitTx, setGuestCount, setVisitTable, type VisitRow, setPayMethod } from '@/modules/session';
 import { endClaimTasks } from './billing';
 
 export async function openVisit(ctx: BranchContext, i: { tableId: string; guestCount?: number | null; notes?: string | null }): Promise<VisitRow> {
@@ -139,10 +139,14 @@ export async function closeVisit(ctx: BranchContext, visitId: string, opts: { ov
 
 export async function moveVisit(ctx: BranchContext, visitId: string, toTableId: string): Promise<void> {
   await withTx(async (tx) => {
+    const { tableId: fromTableId } = await getVisit(ctx, visitId, tx);
+    if (fromTableId === toTableId) return;
+    // Tables before the visit, in id order, so two moves or an approval cannot deadlock.
+    for (const id of [fromTableId, toTableId].sort()) await lockTable(tx, ctx, id);
     const visit = await lockVisit(tx, ctx, visitId);
-    if (visit.tableId === toTableId) return;
-    // Lock both tables in id order so two moves cannot deadlock.
-    for (const id of [visit.tableId, toTableId].sort()) await lockTable(tx, ctx, id);
+    if (visit.tableId !== fromTableId) throw new AppError('CONFLICT', 'This visit was just moved');
+    // A phone that waits for a yes is not at a table yet (D-90): say yes or no first.
+    if (visit.status === 'PENDING_APPROVAL') throw new AppError('ILLEGAL_TRANSITION', 'Approve the order first');
     if (await liveVisitAtTable(ctx, toTableId, tx)) throw new AppError('CONFLICT', 'The other table already has an open visit');
     await setVisitTable(tx, ctx, visit, toTableId);
     await moveTasksToTable(tx, ctx, visit.tableId, toTableId);

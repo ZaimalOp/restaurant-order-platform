@@ -189,6 +189,15 @@ export async function branchHasOrders(ctx: TenantContext, conn: Conn = db()): Pr
   return rows.length > 0;
 }
 
+/** A waiting phone joins the open visit of its table: its orders go onto that visit, and so onto that bill (D-90). */
+export async function moveOrdersToVisit(tx: Tx, ctx: TenantContext, fromVisitId: string, toVisitId: string): Promise<void> {
+  const first = !(await visitHasOrders(ctx, toVisitId, tx));
+  await tx
+    .update(orders)
+    .set({ sessionId: toVisitId, ...(first ? {} : { isFirst: false }), version: sql`${orders.version} + 1` })
+    .where(and(scope(ctx), eq(orders.sessionId, fromVisitId)));
+}
+
 export async function visitHasOrders(ctx: TenantContext, visitId: string, conn: Conn): Promise<boolean> {
   const rows = await conn
     .select({ id: orders.id })

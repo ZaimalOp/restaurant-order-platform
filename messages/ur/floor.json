@@ -23,6 +23,12 @@
   "block": "فون بلاک کریں",
   "unblock": "بلاک ہٹائیں",
   "blocked": "بلاک",
+  "blockedPhones": "بلاک کیے ہوئے فون",
+  "blockedHint": "یہ فون یہاں آرڈر نہیں کر سکتے اور ویٹر نہیں بلا سکتے۔ بلاک 12 گھنٹے بعد خود ختم ہو جاتا ہے۔",
+  "waitingNew": "نیا آرڈر، تصدیق باقی",
+  "waitingJoin": "ایک اور فون شامل ہونا چاہتا ہے",
+  "reject": "رد",
+  "tableCode": "میز کا کوڈ",
   "device": "فون {n}",
   "seen": "{time} پہلے نظر آیا",
   "details": "آرڈر اور بل",
@@ -37,5 +43,5 @@
   "since": "{time}",
   "free": "خالی",
   "open": "{n} کھلی",
-  "taskType": { "serve_order": "آرڈر پیش کریں", "service_request": "مہمان کی درخواست", "verify_payment": "ادائیگی دیکھیں", "approve_visit": "میز منظور کریں" }
+  "taskType": { "serve_order": "آرڈر پیش کریں", "service_request": "مہمان کی درخواست", "verify_payment": "ادائیگی دیکھیں", "approve_visit": "آرڈر منظور کریں" }
 }

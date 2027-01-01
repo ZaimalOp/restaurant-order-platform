@@ -15,6 +15,7 @@ import { pick } from '@/core/i18n';
 import { useMoney } from '@/core/region/client';
 import { clockText, useNow } from '../staff/alerts';
 import { usePlace } from '../staff/place';
+import { RejectDialog } from '../staff/reject-dialog';
 import { StaffShell } from '../staff/shell';
 
 type View = Json<StaffOutput<'floor.view'>>;
@@ -70,6 +71,7 @@ function Floor() {
       <aside className="space-y-4">
         <Exceptions d={d} now={now} onOpen={setOpen} />
         <Tasks d={d} now={now} />
+        <Blocked d={d} now={now} />
         <Staff d={d} />
       </aside>
       {selected ? <TableSheet table={selected} d={d} now={now} onClose={() => setOpen(null)} /> : null}
@@ -218,6 +220,34 @@ function Tasks({ d, now }: { d: View; now: number }) {
   );
 }
 
+/** Phones that cannot order or call here right now. A mistake is one tap away from fixed (D-90). */
+function Blocked({ d, now }: { d: View; now: number }) {
+  const t = useTranslations('floor');
+  const tc = useTranslations('common');
+  const errText = useErrorText();
+  const block = useStaffCommand('floor.blockGuest', { invalidate: ['floor.view', 'visit.detail'] });
+  if (d.blocked.length === 0) return null;
+  return (
+    <Card className="p-4">
+      <h2 className="font-bold">{t('blockedPhones')}</h2>
+      <p className="mb-2 text-sm text-muted">{t('blockedHint')}</p>
+      <ul className="divide-y divide-line">
+        {d.blocked.map((g) => (
+          <li key={g.guestId} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              {tc('table', { label: d.tables.find((x) => x.tableId === g.tableId)?.label ?? '' })}
+              <span className="block text-sm text-muted">{t('seen', { time: clockText((now - Date.parse(g.at)) / 1000) })}</span>
+            </span>
+            <Button size="sm" variant="secondary" className="min-h-11" busy={block.isPending && block.variables?.guestId === g.guestId} onClick={() => block.mutate({ guestId: g.guestId, blocked: false }, { onError: (e) => toast(errText(e), 'error') })}>
+              {t('unblock')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function Staff({ d }: { d: View }) {
   const t = useTranslations('floor');
   const tc = useTranslations('common');
@@ -269,6 +299,9 @@ function Staff({ d }: { d: View }) {
 }
 
 function TableSheet({ table, d, now, onClose }: { table: TableCard; d: View; now: number; onClose: () => void }) {
+  const money = useMoney();
+  const locale = useLocale();
+  const [rejecting, setRejecting] = useState<string | null>(null);
   const t = useTranslations('floor');
   const tc = useTranslations('common');
   const api = useStaffApi();
@@ -292,12 +325,34 @@ function TableSheet({ table, d, now, onClose }: { table: TableCard; d: View; now
             </span>
           ))}
         </div>
+        {table.waiting.map((w) => (
+          <section key={w.visitId} className="rounded-2xl border-2 border-s-hold p-3">
+            <p className="flex items-baseline justify-between gap-2 font-semibold">
+              {w.joins ? t('waitingJoin') : t('waitingNew')}
+              <span className="text-sm font-normal text-muted tnum">{clockText((now - Date.parse(w.since)) / 1000)}</span>
+            </p>
+            <p className="mt-1 text-sm">{w.items.map((i) => `${i.quantity}× ${pick(locale, i.nameEn, i.nameUr)}`).join(locale === 'ur' ? '، ' : ', ')}</p>
+            <p className="text-sm font-bold tnum">{money(w.totalPaisa)}</p>
+            <div className="mt-2 flex gap-2">
+              <Button variant="quietDanger" onClick={() => setRejecting(w.visitId)}>
+                {t('reject')}
+              </Button>
+              <Button variant="ready" className="flex-1" busy={approve.isPending && approve.variables?.visitId === w.visitId} onClick={() => approve.mutate({ visitId: w.visitId }, fail)}>
+                {t('approve')}
+              </Button>
+            </div>
+          </section>
+        ))}
+        <RejectDialog visitId={rejecting} onClose={() => setRejecting(null)} />
+        {detail.data?.visit.code ? (
+          <p className="flex items-center justify-between gap-3 rounded-xl bg-sunk px-3 py-2">
+            <span className="text-sm text-muted">{t('tableCode')}</span>
+            <span className="font-mono text-2xl font-extrabold tracking-widest" dir="ltr">
+              {detail.data.visit.code}
+            </span>
+          </p>
+        ) : null}
         <div className="grid gap-2">
-          {table.status === 'PENDING_APPROVAL' ? (
-            <Button size="lg" variant="ready" busy={approve.isPending} onClick={() => approve.mutate({ visitId: table.visitId! }, fail)}>
-              {t('approve')}
-            </Button>
-          ) : null}
           {table.visitId ? (
             <Link href={`/app/${api.org}/${api.branch}/cashier`} className="press flex min-h-11 items-center justify-center rounded-xl border border-line-strong font-semibold">
               {t('details')}
@@ -307,7 +362,7 @@ function TableSheet({ table, d, now, onClose }: { table: TableCard; d: View; now
             {table.qrPaused ? t('resumeTable') : t('pauseTable')}
           </Button>
         </div>
-        {table.visitId && table.kind === 'dine_in' ? (
+        {table.visitId && table.kind === 'dine_in' && table.status !== 'PENDING_APPROVAL' ? (
           <div>
             <label htmlFor="move-to" className="mb-1 flex items-center gap-2 font-semibold">
               <ArrowRightLeft className="size-4" aria-hidden />

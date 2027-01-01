@@ -185,7 +185,7 @@ export const operationOps = {
     },
   }),
   'visit.approve': branchOp({ kind: 'command', permission: 'session.approve', input: z.object({ visitId: id }), refs: { visitId: 'visit' }, run: (ctx, i) => approveVisit(ctx, i.visitId) }),
-  'visit.reject': branchOp({ kind: 'command', permission: 'session.approve', input: z.object({ visitId: id, reason }), refs: { visitId: 'visit' }, run: (ctx, i) => rejectVisit(ctx, i.visitId, i.reason) }),
+  'visit.reject': branchOp({ kind: 'command', permission: 'session.approve', input: z.object({ visitId: id, reason, block: z.boolean().optional() }), refs: { visitId: 'visit' }, run: (ctx, i) => rejectVisit(ctx, i.visitId, i.reason, { block: i.block }) }),
   'visit.open': branchOp({
     kind: 'command',
     permission: 'session.open',

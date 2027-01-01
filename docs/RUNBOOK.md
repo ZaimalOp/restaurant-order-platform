@@ -87,7 +87,8 @@ The first prints your founder password once. The second prints the demo staff lo
 - Weekly: `/platform/system` (no stopped jobs), AI cost, a backup.
 - Monthly: restore test, `pnpm audit --prod`, record subscription payments.
 - A staff member leaves: their manager switches off the login the same day.
-- A QR is copied or photographed: Tables and QR → **Replace QR**, print the new one.
+- Joke orders from a photo of a QR: refuse with "Nobody at this table"; that phone is blocked for 12 hours. A mistake: Floor → Blocked phones → **Unblock**. If it goes on: pause the table, or Tables and QR → **Replace QR** and print the new one.
+- A friend cannot join a table: the code is on the first phone under **Our orders**, and on the waiter's Tables tab. After too many wrong tries, approve their order instead. A branch that does not want codes: Settings → "New phones need the table code" off.
 - A leaked secret: make a new one in Supabase or Vercel, redeploy. A new `CRON_SECRET` also needs `pnpm cloud:setup`.
 
 ## A restaurant outside Pakistan (D-89)

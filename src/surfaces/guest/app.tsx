@@ -21,6 +21,7 @@ import { ItemSheet } from '../menu/item-sheet';
 import { AssistSheet } from './assist';
 import { useGuestMenu, useGuestState, type Menu, type State } from './api';
 import { CartSheet } from './cart-sheet';
+import { JoinTable } from './join';
 import { OrdersView } from './orders';
 import { housePicks, Picks, Placed, Welcome } from './welcome';
 
@@ -103,6 +104,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
               {t.has(`closed.${state.ordering.reason}`) ? t(`closed.${state.ordering.reason}`) : t('closed.paused')}
             </p>
           ) : null}
+          <JoinTable token={token} state={state} refresh={refresh} className="mx-4 mt-3" />
           {!menu || !state.restaurant.menuVisible ? (
             <EmptyState icon={UtensilsCrossed} title={t('noMenu')} hint={t('noMenuHint')} />
           ) : (

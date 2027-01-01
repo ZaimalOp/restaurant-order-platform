@@ -3,12 +3,12 @@ import { defineMachine } from '@/core/state';
 export type OrderStatus = 'PENDING_APPROVAL' | 'SUBMITTED' | 'ACCEPTED' | 'PREPARING' | 'READY' | 'PICKED_UP' | 'SERVED' | 'REJECTED' | 'CANCELLED';
 export type OrderActor = 'guest' | 'staff' | 'kitchen' | 'system';
 
-/** §8.1, plus expiry (D-30) and recall (D-32). */
+/** §8.1, plus expiry (D-30) and recall (D-32). The system submits a waiting order when its phone gives the table code (D-90). */
 export const orderMachine = defineMachine<OrderStatus, OrderActor>(
   'order',
   ['SERVED', 'REJECTED', 'CANCELLED'],
   [
-    ['PENDING_APPROVAL', 'SUBMITTED', ['staff']],
+    ['PENDING_APPROVAL', 'SUBMITTED', ['staff', 'system']],
     ['PENDING_APPROVAL', 'REJECTED', ['staff']],
     ['SUBMITTED', 'ACCEPTED', ['kitchen']],
     [['SUBMITTED', 'ACCEPTED'], 'PREPARING', ['system']],

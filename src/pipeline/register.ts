@@ -180,7 +180,7 @@ export function registerPipeline(): void {
       const titles: Record<string, string> = {
         'service_request.created': 'Guest request',
         'order.ready': 'Order ready',
-        'visit.pending': 'New table to approve',
+        'visit.pending': 'New order to approve',
       };
       await pushToUsers(ctx, onShift, {
         title: titles[e.type],

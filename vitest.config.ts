@@ -22,13 +22,15 @@ const env = (db: string) => ({
   DEMO_ACCESS_CODE: 'demo-code',
   DB_POOL_MAX: '24',
 });
+// TEST_DB_PART=1 with `--shard=1/3`, and so on: parts of one suite side by side, each with a database of its own.
+const part = /^\d$/.test(process.env.TEST_DB_PART ?? '') ? `_${process.env.TEST_DB_PART}` : '';
 const dbProject = (name: string, include: string[]) => ({
   resolve: { alias },
   test: {
     name,
     environment: 'node' as const,
     include,
-    env: env(`test_${name}`),
+    env: env(`test_${name}${part}`),
     setupFiles: ['tests/setup-db.ts'],
     globalSetup: ['tests/global-db.ts'],
     testTimeout: 40_000,

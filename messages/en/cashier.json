@@ -21,6 +21,7 @@
   "running": "So far {amount}",
   "activeOrders": "{n, plural, one {# order in progress} other {# orders in progress}}",
   "opened": "Open {time}",
+  "tableCode": "Table code",
   "guests": "{n, plural, one {# guest} other {# guests}}",
   "orders": "Orders",
   "addOrder": "Add order",

@@ -40,6 +40,18 @@
   "ordered": "Order {n} received",
   "orderedPending": "Order {n} received. A waiter will confirm it in a moment.",
   "needsApproval": "A waiter will confirm your first order.",
+  "join": {
+    "title": "This table is already open",
+    "hint": "Type the table code to order together and see the bill. The person who ordered first has it under Our orders, or ask the waiter. No code? Just order, and a waiter will confirm it.",
+    "hintWaiting": "A waiter will confirm your order in a moment. With the table code it goes to the kitchen right away.",
+    "code": "Table code, 4 digits",
+    "button": "Join table",
+    "joined": "You have joined the table",
+    "joinedSent": "You have joined the table. Your order went to the kitchen.",
+    "cart": "A waiter will confirm this order. With the table code it goes straight to the kitchen.",
+    "yourCode": "Table code",
+    "yourCodeHint": "Friends at your table scan the same QR code and type this to order with you."
+  },
   "newPrice": "New price: {price}",
   "problem": {
     "SOLD_OUT": "Sold out now",

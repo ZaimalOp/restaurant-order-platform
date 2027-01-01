@@ -221,6 +221,14 @@ function Visit({ visitId, now, onBack }: { visitId: string; now: number; onBack:
           {t('opened', { time: clockText((now - Date.parse(d.visit.createdAt)) / 1000) })}
           {d.visit.guestCount ? <> · {t('guests', { n: d.visit.guestCount })}</> : null}
         </span>
+        {d.visit.code ? (
+          <span className="rounded-lg bg-sunk px-2.5 py-1 text-sm text-muted">
+            {t('tableCode')}{' '}
+            <span className="font-mono text-base font-extrabold tracking-widest text-ink" dir="ltr">
+              {d.visit.code}
+            </span>
+          </span>
+        ) : null}
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <section>

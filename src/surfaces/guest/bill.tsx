@@ -35,6 +35,7 @@ import { pick } from '@/core/i18n';
 import { COUNTRIES } from '@/core/region';
 import { useMoney, useRegion } from '@/core/region/client';
 import { GuestError, guestCommand, type State } from './api';
+import { JoinTable } from './join';
 
 type Bill = NonNullable<State['bill']>;
 type Method = NonNullable<State['payment']>['methods'][number];
@@ -109,12 +110,13 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
     const requested = state.visit?.status === 'BILL_REQUESTED';
     return (
       <main className="px-4 pt-8">
+        <JoinTable token={token} state={state} refresh={refresh} className="mb-4" />
         <EmptyState
           icon={requested ? Hourglass : ReceiptText}
           title={requested ? t('billRequested') : t('billNone')}
           hint={requested ? undefined : state.service.billByGuest ? t('billNoneHint') : t('billNoneStaff')}
         >
-          {state.live && state.orders.length > 0 && state.service.billByGuest && !requested ? (
+          {state.live && state.visit?.status !== 'PENDING_APPROVAL' && state.orders.length > 0 && state.service.billByGuest && !requested ? (
             <div className="w-full max-w-sm space-y-3 text-start">
               {state.payChoice ? <PayChoice choice={state.payChoice} value={payBy} onChange={setPayBy} /> : null}
               <Button

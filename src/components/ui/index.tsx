@@ -398,7 +398,8 @@ export function ConfirmDialog({
   body?: ReactNode;
   confirmLabel: string;
   onConfirm: (reason: string) => void | Promise<void>;
-  reason?: { label: string; required: boolean; suggestions?: string[] };
+  /** `below` can show something that depends on the reason typed so far. */
+  reason?: { label: string; required: boolean; suggestions?: string[]; below?: (text: string) => ReactNode };
   danger?: boolean;
   busy?: boolean;
 }) {
@@ -448,6 +449,7 @@ export function ConfirmDialog({
             <Field label={reason.label} hint={reason.required ? t('reasonRequired') : t('optional')}>
               {(p) => <Textarea {...p} value={text} maxLength={300} onChange={(e) => setText(e.target.value)} />}
             </Field>
+            {reason.below?.(text)}
           </>
         ) : null}
       </div>

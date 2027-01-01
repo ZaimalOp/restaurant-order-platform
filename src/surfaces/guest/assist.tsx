@@ -16,7 +16,7 @@ export function AssistSheet({ token, open, onOpenChange, state, refresh }: { tok
   const tc = useTranslations('common');
   const te = useTranslations('errors');
   const [busy, setBusy] = useState<string | null>(null);
-  const types = state.service.types.filter((x) => (x === 'bill' ? state.live && state.service.billByGuest : x === 'cancel_item' ? state.orders.length > 0 : true));
+  const types = state.service.types.filter((x) => (x === 'bill' ? state.live && state.visit?.status !== 'PENDING_APPROVAL' && state.service.billByGuest : x === 'cancel_item' ? state.live && state.orders.length > 0 : true));
 
   async function ask(type: string) {
     setBusy(type);

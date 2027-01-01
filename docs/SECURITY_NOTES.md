@@ -41,6 +41,8 @@ It sees one branch's published menu, availability, FAQ and hours, and nothing el
 
 No name, number or email is asked for. The device code is different per restaurant and lasts 12 hours. Chat is deleted after 30 days.
 
+A QR code is a public address, not a key: assume it was photographed (D-90). Scanning an open table shows that it is open and nothing else. Orders, bill, Wi-Fi password and stamp card need the phone to be let in, by the visit's four-digit code or a waiter's yes. The code is made with `crypto.randomInt`, dies with the visit, opens only its own table, and is never sent to a phone that is not in. Every try counts before the code is compared (6 per phone, 15 per table in ten minutes), so an hour of guessing at one table finds it with a chance of less than 1 in 100. A blocked phone is refused even with the right code. Tested through the real API in `tests/isolation`.
+
 ## Pakistani data-protection law (looked up 2026-11-25)
 
 No comprehensive data-protection act was found in force. The Personal Data Protection Bill 2023 was approved by the Cabinet but sources up to August 2026 still call it pending, and the commission it would create does not exist; a separate draft Data Governance Policy went to consultation in June–July 2026. Check again before launch and ask a lawyer. The system already keeps what such a law would ask for: little data, a stated purpose, short retention, separation by restaurant, export and deletion.

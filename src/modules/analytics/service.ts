@@ -129,7 +129,7 @@ export async function today(ctx: BranchContext) {
       from orders o where o.org_id = ${ctx.orgId} and o.branch_id = ${ctx.branchId} and o.business_date = ${date}::date`);
     const [v] = await tx.execute<Record<string, unknown>>(sql`
       select count(*) as open, (select count(*) from bills where org_id = ${ctx.orgId} and branch_id = ${ctx.branchId} and status in ('ISSUED','PARTIALLY_PAID')) as bills
-      from table_sessions where org_id = ${ctx.orgId} and branch_id = ${ctx.branchId} and status not in ('CLOSED','CANCELLED')`);
+      from table_sessions where org_id = ${ctx.orgId} and branch_id = ${ctx.branchId} and status not in ('PENDING_APPROVAL','CLOSED','CANCELLED')`);
     const t = await timings(tx, ctx.orgId, [ctx.branchId], from, to);
     const orders = num(m.orders);
     const gross = num(m.gross);

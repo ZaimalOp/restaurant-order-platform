@@ -45,7 +45,7 @@
       },
       "2": {
         "title": "Order goes to the kitchen",
-        "text": "Staff approve each table's first order, so nobody can send a fake one from outside."
+        "text": "Staff approve the first order from every phone, so a photo of the QR code is not enough to order."
       },
       "3": {
         "title": "Kitchen cooks",
@@ -155,7 +155,7 @@
       },
       "4": {
         "q": "Can someone order from home as a joke?",
-        "a": "Staff approve the first order of every table. You can also require staff to open each table, pause any table, or block a phone."
+        "a": "Staff approve the first order from every phone, and refusing one can block that phone. Friends at the table join with a 4-digit code; until then a new phone sees nothing of the table. You can also have staff open each table, or pause any table."
       },
       "5": {
         "q": "Do you take my customers' money?",

@@ -27,7 +27,7 @@ const s = (path: string, options: readonly string[], numeric?: boolean): F => ({
 /** One description drives every settings form; the server validates the whole section with Zod (§9). */
 const FORMS = {
   guestApp: [b('enabled'), s('defaultLocale', ['en', 'ur']), { path: 'languages', kind: { type: 'multi', options: ['en', 'ur'] } } as F, b('showPhotos'), b('menuViewableWhenOrderingClosed'), b('showPoweredBy'), b('games')],
-  session: [s('opening', ['guest_with_staff_approval', 'staff_opens', 'guest_auto']), n('pendingApprovalExpiryMinutes', 1, 240, 'minutes'), n('idleWarningMinutes', 10, 1440, 'minutes')],
+  session: [s('opening', ['guest_with_staff_approval', 'staff_opens', 'guest_auto']), b('tableCode'), n('pendingApprovalExpiryMinutes', 1, 240, 'minutes'), n('idleWarningMinutes', 10, 1440, 'minutes')],
   ordering: [b('qrOrderingEnabled'), s('scope', ['all_orders', 'after_first_order']), n('maxItemsPerOrder', 1, 200), n('maxQuantityPerLine', 1, 100), n('maxOrdersPerVisitPerHour', 1, 100), b('allowItemNotes'), n('noteMaxLength', 0, 500), b('guestCanCancelBeforeAccepted'), b('allowOrdersAfterBillRequested'), b('respectOpeningHours')],
   kitchen: [b('acceptStep'), b('itemLevelStatus'), n('overdueAfterMinutes', 1, 240, 'minutes'), b('sound'), b('print.enabled'), b('print.autoPrintOnSubmit'), s('print.paperWidthMm', ['58', '80'], true)],
   service: [b('requestsEnabled'), { path: 'requestTypes', kind: { type: 'multi', options: REQUEST_TYPES } } as F, b('tasksEnabled'), s('assignmentMode', ['broadcast', 'section', 'round_robin', 'manual']), b('pickupStep'), n('escalation.firstAfterSeconds', 15, 3600, 'seconds'), n('escalation.managerAfterSeconds', 30, 7200, 'seconds'), n('duplicateRequestCooldownSeconds', 0, 1800, 'seconds')],

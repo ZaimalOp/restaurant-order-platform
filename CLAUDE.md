@@ -46,6 +46,8 @@ When the founder types **`continue`**, follow these four steps.
 pnpm dev               # run locally
 pnpm build             # production build
 pnpm check             # typecheck + lint + boundaries + unit + integration + isolation
+                       # one suite in parts side by side, each with its own database:
+                       # TEST_DB_PART=1 pnpm exec vitest run --project integration --shard=1/3 (then 2, 3)
 pnpm test:e2e          # Playwright end-to-end + screenshots
                        # --project=shots: retake the website's pictures
 pnpm db:migrate        # apply migrations

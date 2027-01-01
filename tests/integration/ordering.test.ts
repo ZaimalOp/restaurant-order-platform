@@ -6,7 +6,7 @@ import { setAvailability, saveItem, loadCatalogue } from '@/modules/menu';
 import { ordersOfVisit } from '@/modules/ordering';
 import { ticketsOfOrder } from '@/modules/kitchen';
 import { resolveGuest, type GuestScope } from '@/pipeline/guest';
-import { approveVisit, expirePendingVisits, guestCancelOrder, placeOrder, rejectVisit } from '@/pipeline/orders';
+import { approveVisit, expirePendingVisits, guestCancelOrder, joinWithCode, placeOrder, rejectVisit } from '@/pipeline/orders';
 import { publishMenu } from '@/pipeline/setup';
 import { closeVisit, openVisit } from '@/pipeline/visits';
 import { drain, line, makeOrg, newKey, setConfig, type TestBranch, type TestOrg } from '../fixtures/tenants';
@@ -56,14 +56,14 @@ describe('placing an order', () => {
     expect(rows[0].n).toBe(1);
   });
 
-  it('two phones ordering at once share one visit and both orders are approved together', async () => {
+  it('two phones ordering at once wait separately (D-90); once both are approved they share one visit', async () => {
     await reset(2);
     const [x, y] = await Promise.all([order(2, [line(b, b.item.chai)], { device: 'phone-x' }), order(2, [line(b, b.item.fries)], { device: 'phone-y' })]);
-    expect(x.visit.id).toBe(y.visit.id);
+    expect(x.visit.id).not.toBe(y.visit.id);
     expect(x.order.orderNumber).not.toBe(y.order.orderNumber);
-    const { orders } = await approveVisit(await b.ctx('waiter'), x.visit.id);
-    expect(orders).toBe(2);
-    expect((await ordersOfVisit(await b.ctx(), x.visit.id)).every((o) => o.status === 'SUBMITTED')).toBe(true);
+    expect(await approveVisit(await b.ctx('waiter'), x.visit.id)).toEqual({ orders: 1, visitId: x.visit.id });
+    expect(await approveVisit(await b.ctx('waiter'), y.visit.id)).toEqual({ orders: 1, visitId: x.visit.id });
+    expect((await ordersOfVisit(await b.ctx(), x.visit.id)).map((o) => o.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
   });
 
   it('never trusts the browser price; a changed price asks the guest to confirm', async () => {
@@ -156,7 +156,7 @@ describe('visits', () => {
     const place = () => resolveGuest(t.tokens[0], 'd').then((x) => placeOrder(x.ctx, { tableId: s.table.id, input, source: 'guest_qr', device: { hash: x.device, locale: 'en' } }));
     await expect(place()).rejects.toMatchObject({ details: { reason: 'staff_opens' } });
     await openVisit(await t.ctx('waiter'), { tableId: t.tables[0], guestCount: 2 });
-    expect((await place()).order.status).toBe('SUBMITTED');
+    expect((await place()).order.status).toBe('PENDING_APPROVAL'); // nobody let this phone in yet (D-90)
     await setConfig(t, { session: { opening: 'guest_auto' } });
     const auto = await resolveGuest(t.tokens[1], 'd2');
     const r = await placeOrder(auto.ctx, { tableId: auto.table.id, input: { ...input, idempotencyKey: newKey() }, source: 'guest_qr', device: { hash: auto.device, locale: 'en' } });
@@ -170,8 +170,10 @@ describe('visits', () => {
       return placeOrder(x.ctx, { tableId: x.table.id, input: { idempotencyKey: newKey(), lines: [line(t, t.item.chai)] }, source: 'guest_qr', device: { hash: x.device, locale: 'en' } });
     };
     await expect(place()).rejects.toMatchObject({ details: { reason: 'first_order_by_staff' } });
-    await placeOrder(await t.ctx('waiter'), { tableId: t.tables[0], input: { idempotencyKey: newKey(), lines: [line(t, t.item.burger)] }, source: 'staff' });
-    expect((await place()).order.status).toBe('SUBMITTED');
+    const staff = await placeOrder(await t.ctx('waiter'), { tableId: t.tables[0], input: { idempotencyKey: newKey(), lines: [line(t, t.item.burger)] }, source: 'staff' });
+    const x = await resolveGuest(t.tokens[0], 'd');
+    await joinWithCode(x.ctx, { tableId: x.table.id, deviceHash: x.device, locale: 'en', code: staff.visit.joinCode! });
+    expect(await place()).toMatchObject({ visit: { id: staff.visit.id }, order: { status: 'SUBMITTED' } });
   });
 
   it('in-flight visits keep the config version they started with', async () => {

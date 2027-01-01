@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, gt, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 
 import { writeAudit } from '@/core/audit';
 import { changed, db, isUniqueViolation, one, withTx, type Conn, type Tx } from '@/core/db';
@@ -119,6 +119,14 @@ export async function completeRequestTx(tx: Tx, ctx: TenantContext, id: string, 
   if (to === 'acknowledged') {
     if (task.status === 'OPEN' || task.status === 'ASSIGNED') await moveTask(tx, ctx, task, 'ACCEPTED', { assignTo: staffId(ctx) });
   } else await moveTask(tx, ctx, task, to === 'completed' ? 'COMPLETED' : 'CANCELLED', { assignTo: task.assignedTo ?? staffId(ctx) });
+}
+
+/** What a waiting phone asked for stays with it when it joins the open visit (D-90). */
+export async function moveRequestsToVisit(tx: Tx, ctx: TenantContext, fromVisitId: string, toVisitId: string): Promise<void> {
+  await tx
+    .update(serviceRequests)
+    .set({ sessionId: toVisitId })
+    .where(and(reqScope(ctx), eq(serviceRequests.sessionId, fromVisitId)));
 }
 
 export async function cancelRequestsOfVisit(tx: Tx, ctx: TenantContext, visitId: string): Promise<void> {
@@ -303,7 +311,8 @@ export async function moveTasksToTable(tx: Tx, ctx: TenantContext, fromTableId: 
   await tx
     .update(staffTasks)
     .set({ tableId: toTableId })
-    .where(and(taskScope(ctx), eq(staffTasks.tableId, fromTableId), notInArray(staffTasks.status, DONE)));
+    // A phone still waiting for a yes stays at the table it scanned (D-90).
+    .where(and(taskScope(ctx), eq(staffTasks.tableId, fromTableId), ne(staffTasks.type, 'approve_visit'), notInArray(staffTasks.status, DONE)));
   await tx
     .update(serviceRequests)
     .set({ tableId: toTableId })

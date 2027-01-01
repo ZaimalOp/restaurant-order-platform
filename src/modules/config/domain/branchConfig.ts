@@ -27,6 +27,8 @@ export const branchConfigSchema = z.strictObject({
   }),
   session: z.strictObject({
     opening: z.enum(['guest_with_staff_approval', 'staff_opens', 'guest_auto']),
+    /** On: a new phone at an open table needs the table code or a yes from staff (D-90). Off: any phone with the QR joins. */
+    tableCode: z.boolean(),
     pendingApprovalExpiryMinutes: z.number().int().min(1).max(240),
     idleWarningMinutes: z.number().int().min(10).max(1440),
   }),
@@ -193,7 +195,7 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
     showPoweredBy: true,
     games: true,
   },
-  session: { opening: 'guest_with_staff_approval', pendingApprovalExpiryMinutes: 15, idleWarningMinutes: 180 },
+  session: { opening: 'guest_with_staff_approval', tableCode: true, pendingApprovalExpiryMinutes: 15, idleWarningMinutes: 180 },
   ordering: {
     qrOrderingEnabled: true,
     scope: 'all_orders',

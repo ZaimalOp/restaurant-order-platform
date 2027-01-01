@@ -19,6 +19,9 @@ export const LIMITS = {
   offerCodePerBranch: { limit: 20, windowSeconds: 600 },
   offerSignupPerDevice: { limit: 3, windowSeconds: 3600 },
   orderPerTable: { limit: 20, windowSeconds: 60 },
+  /** Typing a table code (D-90). Every try counts, right or wrong, so guessing four digits gets nowhere. */
+  tableCodePerDevice: { limit: 6, windowSeconds: 600 },
+  tableCodePerTable: { limit: 15, windowSeconds: 600 },
   guestReadPerDevice: { limit: 240, windowSeconds: 60 },
   /** Reads from one phone (its device cookie, not its address: a whole café shares one Wi-Fi). Polling is ~12 a minute. */
   guestQueryPerDevice: { limit: 120, windowSeconds: 60 },

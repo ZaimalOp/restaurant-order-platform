@@ -14,7 +14,7 @@ import { guestMayCancel, ordersOfVisit, visitHasOrders, visitHasOrdersAtTable } 
 import { attemptsOfBill, paymentProviders } from '@/modules/payments';
 import { findBranch, findOrg, toBranchRef, toOrgRef, type OrgRow } from '@/modules/platform';
 import { requestsOfVisit } from '@/modules/service';
-import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, takeawayVisitOfDevice, visitOfDevice, type VisitRow } from '@/modules/session';
+import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, takeawayVisitOfDevice, visitForPhone, visitOfDevice, type VisitRow } from '@/modules/session';
 import { loyaltyOfVisit } from './loyalty';
 import { backgroundContext, newRequestId, type RequestMeta } from './context';
 import { orderingBlock } from './orders';
@@ -30,15 +30,18 @@ export interface GuestScope {
   org: OrgRow;
   table: TableRow;
   device: string;
+  /** The visit this phone takes part in: open, or still waiting for a yes. */
   visit: VisitRow | null;
+  /** An open visit at this table that this phone was not let into (D-90). Never show anything of it. */
+  closedTo: VisitRow | null;
   config: BranchConfig;
   flags: Record<FlagKey, boolean>;
 }
 
 /**
- * Scope comes only from the QR token and the device cookie (§3.2). The guest sees:
- * their own live visit at this table, else their visit that staff moved away from this table,
- * else whatever visit is live here.
+ * Scope comes only from the QR token and the device cookie (§3.2). The guest sees the visit their phone takes
+ * part in at this table, else their visit that staff moved away from this table. Whoever is sitting here stays
+ * out of sight for a phone nobody let in (D-90), unless the branch switched the table code off.
  */
 export async function resolveGuest(token: string, rawDevice: string, meta: RequestMeta = { requestId: newRequestId() }): Promise<GuestScope> {
   const found = await resolveQr(token);
@@ -61,15 +64,17 @@ export async function resolveGuest(token: string, rawDevice: string, meta: Reque
   const table = await getTable(ctx, found.tableId);
   if (table.kind === 'takeaway') {
     const [visit, flags, { config }] = await Promise.all([takeawayVisitOfDevice(ctx, table.id, device), flagsFor(ctx), getConfig(ctx)]);
-    return { ctx, org, table, device, visit, config, flags };
+    return { ctx, org, table, device, visit, closedTo: null, config, flags };
   }
-  const [here, own, flags, { config }] = await Promise.all([liveVisitAtTable(ctx, table.id), visitOfDevice(ctx, device), flagsFor(ctx), getConfig(ctx)]);
-  let visit: VisitRow | null = here;
-  if (own && own.visit.id !== here?.id && own.visit.tableId !== table.id && (await visitHasOrdersAtTable(ctx, own.visit.id, table.id))) visit = own.visit;
-  return { ctx, org, table, device, visit, config, flags };
+  const [seated, own, flags, { config }] = await Promise.all([liveVisitAtTable(ctx, table.id), visitOfDevice(ctx, device), flagsFor(ctx), getConfig(ctx)]);
+  let visit = await visitForPhone(ctx, { tableId: table.id, seated, deviceHash: device, anyPhone: false });
+  if (!visit && own && own.visit.tableId !== table.id && (await visitHasOrdersAtTable(ctx, own.visit.id, table.id))) visit = own.visit;
+  if (!visit && seated && !(await getConfigVersion(ctx, seated.configVersion)).config.session.tableCode) visit = seated;
+  const closedTo = seated && seated.id !== visit?.id && (visit?.tableId ?? table.id) === table.id ? seated : null;
+  return { ctx, org, table, device, visit, closedTo, config, flags };
 }
 
-/** A device that looks at a live visit joins it, and its actor id becomes the guest row. */
+/** A phone with a visit is noted there as seen just now, and its actor id becomes the guest row. */
 export async function joinIfLive(s: GuestScope, locale: string): Promise<GuestScope> {
   if (!s.visit) return s;
   const { db } = await import('@/core/db');
@@ -119,19 +124,26 @@ function billView(bill: FullBill, config: BranchConfig) {
 export async function guestState(s: GuestScope) {
   const { ctx, table, flags } = s;
   // After the visit closes the same device can still see its receipt.
-  const visit = s.visit ?? (await lastVisitOfDevice(ctx, table.id, s.device).then((v) => (v && v.status === 'CLOSED' && clock.now().getTime() - (v.closedAt?.getTime() ?? 0) < 3 * 3_600_000 ? v : null)));
+  const last = s.visit ? null : await lastVisitOfDevice(ctx, table.id, s.device);
+  const ended = clock.now().getTime() - (last?.closedAt?.getTime() ?? 0);
+  const visit = s.visit ?? (last?.status === 'CLOSED' && ended < 3 * 3_600_000 ? last : null);
+  // Turned down, expired or taken back: the order stays on the screen for a while, with the reason.
+  const refused = last?.status === 'CANCELLED' && ended < 30 * 60_000 ? last : null;
   const live = Boolean(s.visit);
+  const waiting = s.visit?.status === 'PENDING_APPROVAL';
   const config = visit ? (await getConfigVersion(ctx, visit.configVersion)).config : s.config;
   const [off, orders, bill, requests] = await Promise.all([
     soldOutIds(ctx),
-    visit ? ordersOfVisit(ctx, visit.id) : Promise.resolve([]),
+    visit || refused ? ordersOfVisit(ctx, (visit ?? refused)!.id) : Promise.resolve([]),
     visit ? liveBillOfVisit(ctx, visit.id) : Promise.resolve(null),
     flags['service.requests'] ? requestsOfVisit(ctx, live ? (visit?.id ?? null) : null, table.id, s.device) : Promise.resolve([]),
   ]);
   const block = orderingBlock(ctx, s.config, { qr: flags['ordering.qr'] }, table);
   let ordering: string | null = block;
-  if (!ordering && !live && s.config.session.opening === 'staff_opens') ordering = 'staff_opens';
-  if (!ordering && config.ordering.scope === 'after_first_order' && !(live && visit && (await visitHasOrders(ctx, visit.id, (await import('@/core/db')).db())))) ordering = 'first_order_by_staff';
+  // The open visit at this table, whether or not this phone is in it: the same rule as in placeOrder.
+  const seated = s.closedTo ?? (live && !waiting ? visit : null);
+  if (!ordering && !live && !seated && s.config.session.opening === 'staff_opens') ordering = 'staff_opens';
+  if (!ordering && table.kind === 'dine_in' && config.ordering.scope === 'after_first_order' && !(seated && (await visitHasOrders(ctx, seated.id, (await import('@/core/db')).db())))) ordering = 'first_order_by_staff';
   if (!ordering && live && visit) {
     const a = orderingAllowed(visit.status, config.ordering.allowOrdersAfterBillRequested);
     if (a !== 'ok') ordering = a;
@@ -177,8 +189,12 @@ export async function guestState(s: GuestScope) {
     menuVersionId: (await findBranch(ctx.orgId, ctx.branchId))?.currentMenuVersionId ?? null,
     live,
     visit: visit ? { id: visit.id, status: visit.status } : null,
+    /** For the friends at the table (D-90): only phones that are in see it. */
+    tableCode: live && !waiting && visit?.status !== 'PAID' && config.session.tableCode ? (visit?.joinCode ?? null) : null,
+    /** The table is open and this phone is not in yet: it may type the code, or order and wait for a yes. */
+    canJoin: s.closedTo !== null && s.closedTo.status !== 'PAID',
     ordering: { allowed: ordering === null, reason: ordering, notes: s.config.ordering.allowItemNotes ? s.config.ordering.noteMaxLength : 0, maxQty: s.config.ordering.maxQuantityPerLine, maxItems: s.config.ordering.maxItemsPerOrder },
-    needsApproval: !live && s.config.session.opening === 'guest_with_staff_approval',
+    needsApproval: !live && (s.closedTo !== null || s.config.session.opening === 'guest_with_staff_approval'),
     soldOut: [...off],
     orders: orders.map((o) => ({
       id: o.id,
@@ -206,8 +222,8 @@ export async function guestState(s: GuestScope) {
       : null,
     ai: { enabled: flags['ai.assistant'] && s.config.ai.assistantEnabled, welcomeEn: s.config.ai.welcomeMessageEn, welcomeUr: s.config.ai.welcomeMessageUr, cart: s.config.ai.allowCartSuggestions, voice: flags['ai.voice'] },
     loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit?.id ?? null) : null,
-    // The Wi-Fi only to a table that is open now (D-79): not to anyone who once scanned the code.
-    wifi: live && s.config.wifi.enabled && s.config.wifi.network ? { network: s.config.wifi.network, password: s.config.wifi.password } : null,
+    // The Wi-Fi only to a table that is open now (D-79): not to anyone who once scanned the code, nor to a phone still waiting.
+    wifi: live && !waiting && s.config.wifi.enabled && s.config.wifi.network ? { network: s.config.wifi.network, password: s.config.wifi.password } : null,
     offer: s.config.welcomeOffer.enabled
       ? { titleEn: s.config.welcomeOffer.titleEn, titleUr: s.config.welcomeOffer.titleUr, rewardPaisa: s.config.welcomeOffer.rewardPaisa, minBillPaisa: s.config.welcomeOffer.minBillPaisa, validDays: s.config.welcomeOffer.validDays }
       : null,

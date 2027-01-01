@@ -11,7 +11,7 @@ import { currentMenu, listStations, soldOutIds } from '@/modules/menu';
 import { isActiveOrder, ordersByIds, ordersInStatus, ordersOfVisit, ordersOfVisits, type OrderWithItems } from '@/modules/ordering';
 import { attemptsOfBill, methodTotals, openClaims, refundsOfBill, claimedAmong } from '@/modules/payments';
 import { getPresence, getSections, liveTasks, openRequests, requestsByIds, taskVisibleTo } from '@/modules/service';
-import { feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds, type VisitRow } from '@/modules/session';
+import { blockedPhones, feedbackByIds, getVisit, guestsOfVisit, liveVisits, visitsByIds, type VisitRow } from '@/modules/session';
 import { loyaltyOfVisit } from './loyalty';
 
 /** Read models for staff screens. They join several modules, so they live in the pipeline layer. */
@@ -188,16 +188,31 @@ export async function waiterHome(ctx: BranchContext) {
     approvals: pending.map((v) => ({
       visitId: v.id,
       createdAt: v.createdAt,
+      // Somebody sits at this table already: a yes adds this phone and its order to their visit (D-90).
+      joins: seatedAt(visits, v)?.status ?? null,
       ...label(v.tableId),
       takeaway: takeawayOf(v),
       orders: pendingOrders.filter((o) => o.sessionId === v.id && o.status === 'PENDING_APPROVAL').map((o) => ({ id: o.id, orderNumber: o.orderNumber, note: o.guestNote, totalPaisa: o.itemsTotalPaisa, items: o.items.map(lineView) })),
     })),
     areas: areas.map((a) => ({ id: a.id, nameEn: a.nameEn, nameUr: a.nameUr, mine: myAreas.has(a.id) })),
-    tables: tables.map((t) => {
-      const v = visits.find((x) => x.tableId === t.id);
-      return { id: t.id, label: t.label, areaId: t.areaId, seats: t.seats, visitId: v?.id ?? null, status: v?.status ?? null, guestCount: v?.guestCount ?? null, since: v?.createdAt ?? null };
-    }),
+    tables: await Promise.all(
+      tables.map(async (t) => {
+        const v = visits.find((x) => x.tableId === t.id && x.status !== 'PENDING_APPROVAL');
+        const waits = v ? undefined : pending.find((x) => x.tableId === t.id);
+        return { id: t.id, label: t.label, areaId: t.areaId, seats: t.seats, visitId: v?.id ?? null, status: v?.status ?? waits?.status ?? null, guestCount: v?.guestCount ?? null, since: (v ?? waits)?.createdAt ?? null, code: v ? await codeOf(ctx, v) : null };
+      }),
+    ),
   };
+}
+
+/** The open visit at the table of a waiting phone, if there is one (D-90). */
+const seatedAt = (visits: VisitRow[], waiting: VisitRow): VisitRow | undefined =>
+  waiting.kind === 'dine_in' ? visits.find((x) => x.tableId === waiting.tableId && x.kind === 'dine_in' && x.status !== 'PENDING_APPROVAL') : undefined;
+
+/** The table code staff can read out to a guest (D-90): open dine-in visits only, and only where the branch uses it. */
+async function codeOf(ctx: BranchContext, v: VisitRow): Promise<string | null> {
+  if (v.kind !== 'dine_in' || !['OPEN', 'BILL_REQUESTED', 'BILL_OPEN'].includes(v.status)) return null;
+  return (await getConfigVersion(ctx, v.configVersion)).config.session.tableCode ? v.joinCode : null;
 }
 
 export async function visitDetail(ctx: BranchContext, visitId: string) {
@@ -232,6 +247,7 @@ export async function visitDetail(ctx: BranchContext, visitId: string) {
       openedBy: visit.openedByUserId ? (names.get(visit.openedByUserId) ?? null) : null,
       takeaway: takeawayOf(visit),
       payMethod: visit.payMethod,
+      code: await codeOf(ctx, visit),
     },
     guests,
     loyalty: flags['loyalty.stamps'] ? await loyaltyOfVisit(ctx, visit.id) : null,
@@ -271,6 +287,11 @@ export async function visitDetail(ctx: BranchContext, visitId: string) {
   };
 }
 
+/** One card per table with whoever sits there, and one per takeaway visit next to the counter's own. */
+function cards<T extends { id: string; kind: string }>(tables: T[], visits: VisitRow[]): { t: T; v: VisitRow | undefined }[] {
+  return tables.flatMap((t) => (t.kind === 'takeaway' ? [undefined, ...visits.filter((x) => x.tableId === t.id)] : [visits.find((x) => x.tableId === t.id && x.status !== 'PENDING_APPROVAL')]).map((v) => ({ t, v })));
+}
+
 export async function cashierBoard(ctx: BranchContext) {
   const [tables, areas, visits, claims, flags] = await Promise.all([listTables(ctx), listAreas(ctx), liveVisits(ctx), openClaims(ctx), flagsFor(ctx)]);
   const ids = visits.map((v) => v.id);
@@ -284,7 +305,7 @@ export async function cashierBoard(ctx: BranchContext) {
     now: clock.now(),
     billingOn: flags['billing.enabled'],
     areas: areas.map((a) => ({ id: a.id, nameEn: a.nameEn, nameUr: a.nameUr })),
-    tables: tables.flatMap((t) => (t.kind === 'takeaway' ? [undefined, ...visits.filter((x) => x.tableId === t.id)] : [visits.find((x) => x.tableId === t.id)]).map((v) => ({ t, v }))).map(({ t, v }) => {
+    tables: cards(tables, visits).map(({ t, v }) => {
       const b = v ? bills.find((x) => x.sessionId === v.id) : undefined;
       const mine = v ? orders.filter((o) => o.sessionId === v.id) : [];
       return {
@@ -320,7 +341,7 @@ export async function dayEnd(ctx: BranchContext, date?: string) {
 }
 
 export async function floorView(ctx: BranchContext) {
-  const [{ config }, tables, areas, visits, tickets, tasks, requests, claims, presence, sections] = await Promise.all([
+  const [{ config }, tables, areas, visits, tickets, tasks, requests, claims, presence, sections, blocked] = await Promise.all([
     getConfig(ctx),
     listTables(ctx),
     listAreas(ctx),
@@ -331,6 +352,7 @@ export async function floorView(ctx: BranchContext) {
     openClaims(ctx),
     getPresence(ctx),
     getSections(ctx),
+    blockedPhones(ctx),
   ]);
   const now = clock.now();
   const ids = visits.map((v) => v.id);
@@ -363,9 +385,10 @@ export async function floorView(ctx: BranchContext) {
     qrPaused: ctx.branch.qrOrderingPaused,
     mode: config.service.assignmentMode,
     areas: areas.map((a) => ({ id: a.id, nameEn: a.nameEn, nameUr: a.nameUr })),
-    tables: tables.flatMap((t) => (t.kind === 'takeaway' ? [undefined, ...visits.filter((x) => x.tableId === t.id)] : [visits.find((x) => x.tableId === t.id)]).map((v) => ({ t, v }))).map(({ t, v }) => {
+    tables: cards(tables, visits).map(({ t, v }) => {
       const b = v ? bills.find((x) => x.sessionId === v.id) : undefined;
       const takeawayVisit = t.kind === 'takeaway' && v;
+      const waiting = visits.filter((x) => x.status === 'PENDING_APPROVAL' && (t.kind === 'takeaway' ? x.id === v?.id : x.tableId === t.id));
       return {
         id: takeawayVisit ? v.id : t.id,
         tableId: t.id,
@@ -376,14 +399,19 @@ export async function floorView(ctx: BranchContext) {
         seats: t.seats,
         qrPaused: t.qrOrderingPaused,
         visitId: v?.id ?? null,
-        status: v?.status ?? null,
-        since: v?.createdAt ?? null,
+        status: v?.status ?? waiting[0]?.status ?? null,
+        since: (v ?? waiting[0])?.createdAt ?? null,
         guestCount: v?.guestCount ?? null,
+        // Each phone waiting for a yes, by itself (D-90).
+        waiting: waiting.map((w) => {
+          const mine = orders.filter((o) => o.sessionId === w.id && o.status === 'PENDING_APPROVAL');
+          return { visitId: w.id, since: w.createdAt, joins: Boolean(seatedAt(visits, w)), items: mine.flatMap((o) => o.items.map(lineView)), totalPaisa: mine.reduce((s, o) => s + o.itemsTotalPaisa, 0) };
+        }),
         openPaisa: b && b.status !== 'DRAFT' ? b.totalPaisa - b.paidPaisa : orders.filter((o) => o.sessionId === v?.id && !['CANCELLED', 'REJECTED', 'PENDING_APPROVAL'].includes(o.status)).reduce((s, o) => s + o.itemsTotalPaisa, 0),
         flags: {
           overdue: takeawayVisit ? tickets.some((k) => overdue.includes(k) && orderById.get(k.orderId)?.sessionId === v.id) : (overdueByTable.get(t.id) ?? []).length > 0,
           request: !takeawayVisit && requests.some((r) => r.tableId === t.id && r.status === 'open'),
-          pending: v?.status === 'PENDING_APPROVAL',
+          pending: waiting.length > 0,
           claim: takeawayVisit ? claims.some((c) => claimBill.get(c.billId)?.sessionId === v.id) : claimTables.has(t.id),
           idle: Boolean(v && now.getTime() - v.lastActivityAt.getTime() > idleAfter),
         },
@@ -397,6 +425,7 @@ export async function floorView(ctx: BranchContext) {
       idle: visits.filter((v) => now.getTime() - v.lastActivityAt.getTime() > idleAfter).map((v) => ({ visitId: v.id, tableId: v.tableId, since: v.lastActivityAt })),
     },
     tasks: tasks.filter((t) => t.type !== 'verify_payment' || claimsWaiting.has(t.refId)).map((t) => ({ id: t.id, type: t.type, tableId: t.tableId, status: t.status, assignedTo: t.assignedTo, assignee: t.assignedTo ? (names.get(t.assignedTo) ?? null) : null, createdAt: t.createdAt })),
+    blocked: blocked.map((g) => ({ guestId: g.guestId, tableId: g.tableId, at: g.lastSeenAt })),
     staff: presence.map((p) => ({ ...p, areaIds: sections.filter((s) => s.userId === p.userId).map((s) => s.areaId) })),
   };
 }

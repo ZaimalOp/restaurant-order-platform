@@ -21,6 +21,7 @@
   "running": "اب تک {amount}",
   "activeOrders": "{n, plural, other {# آرڈر چل رہے ہیں}}",
   "opened": "{time} سے کھلی",
+  "tableCode": "میز کا کوڈ",
   "guests": "{n, plural, other {# مہمان}}",
   "orders": "آرڈر",
   "addOrder": "آرڈر شامل کریں",

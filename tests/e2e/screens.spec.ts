@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
-import { DEMO_CODE, guest, setLang, SIZES, staff, type Lang, type Size } from './helpers';
+import { approve, DEMO_CODE, guest, setLang, SIZES, staff, type Lang, type Size } from './helpers';
 
 /**
  * Screens in both languages and the sizes they are used at (§19.6), plus an accessibility scan of each.
@@ -183,6 +183,7 @@ for (const lang of ['en', 'ur'] as const) {
     await g.page.getByRole('dialog').getByRole('button', { name: en ? /^Add/ : /^ڈالیں/ }).click();
     await g.page.getByRole('button', { name: en ? /View cart/ : /ٹوکری دیکھیں/ }).click();
     await g.page.getByRole('dialog').getByRole('button', { name: en ? 'Place order' : 'آرڈر کریں' }).click();
+    await approve(browser, baseURL!, '6', 'Doodh Patti');
     await expect(g.page.getByText('Demo-Gulberg-Guest')).toBeVisible();
     await g.page.waitForTimeout(4500); // the "order received" moment passes
     await capture(g.page, 'guest-extras', lang, 'phone', { full: true });

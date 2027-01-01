@@ -53,6 +53,16 @@ export async function guest(browser: Browser, base: string, branch: string, labe
   return { page, ctx, errors };
 }
 
+/** A waiter says yes to one phone's order: everything a table shows needs that, or the table code (D-90). */
+export async function approve(browser: Browser, base: string, label: string, item: string): Promise<void> {
+  const w = await staff(browser, base, 'gulberg.waiter2', 'phone');
+  await w.page.goto('/app/demo-cafe/gulberg/waiter');
+  await w.page.getByRole('tab', { name: /Approve/ }).click();
+  await w.page.locator('[data-flip]').filter({ hasText: `Table ${label}` }).filter({ hasText: item }).last().getByRole('button', { name: 'Approve' }).click();
+  await expect(w.page.getByText(new RegExp(`Table ${label} approved|Order added to table ${label}`))).toBeVisible();
+  await w.ctx.close();
+}
+
 /** Adds one item from the menu with its default choices. */
 export async function addItem(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();

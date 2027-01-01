@@ -3,12 +3,14 @@ import { writeAudit } from '@/core/audit';
 import { withTx, type Tx } from '@/core/db';
 import { AppError } from '@/core/errors';
 import { emit } from '@/core/outbox';
+import { rateLimit } from '@/core/ratelimit';
 import { signal } from '@/core/realtime';
 import type { BranchContext } from '@/core/tenant';
 import { clock, isOpenAt } from '@/core/time';
 import { getConfig, getConfigVersion, type BranchConfig } from '@/modules/config';
 import { lockTable } from '@/modules/floor';
 import { cancelTicketItemFor, cancelTickets, createTickets } from '@/modules/kitchen';
+import { linkVisit, memberOfVisit } from '@/modules/loyalty';
 import { currentMenu, soldOutIds } from '@/modules/menu';
 import {
   activeOrderCount,
@@ -20,6 +22,7 @@ import {
   insertOrder,
   lockOrder,
   moveOrder,
+  moveOrdersToVisit,
   ordersInLastHour,
   ordersOfVisit,
   validateCart,
@@ -28,17 +31,25 @@ import {
   type OrderWithItems,
   type PlaceOrderInput,
 } from '@/modules/ordering';
+import { moveRequestsToVisit } from '@/modules/service';
 import {
+  blockGuestsOfVisit,
+  getVisit,
+  guestOf,
   isDeviceBlocked,
+  JOINED,
   joinVisit,
   liveVisitAtTable,
   takeawayVisitOfDevice,
   lockVisit,
+  moveGuests,
   moveVisitStatus,
   openVisitTx,
   orderingAllowed,
   pendingVisitsOlderThan,
   touchVisit,
+  visitForPhone,
+  waitingAtTable,
   type VisitRow,
 } from '@/modules/session';
 import { backgroundContext } from './context';
@@ -68,6 +79,9 @@ async function sendToKitchen(tx: Tx, ctx: BranchContext, order: OrderWithItems):
   await emit(tx, ctx, 'order.submitted', { orderId: order.id });
 }
 
+/** Cards one table may have waiting at once. A big party on many phones fits; a flood from a shared photo does not (D-90). */
+const MAX_WAITING_PER_TABLE = 12;
+
 interface PlaceOptions {
   tableId: string;
   input: PlaceOrderInput;
@@ -88,7 +102,17 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
     if (!table.isActive) throw new AppError('QR_INACTIVE');
     // At a takeaway point each guest has a visit of their own; staff counter orders always start a new one (D-60).
     const takeaway = table.kind === 'takeaway';
-    let visit = takeaway ? (o.device ? await takeawayVisitOfDevice(ctx, o.tableId, o.device.hash, tx) : null) : await liveVisitAtTable(ctx, o.tableId, tx);
+    const guest = o.source === 'guest_qr';
+    const seated = takeaway ? null : await liveVisitAtTable(ctx, o.tableId, tx);
+    // Staff order for whoever sits there. A phone orders into that visit only once it was let in; until then it has its own (D-90).
+    const anyPhone = seated ? !(await getConfigVersion(ctx, seated.configVersion, tx)).config.session.tableCode : false;
+    let visit = takeaway
+      ? o.device
+        ? await takeawayVisitOfDevice(ctx, o.tableId, o.device.hash, tx)
+        : null
+      : guest
+        ? await visitForPhone(ctx, { tableId: o.tableId, seated, deviceHash: o.device?.hash ?? null, anyPhone }, tx)
+        : seated;
 
     const earlier = visit ? await findByIdempotency(ctx, visit.id, o.input.idempotencyKey, tx) : await findByTableAndKey(ctx, o.tableId, o.input.idempotencyKey, tx);
     if (earlier) {
@@ -96,7 +120,6 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
       return { order, visit: visit ?? (await lockVisit(tx, ctx, earlier.sessionId)), repeated: true };
     }
 
-    const guest = o.source === 'guest_qr';
     const pinned = visit ? await getConfigVersion(ctx, visit.configVersion, tx) : current;
     const config = pinned.config;
 
@@ -104,8 +127,8 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
       const block = orderingBlock(ctx, current.config, { qr: o.qrEnabled ?? true }, table);
       if (block) throw new AppError(block === 'suspended' ? 'ORG_SUSPENDED' : 'ORDERING_CLOSED', block, { reason: block });
       if (o.device && (await isDeviceBlocked(ctx, o.device.hash, tx))) throw new AppError('GUEST_BLOCKED');
-      if (!visit && !takeaway && config.session.opening === 'staff_opens') throw new AppError('ORDERING_CLOSED', 'staff_opens', { reason: 'staff_opens' });
-      if (!takeaway && config.ordering.scope === 'after_first_order' && !(visit && (await visitHasOrders(ctx, visit.id, tx)))) throw new AppError('ORDERING_CLOSED', 'first_order_by_staff', { reason: 'first_order_by_staff' });
+      if (!visit && !seated && !takeaway && config.session.opening === 'staff_opens') throw new AppError('ORDERING_CLOSED', 'staff_opens', { reason: 'staff_opens' });
+      if (!takeaway && config.ordering.scope === 'after_first_order' && !(seated && (await visitHasOrders(ctx, seated.id, tx)))) throw new AppError('ORDERING_CLOSED', 'first_order_by_staff', { reason: 'first_order_by_staff' });
     }
     if (visit) {
       const state = orderingAllowed(visit.status, config.ordering.allowOrdersAfterBillRequested || !guest);
@@ -119,15 +142,14 @@ export async function placeOrder(ctx: BranchContext, o: PlaceOptions): Promise<P
     if (!menu) throw new AppError('ORDERING_CLOSED', 'no_menu', { reason: 'no_menu' });
     const cart = validateCart(menu.snapshot, await soldOutIds(ctx, tx), config, o.input.lines, { at: clock.now(), timeZone: ctx.branch.timezone, staff: !guest });
 
-    const isFirst = !visit || !(await visitHasOrders(ctx, visit.id, tx));
+    const party = visit ?? seated;
+    const isFirst = !party || !(await visitHasOrders(ctx, party.id, tx));
     if (!visit) {
-      const status = guest && config.session.opening === 'guest_with_staff_approval' ? 'PENDING_APPROVAL' : 'OPEN';
+      // At an open table a phone nobody let in always waits for a yes, whatever the opening mode (D-90).
+      const status = guest && (seated || config.session.opening === 'guest_with_staff_approval') ? 'PENDING_APPROVAL' : 'OPEN';
+      if (status === 'PENDING_APPROVAL' && !takeaway && (await waitingAtTable(ctx, o.tableId, tx)) >= MAX_WAITING_PER_TABLE) throw new AppError('RATE_LIMITED', 'Too many orders wait at this table', { rule: 'maxWaitingPerTable' });
       const pickup = takeaway ? pickupFor(current.config, o.input.pickup, guest) : undefined;
       visit = await openVisitTx(tx, ctx, { tableId: o.tableId, status, via: guest ? 'guest' : 'staff', configVersion: pinned.version, takeaway: pickup });
-    } else if (!guest && visit.status === 'PENDING_APPROVAL') {
-      // A staff order is itself the approval.
-      visit = await moveVisitStatus(tx, ctx, visit, 'OPEN', { actor: 'staff' });
-      await submitPending(tx, ctx, visit.id);
     } else if (visit.status === 'BILL_REQUESTED') {
       visit = await moveVisitStatus(tx, ctx, visit, 'OPEN');
     }
@@ -172,37 +194,101 @@ function pickupFor(config: BranchConfig, pickup: PlaceOrderInput['pickup'], gues
 }
 
 /** Every order waiting in this visit goes to the kitchen (D-31). */
-async function submitPending(tx: Tx, ctx: BranchContext, visitId: string): Promise<number> {
+async function submitPending(tx: Tx, ctx: BranchContext, visitId: string, by: 'staff' | 'system' = 'staff'): Promise<number> {
   let n = 0;
   for (const o of await ordersOfVisit(ctx, visitId, tx)) {
     if (o.status !== 'PENDING_APPROVAL') continue;
-    const moved = await moveOrder(tx, ctx, o, 'SUBMITTED', 'staff');
+    const moved = await moveOrder(tx, ctx, o, 'SUBMITTED', by);
     await sendToKitchen(tx, ctx, { ...moved, items: o.items });
     n++;
   }
   return n;
 }
 
-export async function approveVisit(ctx: BranchContext, visitId: string): Promise<{ orders: number }> {
+/**
+ * A waiting phone joins the open visit of its table (D-90): itself, its orders, what it asked for and its stamp
+ * card. The waiting visit ends. The caller holds the table lock. Returns how many orders went to the kitchen.
+ */
+async function joinOpenVisit(tx: Tx, ctx: BranchContext, waiting: VisitRow, seated: VisitRow, by: 'staff' | 'system'): Promise<number> {
+  const open = await lockVisit(tx, ctx, seated.id);
+  if (open.status === 'BILL_REQUESTED') await moveVisitStatus(tx, ctx, open, 'OPEN');
+  await moveOrdersToVisit(tx, ctx, waiting.id, open.id);
+  await moveGuests(tx, ctx, waiting.id, open.id);
+  await moveRequestsToVisit(tx, ctx, waiting.id, open.id);
+  const member = await memberOfVisit(ctx, waiting.id, tx);
+  if (member && !(await memberOfVisit(ctx, open.id, tx))) await linkVisit(tx, ctx, open.id, member.id);
+  await moveVisitStatus(tx, ctx, waiting, 'CANCELLED', { reason: JOINED });
+  const orders = await submitPending(tx, ctx, open.id, by);
+  await touchVisit(tx, ctx, open.id);
+  await emit(tx, ctx, 'visit.decided', { visitId: waiting.id });
+  await signal(tx, ctx, ['tables', 'service', 'orders'], 'visit', open.id);
+  return orders;
+}
+
+/** Staff say yes to one phone. It opens the table, or joins the visit that is open there already (D-90). */
+export async function approveVisit(ctx: BranchContext, visitId: string): Promise<{ orders: number; visitId: string }> {
   return withTx(async (tx) => {
+    // The table first, as in placeOrder: two approvals at one table happen one after the other.
+    await lockTable(tx, ctx, (await getVisit(ctx, visitId, tx)).tableId);
     const visit = await lockVisit(tx, ctx, visitId);
-    if (visit.status === 'OPEN') return { orders: 0 }; // another waiter was faster
+    if (visit.status !== 'PENDING_APPROVAL') {
+      // Another waiter was faster with a yes. After a no there is nothing left to approve.
+      if (visit.closeReason !== JOINED && (visit.status === 'CANCELLED' || visit.status === 'CLOSED')) throw new AppError('ILLEGAL_TRANSITION', 'Already refused or expired');
+      return { orders: 0, visitId };
+    }
+    const seated = visit.kind === 'dine_in' ? await liveVisitAtTable(ctx, visit.tableId, tx) : null;
+    if (seated) {
+      if (orderingAllowed(seated.status, true) !== 'ok') throw new AppError('TABLE_BUSY', 'The last bill at this table is still open');
+      const orders = await joinOpenVisit(tx, ctx, visit, seated, 'staff');
+      await writeAudit(tx, ctx, { action: 'visit.approve', entityType: 'visit', entityId: seated.id, after: { joined: visitId } });
+      return { orders, visitId: seated.id };
+    }
     await moveVisitStatus(tx, ctx, visit, 'OPEN');
     const orders = await submitPending(tx, ctx, visitId);
     await writeAudit(tx, ctx, { action: 'visit.approve', entityType: 'visit', entityId: visitId });
     await emit(tx, ctx, 'visit.decided', { visitId });
     await signal(tx, ctx, ['tables', 'service'], 'visit', visitId);
-    return { orders };
+    return { orders, visitId };
   });
 }
 
-export async function rejectVisit(ctx: BranchContext, visitId: string, reason: string): Promise<void> {
+/**
+ * A phone at an open table types the code from the first phone (D-90). Knowing it is as good as the waiter's yes:
+ * the phone is in, and an order it had waiting goes to the kitchen.
+ */
+export async function joinWithCode(ctx: BranchContext, i: { tableId: string; deviceHash: string; locale: string; code: string }): Promise<{ visitId: string; orders: number }> {
+  await rateLimit('tableCodePerDevice', `${ctx.orgId}:${i.deviceHash}`);
+  await rateLimit('tableCodePerTable', i.tableId);
+  return withTx(async (tx) => {
+    await lockTable(tx, ctx, i.tableId);
+    if (await isDeviceBlocked(ctx, i.deviceHash, tx)) throw new AppError('GUEST_BLOCKED');
+    const seated = await liveVisitAtTable(ctx, i.tableId, tx);
+    if (!seated || seated.status === 'PAID') throw new AppError('VISIT_CLOSED');
+    if (await guestOf(ctx, seated.id, i.deviceHash, tx)) return { visitId: seated.id, orders: 0 };
+    if (!seated.joinCode || seated.joinCode !== i.code) throw new AppError('WRONG_CODE');
+    const { config } = await getConfigVersion(ctx, seated.configVersion, tx);
+    const waiting = await visitForPhone(ctx, { tableId: i.tableId, seated, deviceHash: i.deviceHash, anyPhone: false }, tx);
+    if (!waiting) {
+      await joinVisit(tx, ctx, seated.id, i.deviceHash, i.locale);
+      await signal(tx, ctx, 'tables', 'visit', seated.id);
+      return { visitId: seated.id, orders: 0 };
+    }
+    const state = orderingAllowed(seated.status, config.ordering.allowOrdersAfterBillRequested);
+    if (state !== 'ok') throw new AppError('ORDERING_CLOSED', state, { reason: state });
+    const orders = await joinOpenVisit(tx, ctx, await lockVisit(tx, ctx, waiting.id), seated, 'system');
+    return { visitId: seated.id, orders };
+  });
+}
+
+/** Staff say no to one phone. With `block` (nobody was at the table) that phone cannot order or call here for 12 hours (D-90). */
+export async function rejectVisit(ctx: BranchContext, visitId: string, reason: string, opts: { block?: boolean } = {}): Promise<void> {
   if (reason.trim().length < 3) throw new AppError('REASON_REQUIRED');
   await withTx(async (tx) => {
     const visit = await lockVisit(tx, ctx, visitId);
     await moveVisitStatus(tx, ctx, visit, 'CANCELLED', { reason });
     for (const o of await ordersOfVisit(ctx, visitId, tx)) if (o.status === 'PENDING_APPROVAL') await moveOrder(tx, ctx, o, 'REJECTED', 'staff', { reason });
-    await writeAudit(tx, ctx, { action: 'visit.reject', entityType: 'visit', entityId: visitId, reason });
+    const blocked = opts.block ? await blockGuestsOfVisit(tx, ctx, visitId) : 0;
+    await writeAudit(tx, ctx, { action: 'visit.reject', entityType: 'visit', entityId: visitId, reason, ...(blocked ? { after: { blockedPhones: blocked } } : {}) });
     await emit(tx, ctx, 'visit.decided', { visitId });
     await signal(tx, ctx, ['tables', 'orders', 'service'], 'visit', visitId);
   });

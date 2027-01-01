@@ -23,6 +23,12 @@
   "block": "Block phone",
   "unblock": "Unblock phone",
   "blocked": "Blocked",
+  "blockedPhones": "Blocked phones",
+  "blockedHint": "These phones cannot order or call a waiter here. A block ends by itself after 12 hours.",
+  "waitingNew": "New order to confirm",
+  "waitingJoin": "Another phone wants to join",
+  "reject": "Reject",
+  "tableCode": "Table code",
   "device": "Phone {n}",
   "seen": "last seen {time} ago",
   "details": "Orders and bill",
@@ -37,5 +43,5 @@
   "since": "{time}",
   "free": "Free",
   "open": "{n} open",
-  "taskType": { "serve_order": "Serve order", "service_request": "Guest request", "verify_payment": "Check payment", "approve_visit": "Approve table" }
+  "taskType": { "serve_order": "Serve order", "service_request": "Guest request", "verify_payment": "Check payment", "approve_visit": "Approve order" }
 }

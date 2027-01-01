@@ -490,7 +490,7 @@ describe('guests', () => {
     for (const secret of [bVisit.id, bIds.order, bIds.bill, B.slug]) expect(mine.text).not.toContain(secret);
     expect(JSON.parse(mine.text).data.orders).toEqual([]);
     expect((await g(A.one.tokens[2], 'cancelOrder', { orderId: bIds.order })).status).toBe(409); // no visit here
-    expect((await g(A.one.tokens[1], 'cancelOrder', { orderId: bIds.order })).status).toBe(404);
+    expect((await g(A.one.tokens[1], 'cancelOrder', { orderId: bIds.order })).status).toBe(409); // open, but not for this phone (D-90)
     expect(
       (await g(A.one.tokens[2], 'claimPayment', { methodConfigId: bIds.paymentMethod, idempotencyKey: newKey() }))
         .status,
@@ -511,6 +511,26 @@ describe('guests', () => {
     });
     expect(foreignItem.status).toBe(409);
     expect(foreignItem.text).toContain('NOT_ON_MENU');
+  });
+
+  it('a phone that scans an open table sees nothing of it and cannot act in it until it is let in', async () => {
+    jar().set('guest_device', newDevice());
+    const open = (await resolveGuest(A.one.tokens[1], 'pop2')).visit!;
+    const [order] = await rawSql()`select id from orders where session_id = ${open.id}`;
+    const seen = await g(A.one.tokens[1], 'state');
+    expect(seen.status).toBe(200);
+    for (const secret of [open.id, order.id]) expect(seen.text).not.toContain(secret);
+    expect(JSON.parse(seen.text).data).toMatchObject({ visit: null, orders: [], bill: null, tableCode: null, canJoin: true });
+    expect((await g(A.one.tokens[1], 'cancelOrder', { orderId: order.id })).status).toBe(409);
+    expect((await g(A.one.tokens[1], 'requestBill', {})).status).toBe(409);
+    const wrong = String((Number(open.joinCode) + 1) % 10_000).padStart(4, '0');
+    expect((await g(A.one.tokens[1], 'join', { code: wrong })).text).toContain('WRONG_CODE');
+    // The code of one table opens no other table.
+    expect((await g(A.one.tokens[2], 'join', { code: open.joinCode })).status).toBe(409);
+    expect((await g(A.one.tokens[1], 'join', { code: open.joinCode })).status).toBe(200);
+    expect(JSON.parse((await g(A.one.tokens[1], 'state')).text).data.orders).toHaveLength(1);
+    // Let in at this table, it still cannot touch an order of another restaurant.
+    expect((await g(A.one.tokens[1], 'cancelOrder', { orderId: bIds.order })).status).toBe(404);
   });
 
   it('unknown, guessed and revoked tokens look the same and reveal nothing', async () => {
@@ -727,7 +747,8 @@ describe('realtime, suspension, flags, demo', () => {
     expect(write.status).toBe(403);
     expect(write.text).toContain('ORG_SUSPENDED');
     await setOrgStatus(founder, A.id, 'active', 'paid');
-    expect((await place(A.two)).order.status).toBe('SUBMITTED');
+    // Another phone's visit is open at this table, so this new one waits for a yes (D-90): the order itself is in.
+    expect((await place(A.two)).order.status).toBe('PENDING_APPROVAL');
   });
 
   it('a disabled module returns MODULE_DISABLED for that branch only; kill switches are per restaurant', async () => {
