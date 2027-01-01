@@ -31,11 +31,16 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - Founder console: a country column, "Country and currency" on each restaurant (changeable until its first order), and plan prices per currency (Plans, "Prices in"). **No prices abroad are filled in**: a restaurant there sees "Ask us".
 - Pakistani restaurants and the Demo Café are unchanged: same defaults (tested), same amounts in every older test.
 - Fixed on the way, older than this work: four features had no name on the plan and Features screens (takeaway, deals, loyalty, stock). A test now checks that every feature has one.
-- Migration `0030_country_currency.sql` only adds columns. **Not on the live database yet, nothing pushed.**
+- **Live since 2027-01-01** (founder: "put that live"): backup `2027-01-01T10-03-26` (98 tables, 44,225 rows, not restore-tested), migration 0030, then commit 7a34d0e. Checked afterwards, reading only: public and login pages answer, the Demo Café's guest page is in rupees, all 6 restaurants are PK/PKR, no runtime errors.
 - Checks (2027-01-01): typecheck, lint, boundaries, unit 140, integration 144, isolation 203 pass. End to end on a local production build: golden path 1, flows 18 (one new: a London restaurant from invitation to a bill paid in pounds), screens 11 in both languages, all pass. Integration and isolation ran before the last text and label fixes; one line (small numbers on a chart's scale) came after the browser runs and is covered by a unit test only.
 - Seen in pictures, local build: London, Perth and Dubai restaurants, guest, cashier, owner and founder screens, sign-up in English and Urdu, receipts. 75 staff and owner screens searched for rupee or Pakistani wording: none.
 
-**Exact next step:** if the founder says yes: `pnpm db:backup --production`, `pnpm db:migrate --production`, then push (that order: the new code needs the new columns). Then the founder types the plan prices abroad in Plans. Still open from before: `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+**Open question to the founder (2027-01-01):** which first, (1) table protection or (2) a restaurant's own web address. Neither is built.
+
+1. *Table protection.* A table has one shared visit, so a joke order sent from a photo of the QR lands on the real guest's screen, and one tap on Approve sends both orders to the kitchen (`tests/integration/ordering.test.ts`, "two phones ordering at once share one visit"). After approval any phone with the link can order, see the bill and see the Wi-Fi password. Proposal: an unapproved order never occupies the table (one approval card per phone); once a table is open, a new phone needs a short code shown on the first phone or a waiter's yes; refusing with "nobody at the table" blocks that phone; optional distance hint for the waiter.
+2. *Own web address.* `order.theirsite.com` for the guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website. Guest links already work on any host (the request check compares with the request's own host). Needs the domain added in Vercel and one DNS record at the restaurant.
+
+**Exact next step:** build what the founder picks. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2027-01-01: international look, trials by invitation (D-88)
 
