@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { CURRENCIES, sizedFor, type CurrencyCode } from '@/core/money';
+
 /** Branch workflow config (§9, Appendix A). Safe in the browser. */
 export const REQUEST_TYPES = ['call_waiter', 'water', 'cutlery', 'napkins', 'bill', 'help', 'cancel_item'] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
@@ -122,7 +124,7 @@ export const branchConfigSchema = z.strictObject({
   /** Stamp card or points by phone number (D-59, D-79). Money in paisa. */
   loyalty: z.strictObject({
     enabled: z.boolean(),
-    /** Stamps: one per paid visit. Points: one for every `rupeesPerPoint` rupees on a paid bill. */
+    /** Stamps: one per paid visit. Points: one for every `rupeesPerPoint` rupees (pounds, dollars…) on a paid bill. */
     mode: z.enum(['stamps', 'points']),
     rupeesPerPoint: z.number().int().min(1).max(10_000),
     pointsForReward: z.number().int().min(10).max(100_000),
@@ -271,6 +273,30 @@ export const DEFAULT_BRANCH_CONFIG: BranchConfig = {
   hours: {},
 };
 
+/**
+ * The same defaults for a restaurant somewhere else (D-89): its time zone, amounts of the same weight in its money,
+ * no rounding away of pence and cents, and a guest menu in English only (Urdu is one switch away).
+ */
+export function defaultBranchConfig({ currency, timeZone }: { currency: CurrencyCode; timeZone: string }): BranchConfig {
+  const d = structuredClone(DEFAULT_BRANCH_CONFIG);
+  d.businessDay.timezone = timeZone;
+  if (currency === 'PKR') return d;
+  d.guestApp.languages = ['en'];
+  d.billing.rounding = 'none';
+  d.loyalty.rupeesPerPoint = CURRENCIES[currency].step / 100;
+  d.loyalty.minBillPaisa = sizedFor(d.loyalty.minBillPaisa, currency);
+  d.loyalty.rewardPaisa = sizedFor(d.loyalty.rewardPaisa, currency);
+  d.welcomeOffer.rewardPaisa = sizedFor(d.welcomeOffer.rewardPaisa, currency);
+  return d;
+}
+
+/** Takes over the new defaults wherever a branch still had the old ones; whatever somebody chose stays. */
+export function moveDefaults<T>(value: T, from: T, to: T): T {
+  if (isObject(value) && isObject(from) && isObject(to))
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k in from && k in to ? moveDefaults(v, from[k], to[k]) : v])) as T;
+  return JSON.stringify(value) === JSON.stringify(from) ? to : value;
+}
+
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -278,7 +304,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
  * Reads whatever is stored. Every missing or invalid field falls back to its own default,
  * so one bad value never costs a branch the rest of its settings (§9, §3.2 failure isolation).
  */
-export function readBranchConfig(raw: unknown): { config: BranchConfig; problems: string[] } {
+export function readBranchConfig(raw: unknown, fallback: BranchConfig = DEFAULT_BRANCH_CONFIG): { config: BranchConfig; problems: string[] } {
   const problems: string[] = [];
   const walk = (schema: z.ZodType, defaults: unknown, value: unknown, path: string): unknown => {
     if (schema instanceof z.ZodObject && isObject(defaults)) {
@@ -297,7 +323,7 @@ export function readBranchConfig(raw: unknown): { config: BranchConfig; problems
     problems.push(path);
     return structuredClone(defaults);
   };
-  const config = walk(branchConfigSchema, DEFAULT_BRANCH_CONFIG, raw, '') as BranchConfig;
+  const config = walk(branchConfigSchema, fallback, raw, '') as BranchConfig;
   return { config, problems };
 }
 

@@ -1,18 +1,5 @@
 /** Loyalty stamps or points (D-59, D-79). Safe in the browser. */
 
-/**
- * Pakistani mobile numbers in any common spelling (0300-1234567, +92 300 1234567, 0092…, 92300…) become
- * +923001234567. Anything else is refused: the card is keyed on the number, so two spellings must match.
- */
-export function normalisePhone(raw: string): string | null {
-  let n = raw.replace(/[\s\-().]/g, '');
-  if (!/^\+?\d+$/.test(n)) return null;
-  n = n.replace(/^\+/, '').replace(/^00/, '');
-  if (n.startsWith('92')) n = n.slice(2);
-  else if (n.startsWith('0')) n = n.slice(1);
-  return /^3\d{9}$/.test(n) ? `+92${n}` : null;
-}
-
 export interface LoyaltyRules {
   mode?: 'stamps' | 'points';
   stampsForReward: number;

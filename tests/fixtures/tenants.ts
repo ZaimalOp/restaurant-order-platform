@@ -1,7 +1,9 @@
 import { createLocalSession } from '@/core/auth/provider';
 import type { RoleKey } from '@/core/auth/permissions';
 import { rawSql, withTx } from '@/core/db';
+import { sizedFor } from '@/core/money';
 import { dispatchOutbox } from '@/core/outbox';
+import type { CountryCode } from '@/core/region';
 import { requireBranch, type BranchContext, type TenantContext } from '@/core/tenant';
 import { listTables } from '@/modules/floor';
 import { createStaff, memberWithRole, type NewStaff } from '@/modules/identity';
@@ -34,37 +36,39 @@ export interface TestOrg {
   orgCtx(role?: RoleKey): Promise<TenantContext>;
 }
 
+/** Prices are written in rupees; a restaurant abroad gets them at the same weight in its own money. */
 async function buildMenu(ctx: BranchContext): Promise<TestBranch['item']> {
+  const price = (rupeePaisa: number) => sizedFor(rupeePaisa, ctx.org.currency);
   const drinks = await saveCategory(ctx, { nameEn: 'Drinks', nameUr: 'مشروبات', sortOrder: 1 });
   const food = await saveCategory(ctx, { nameEn: 'Burgers', sortOrder: 2 });
   const sugar = await saveGroup(ctx, { nameEn: 'Sugar', minSelect: 0, maxSelect: 1, required: false, options: [{ nameEn: 'No sugar', priceDeltaPaisa: 0 }, { nameEn: 'Extra sugar', priceDeltaPaisa: 0 }] });
-  const extra = await saveGroup(ctx, { nameEn: 'Extras', minSelect: 0, maxSelect: 2, required: false, options: [{ nameEn: 'Cheese', priceDeltaPaisa: 10_000 }, { nameEn: 'Egg', priceDeltaPaisa: 8_000 }] });
-  const chai = await saveItem(ctx, { categoryId: drinks.id, nameEn: 'Doodh Patti', nameUr: 'دودھ پتی', basePricePaisa: 25_000, aliases: ['chai', 'tea'], modifierGroupIds: [sugar.id], variants: [], isVegetarian: true });
+  const extra = await saveGroup(ctx, { nameEn: 'Extras', minSelect: 0, maxSelect: 2, required: false, options: [{ nameEn: 'Cheese', priceDeltaPaisa: price(10_000) }, { nameEn: 'Egg', priceDeltaPaisa: price(8_000) }] });
+  const chai = await saveItem(ctx, { categoryId: drinks.id, nameEn: 'Doodh Patti', nameUr: 'دودھ پتی', basePricePaisa: price(25_000), aliases: ['chai', 'tea'], modifierGroupIds: [sugar.id], variants: [], isVegetarian: true });
   const shake = await saveItem(ctx, {
     categoryId: drinks.id,
     nameEn: 'Mango Shake',
-    basePricePaisa: 55_000,
+    basePricePaisa: price(55_000),
     variants: [
-      { nameEn: 'Regular', pricePaisa: 55_000, isDefault: true },
-      { nameEn: 'Large', pricePaisa: 70_000 },
+      { nameEn: 'Regular', pricePaisa: price(55_000), isDefault: true },
+      { nameEn: 'Large', pricePaisa: price(70_000) },
     ],
     modifierGroupIds: [],
   });
-  const burger = await saveItem(ctx, { categoryId: food.id, nameEn: 'Zinger Burger', basePricePaisa: 89_000, spiceLevel: 2, modifierGroupIds: [extra.id], variants: [] });
-  const fries = await saveItem(ctx, { categoryId: food.id, nameEn: 'Fries', basePricePaisa: 35_000, variants: [], modifierGroupIds: [] });
+  const burger = await saveItem(ctx, { categoryId: food.id, nameEn: 'Zinger Burger', basePricePaisa: price(89_000), spiceLevel: 2, modifierGroupIds: [extra.id], variants: [] });
+  const fries = await saveItem(ctx, { categoryId: food.id, nameEn: 'Fries', basePricePaisa: price(35_000), variants: [], modifierGroupIds: [] });
   return { chai: chai.id, shake: shake.id, burger: burger.id, fries: fries.id };
 }
 
 const ROLES: RoleKey[] = ['branch_manager', 'cashier', 'waiter', 'kitchen', 'kitchen_device'];
 
 /** Two branches, a published menu with two stations, tables, and one person per role in each branch. */
-export async function makeOrg(opts: { isDemo?: boolean; plan?: string; config?: ConfigPatch; oneBranch?: boolean } = {}): Promise<TestOrg> {
+export async function makeOrg(opts: { isDemo?: boolean; plan?: string; config?: ConfigPatch; oneBranch?: boolean; country?: CountryCode; timeZone?: string } = {}): Promise<TestOrg> {
   await seedPlans();
   const n = ++seq;
   const slug = `org-${process.pid.toString(36)}-${Date.now().toString(36)}-${n}`.slice(0, 38).replace(/-$/, '0');
   const { org } = await createRestaurant(FOUNDER, META, {
-    org: { slug, name: `Test ${n}`, planCode: opts.plan ?? 'demo', isDemo: opts.isDemo ?? false, status: 'active' },
-    branch: { slug: 'one', name: 'One', configPatch: opts.config },
+    org: { slug, name: `Test ${n}`, planCode: opts.plan ?? 'demo', isDemo: opts.isDemo ?? false, status: 'active', country: opts.country },
+    branch: { slug: 'one', name: 'One', timeZone: opts.timeZone, configPatch: opts.config },
     owner: { displayName: 'Owner', email: `owner-${slug}@test.local`, password: 'password-1' },
     areas: [{ nameEn: 'Ground', prefix: '', from: 1, count: 4, seats: 4 }],
   });

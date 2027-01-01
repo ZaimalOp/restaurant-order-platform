@@ -24,17 +24,28 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
+## 2027-01-01 (later): every restaurant in its own currency and time zone (D-89)
+
+- Twelve countries: Pakistan, United Kingdom, Ireland, United States, Canada, Australia, New Zealand, UAE, Qatar, Saudi Arabia, Malaysia, Singapore. Choosing the country (create wizard, trial, or the owner's own sign-up form, which starts with the country of their device) sets the currency; branches pick one of that country's time zones.
+- In the restaurant's money and on the branch's clock: guest menu, cart, bill, receipt, assistant, cashier, back office, reports, CSV files, daily summary, loyalty, starter menu, settings. Stamp cards read mobile numbers by country. JazzCash and Easypaisa stay in Pakistan.
+- Founder console: a country column, "Country and currency" on each restaurant (changeable until its first order), and plan prices per currency (Plans, "Prices in"). **No prices abroad are filled in**: a restaurant there sees "Ask us".
+- Pakistani restaurants and the Demo Café are unchanged: same defaults (tested), same amounts in every older test.
+- Fixed on the way, older than this work: four features had no name on the plan and Features screens (takeaway, deals, loyalty, stock). A test now checks that every feature has one.
+- Migration `0030_country_currency.sql` only adds columns. **Not on the live database yet, nothing pushed.**
+- Checks (2027-01-01): typecheck, lint, boundaries, unit 140, integration 144, isolation 203 pass. End to end on a local production build: golden path 1, flows 18 (one new: a London restaurant from invitation to a bill paid in pounds), screens 11 in both languages, all pass. Integration and isolation ran before the last text and label fixes; one line (small numbers on a chart's scale) came after the browser runs and is covered by a unit test only.
+- Seen in pictures, local build: London, Perth and Dubai restaurants, guest, cashier, owner and founder screens, sign-up in English and Urdu, receipts. 75 staff and owner screens searched for rupee or Pakistani wording: none.
+
+**Exact next step:** if the founder says yes: `pnpm db:backup --production`, `pnpm db:migrate --production`, then push (that order: the new code needs the new columns). Then the founder types the plan prices abroad in Plans. Still open from before: `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+
 ## 2027-01-01: international look, trials by invitation (D-88)
 
 - Website: burgers, fries, shakes, pasta and cakes instead of chai and desi dishes; no "Lahore" or rupee wording in the selling text; new product pictures from the Demo Café (`pnpm test:e2e --project=shots`). The Demo Café's menu opens with burgers and keeps every Pakistani dish.
 - "Start free" is gone. The website and login page say "Book a demo" (WhatsApp). `/app/signup` opens only with an invitation: founder console, Restaurants, "Invite to a trial" (one email, 14 days, one restaurant).
 - Pitch deck and `docs/PITCH_CHECKLIST.md` say the same.
-- Selling abroad is **not possible yet**: the product is rupees only and partly on Pakistan time (`docs/KNOWN_LIMITATIONS.md`, "Added 2027-01-01").
+- Selling abroad became possible the same day: see D-89 above.
 - Fixed on the way, both only in Urdu on phones and both older than this change: the sign-up form was pushed out of sight by its hidden anti-bot field; and once a guest had called a waiter, the page became 40 px too wide and dishes could no longer be added (the button's shine effect). Each has a test now.
 - Checks (2027-01-01): typecheck, lint, boundaries, unit 113, integration 134, isolation 203 pass. End to end on the final build: golden path 1, flows 17, guest and new screens in both languages 5, all pass. The staff, owner and platform screens (6) passed on the build just before the last one-line fix to the guest page and were not repeated after it.
 - Live (commit 39088b7): home in both languages, login, the locked sign-up page and the new pictures checked; no runtime errors. The live Demo Café was rebuilt with the new menu order. Not checked live: making an invitation in the founder console (it needs the founder's login; tested in a browser on the local build).
-
-**Exact next step:** currency and time zone per restaurant (guest menu, bills, receipts, reports, plans), if the founder says yes. Founder: `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2026-12-04: two logins, pitch deck
 

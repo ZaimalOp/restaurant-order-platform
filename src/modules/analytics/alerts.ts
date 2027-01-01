@@ -2,6 +2,7 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 
 import { db, type Conn } from '@/core/db';
+import { sizedFor } from '@/core/money';
 import type { BranchContext } from '@/core/tenant';
 import { addDays, businessDayRange, clock, hhmmToMinutes } from '@/core/time';
 import { priceRises } from './prices';
@@ -121,6 +122,8 @@ export async function alertsFor(
     ]);
 
   const out: Alert[] = [];
+  // Levels are set in rupees and weigh the same everywhere: Rs 2,000 is £20 (D-89).
+  const level = (rupeePaisa: number) => sizedFor(rupeePaisa, ctx.org.currency);
   const sum = (rows: { amount: unknown }[]) => rows.reduce((s, r) => s + num(r.amount), 0);
   const salesPaisa = num(sales[0]?.total);
 
@@ -141,7 +144,7 @@ export async function alertsFor(
     const amount = sum(voids);
     out.push({
       kind: 'void',
-      severity: voids.length >= 3 || amount >= 1_000_000 ? 'warning' : 'info',
+      severity: voids.length >= 3 || amount >= level(1_000_000) ? 'warning' : 'info',
       count: voids.length,
       amountPaisa: amount,
       usualPaisa: null,
@@ -152,7 +155,7 @@ export async function alertsFor(
   if (discounts.length) {
     const amount = sum(discounts);
     const usual = Math.round((num(discountBase[0]?.total) / 28) * days);
-    const unusual = amount >= 100_000 && (amount > 2 * usual || (salesPaisa > 0 && amount * 100 > salesPaisa * 5));
+    const unusual = amount >= level(100_000) && (amount > 2 * usual || (salesPaisa > 0 && amount * 100 > salesPaisa * 5));
     out.push({
       kind: 'discount',
       severity: unusual ? 'warning' : 'info',
@@ -177,7 +180,7 @@ export async function alertsFor(
     const amount = sum(cooked);
     out.push({
       kind: 'cancel_cooked',
-      severity: cooked.length >= 3 || amount >= 200_000 ? 'warning' : 'info',
+      severity: cooked.length >= 3 || amount >= level(200_000) ? 'warning' : 'info',
       count: cooked.length,
       amountPaisa: amount,
       usualPaisa: null,
@@ -190,7 +193,7 @@ export async function alertsFor(
     const share = num(used[0]?.total);
     out.push({
       kind: 'stock_missing',
-      severity: missing >= 200_000 || (share > 0 && missing * 100 > share * 2) ? 'warning' : 'info',
+      severity: missing >= level(200_000) || (share > 0 && missing * 100 > share * 2) ? 'warning' : 'info',
       count: counts.length,
       amountPaisa: missing,
       usualPaisa: null,
@@ -200,7 +203,7 @@ export async function alertsFor(
   }
   const wasted = num(waste[0]?.total);
   const usualWaste = Math.round((num(wasteBase[0]?.total) / 28) * days);
-  if (wasted >= 100_000 && wasted > 2 * usualWaste)
+  if (wasted >= level(100_000) && wasted > 2 * usualWaste)
     out.push({
       kind: 'waste_spike',
       severity: 'warning',

@@ -45,6 +45,7 @@ const g = (soldOut: string[] = []): Grounding =>
     soldOut: new Set(soldOut),
     faq: [],
     allowCart: true,
+    currency: 'PKR',
   }) as unknown as Grounding;
 
 const shown = (r: ReturnType<typeof mockAnswer>) => (r.toolCalls.find((c) => c.name === 'show_items')?.input as { itemIds: string[] } | undefined)?.itemIds ?? [];

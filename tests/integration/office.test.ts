@@ -371,7 +371,7 @@ describe('things to check and the morning summary (D-71)', () => {
     const d = await dailyDigest(manager, today);
     expect(d).toMatchObject({ bills: 1, salesPaisa: bill.totalPaisa - bill.taxPaisa });
     expect(d.topDishes[0].quantity).toBe(2);
-    const text = await digestText(d, { restaurant: 'Test', branch: 'Main', product: 'QRServing' });
+    const text = await digestText(d, { restaurant: 'Test', branch: 'Main', product: 'QRServing', currency: 'PKR' });
     // Money is written with a non-breaking space after "Rs", so the line never splits between them.
     expect(text.push).toMatch(/^Sales Rs\s[\d,]+, food cost \d+%/);
     expect(text.push).toContain(', 1 bill');

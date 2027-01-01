@@ -1,12 +1,12 @@
 'use client';
 
 import { AlertOctagon, AlertTriangle, Info, ShieldCheck, type LucideIcon } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 
 import { Card, cn } from '@/components/ui';
 import type { Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
-import { formatPaisa } from '@/core/money';
+import { useRoundMoney } from '@/core/region/client';
 
 export type Alert = Json<StaffOutput<'office.alerts'>>['alerts'][number];
 
@@ -18,9 +18,8 @@ const LOOK: Record<Alert['severity'], { icon: LucideIcon; box: string; text: str
 
 /** Things to check (D-71), most serious first. Words, a severity label and an icon: never colour alone. */
 export function AlertList({ alerts, compact }: { alerts: Alert[]; compact?: boolean }) {
+  const money = useRoundMoney();
   const t = useTranslations('office.alerts');
-  const locale = useLocale();
-  const money = (p: number) => formatPaisa(Math.round(p / 100) * 100, locale);
   if (!alerts.length)
     return (
       <p className="flex items-center gap-2 rounded-xl bg-s-ready-soft px-4 py-3 font-medium text-s-ready">

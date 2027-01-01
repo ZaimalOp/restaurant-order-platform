@@ -59,7 +59,7 @@
     "cash": "نقد",
     "bank": "بینک ٹرانسفر",
     "card": "کارڈ",
-    "wallet": "جاز کیش / ایزی پیسہ",
+    "wallet": "{country, select, PK {جاز کیش / ایزی پیسہ} other {موبائل والیٹ}}",
     "cheque": "چیک"
   },
   "wasteReason": {

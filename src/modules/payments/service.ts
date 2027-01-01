@@ -103,7 +103,7 @@ export async function createAttempt(tx: Tx, ctx: TenantContext, i: NewAttempt): 
   if (existing) return { attempt: existing, created: false };
   const [row] = await tx
     .insert(paymentAttempts)
-    .values({ ...i, orgId: b.orgId, branchId: b.branchId, createdAt: clock.now() })
+    .values({ ...i, orgId: b.orgId, branchId: b.branchId, currency: b.org.currency, createdAt: clock.now() })
     .returning();
   await record(tx, ctx, row.id, null, 'CREATED');
   return { attempt: row, created: true };

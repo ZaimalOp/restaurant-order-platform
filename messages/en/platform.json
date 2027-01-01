@@ -47,7 +47,8 @@
     "problem": "Needs a look",
     "never": "No orders yet",
     "demo": "Demo",
-    "empty": "No restaurants yet"
+    "empty": "No restaurants yet",
+    "country": "Country"
   },
   "status": {
     "trial": "Trial",
@@ -81,7 +82,7 @@
       "monthly": "Monthly fee",
       "other": "Other"
     },
-    "amount": "Amount (Rs)",
+    "amount": "Amount ({currency})",
     "method": "How it was paid",
     "reference": "Reference",
     "receivedAt": "Received on",
@@ -111,7 +112,12 @@
     "exportHint": "One file with everything this restaurant owns. Needed before deleting.",
     "delete": "Delete for ever",
     "deleteHint": "Only a cancelled restaurant that was exported in the last 7 days. Type {code} to confirm.",
-    "deleted": "Restaurant deleted"
+    "deleted": "Restaurant deleted",
+    "region": "Country and currency",
+    "regionHint": "Change these before the first order. Menu prices keep their numbers, so check them after a change.",
+    "regionLocked": "Fixed: this restaurant already has orders in {currency}.",
+    "regionDemo": "The demo restaurant always stays as it is.",
+    "noPrice": "This plan has no price in {currency} yet. Set one under Plans."
   },
   "wizard": {
     "title": "Create restaurant",
@@ -204,20 +210,23 @@
     "new": "New plan",
     "code": "Code",
     "name": "Name",
-    "setup": "Set-up fee (Rs)",
-    "monthly": "Monthly fee (Rs)",
+    "setup": "Set-up fee ({currency})",
+    "monthly": "Monthly fee ({currency})",
     "active": "Offered to new restaurants",
     "features": "Features",
     "limits": "Limits",
     "perMonth": "{amount} a month",
-    "branchFee": "Each extra branch, a month (Rs)",
+    "branchFee": "Each extra branch, a month ({currency})",
     "branchFeeHint": "Charged for each branch beyond those included. With no monthly fee, it is the price per branch.",
     "includedBranches": "Branches included in the monthly fee",
     "setupPerBranch": "Set-up fee is per branch",
     "perBranchMonth": "{amount} per branch a month",
     "perMonthPlusBranch": "{amount} a month + {branch} per extra branch",
     "setupOnce": "set-up {amount}",
-    "setupEachBranch": "set-up {amount} per branch"
+    "setupEachBranch": "set-up {amount} per branch",
+    "pricesIn": "Prices in",
+    "pricesInHint": "Each currency has its own prices. Leave all three empty and restaurants there see “Ask us”.",
+    "onRequest": "No price set"
   },
   "system": {
     "title": "System",

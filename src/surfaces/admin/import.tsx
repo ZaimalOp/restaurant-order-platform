@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircle2, FileScan } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -9,7 +9,7 @@ import { Button, Card, cn, EmptyState, ErrorNote, Input, MoneyField, PageHeader,
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
-import { formatDateTime } from '@/core/i18n/dates';
+import { useCurrencyLabel, useDates } from '@/core/region/client';
 import { UploadButton } from './upload';
 
 type Job = Json<StaffOutput<'import.get'>>;
@@ -18,8 +18,8 @@ const TONE: Record<string, Tone> = { uploaded: 'hold', extracting: 'prep', revie
 
 /** Photos of a printed menu become a draft menu. A person checks every line first (§13.9). */
 export function ImportAdmin({ onApplied }: { onApplied?: () => void }) {
+  const dates = useDates();
   const t = useTranslations('admin.import');
-  const locale = useLocale();
   const errText = useErrorText();
   const [jobId, setJob] = useState<string | null>(null);
   const start = useStaffCommand('import.start', { invalidate: ['import.list'] });
@@ -54,7 +54,7 @@ export function ImportAdmin({ onApplied }: { onApplied?: () => void }) {
                 {list.data.map((j) => (
                   <li key={j.id}>
                     <button type="button" onClick={() => setJob(j.id)} className="press flex min-h-12 w-full items-center justify-between gap-3 text-start">
-                      <span className="tnum">{formatDateTime(j.createdAt, locale)}</span>
+                      <span className="tnum">{dates.dateTime(j.createdAt)}</span>
                       <Pill tone={TONE[j.status] ?? 'done'}>{t(`status.${j.status}`)}</Pill>
                     </button>
                   </li>
@@ -105,6 +105,7 @@ function Review({ jobId, onDone, onBack }: { jobId: string; onDone: () => void; 
 }
 
 function Grid({ job, onDone }: { job: Job; onDone: () => void }) {
+  const currency = useCurrencyLabel();
   const t = useTranslations('admin.import');
   const errText = useErrorText();
   const [rows, setRows] = useState<RowT[]>(job.rows);
@@ -145,7 +146,7 @@ function Grid({ job, onDone }: { job: Job; onDone: () => void }) {
         <table className="w-full min-w-[58rem] text-start">
           <thead>
             <tr className="border-b border-line text-sm text-muted">
-              {[t('include'), t('category'), t('nameEn'), t('nameUr'), t('price'), t('station')].map((h) => (
+              {[t('include'), t('category'), t('nameEn'), t('nameUr'), t('price', { currency }), t('station')].map((h) => (
                 <th key={h} scope="col" className="px-2 py-2 text-start font-semibold">
                   {h}
                 </th>
@@ -177,7 +178,7 @@ function Grid({ job, onDone }: { job: Job; onDone: () => void }) {
                       ))}
                     </div>
                   ) : (
-                    <MoneyField label={t('price')} value={r.pricePaisa} onValue={(p) => set(r.key, { pricePaisa: p })} className={cn('w-28 [&>label]:sr-only', low(r, 'price') && '[&_input]:border-s-prep [&_input]:bg-s-prep-soft')} />
+                    <MoneyField label={t('price', { currency })} value={r.pricePaisa} onValue={(p) => set(r.key, { pricePaisa: p })} className={cn('w-28 [&>label]:sr-only', low(r, 'price') && '[&_input]:border-s-prep [&_input]:bg-s-prep-soft')} />
                   )}
                 </td>
                 <td className="px-2 py-2">

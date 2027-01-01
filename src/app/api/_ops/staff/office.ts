@@ -141,6 +141,7 @@ export const officeOps = {
           restaurant: ctx.org.name,
           branch: ctx.branch.name,
           product: env().NEXT_PUBLIC_PRODUCT_NAME,
+          currency: ctx.org.currency,
         }),
         // Which ways out this site has (D-70, D-76): the screen says when one still needs setting up.
         channels: { email: canSendEmail(), whatsapp: canSendWhatsApp() },

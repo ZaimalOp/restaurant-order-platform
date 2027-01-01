@@ -90,6 +90,13 @@ The first prints your founder password once. The second prints the demo staff lo
 - A QR is copied or photographed: Tables and QR → **Replace QR**, print the new one.
 - A leaked secret: make a new one in Supabase or Vercel, redeploy. A new `CRON_SECRET` also needs `pnpm cloud:setup`.
 
+## A restaurant outside Pakistan (D-89)
+
+1. Founder console, **Plans**: choose the currency under "Prices in" and type the three prices. Without them the restaurant sees "Ask us" instead of a price.
+2. Make the restaurant as usual (create wizard, or "Invite to a trial"). Choose its **country**; the currency follows. Where a country has several time zones, choose the one of that branch.
+3. Chosen wrongly? Founder console, the restaurant, **Country and currency**: possible until its first order. Check the menu prices afterwards, their numbers stay the same.
+4. Set its tax in Admin, Taxes. The product has no ready-made tax rates for any country.
+
 ## A restaurant leaves
 `/platform` → restaurant → **Export all data** → give them the file → status **Cancelled** → within 7 days of an export, **Delete for ever** by typing its code.
 

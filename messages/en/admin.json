@@ -58,7 +58,7 @@
       "photoHint": "JPEG, PNG, WebP, HEIC or AVIF. Location data is removed.",
       "removePhoto": "Remove photo",
       "category": "Category",
-      "price": "Price (Rs)",
+      "price": "Price ({currency})",
       "priceFromSizes": "Guests see the size prices below.",
       "descriptionEn": "Description in English",
       "descriptionUr": "Description in Urdu",
@@ -79,7 +79,7 @@
       "optionGroups": "Options and extras",
       "noGroups": "No option groups yet",
       "here": "In this branch only",
-      "herePrice": "Different price here (Rs)",
+      "herePrice": "Different price here ({currency})",
       "herePriceHint": "Leave empty to use the normal price.",
       "hide": "Hide in this branch",
       "archive": "Remove item",
@@ -99,7 +99,7 @@
       "max": "At most",
       "options": "Choices",
       "addOption": "Add choice",
-      "extra": "Extra (Rs)",
+      "extra": "Extra ({currency})",
       "summary": "{n, plural, one {# choice} other {# choices}}",
       "archive": "Remove group",
       "archiveBody": "Items using it will lose these choices after you publish."
@@ -279,8 +279,8 @@
       "feedback_alertAtOrBelow": "Tell staff when a guest rates",
       "loyalty_enabled": "Stamp card by phone number",
       "loyalty_stampsForReward": "Stamps for a reward",
-      "loyalty_minBillPaisa": "Smallest bill that earns a stamp",
-      "loyalty_rewardPaisa": "Reward (amount off)",
+      "loyalty_minBillPaisa": "Smallest bill that earns a stamp ({currency})",
+      "loyalty_rewardPaisa": "Reward: amount off ({currency})",
       "takeaway_enabled": "Takeaway orders",
       "takeaway_orderAhead": "Let guests choose a pickup time",
       "takeaway_leadMinutes": "Earliest pickup",
@@ -289,7 +289,7 @@
       "inventory_autoSoldOut": "Sold out at zero",
       "guestApp_games": "Games while guests wait",
       "loyalty_mode": "How guests collect",
-      "loyalty_rupeesPerPoint": "Rupees for one point",
+      "loyalty_rupeesPerPoint": "Spend for one point ({currency})",
       "loyalty_pointsForReward": "Points for a reward",
       "wifi_enabled": "Show the Wi-Fi to guests",
       "wifi_network": "Network name",
@@ -297,8 +297,8 @@
       "welcomeOffer_enabled": "Offer a reward for signing up",
       "welcomeOffer_titleEn": "What the offer is (English)",
       "welcomeOffer_titleUr": "What the offer is (Urdu)",
-      "welcomeOffer_rewardPaisa": "Most it takes off the bill",
-      "welcomeOffer_minBillPaisa": "Smallest bill it works on",
+      "welcomeOffer_rewardPaisa": "Most it takes off the bill ({currency})",
+      "welcomeOffer_minBillPaisa": "Smallest bill it works on ({currency})",
       "welcomeOffer_validDays": "Days the code works",
       "foodSafety_enabled": "Daily food safety checks"
     },
@@ -316,7 +316,7 @@
       "feedback_reviewUrl": "Your Google review link (from Google Business Profile, \"Ask for reviews\"). Every guest who rates the visit sees it, whatever the stars: Google does not allow asking only happy guests. Leave empty to hide it.",
       "feedback_alertAtOrBelow": "A low rating while the guest is still at the table becomes a task in the waiter app, so someone can put it right before they leave.",
       "loyalty_enabled": "Guests give their mobile number on the bill screen, or the cashier adds it. One stamp per paid visit; the cashier gives the reward. The number is stored only in a form that cannot be read back.",
-      "loyalty_minBillPaisa": "Rs 0 means every paid visit earns a stamp.",
+      "loyalty_minBillPaisa": "0 means every paid visit earns a stamp.",
       "loyalty_rewardPaisa": "Taken off the bill when the cashier uses the reward. It does not count against the cashier's discount limit.",
       "takeaway_enabled": "From the takeaway QR or link. New takeaway orders follow the same approval rule as tables.",
       "takeaway_leadMinutes": "For an order placed now.",
@@ -324,7 +324,7 @@
       "inventory_autoSoldOut": "When an ingredient runs out, the dishes that need it are marked sold out. Mark them available again after a delivery.",
       "guestApp_games": "Three small games on the order screen: memory cards, noughts and crosses, and catch the food. Nothing is saved or shared.",
       "loyalty_mode": "Stamps: one per paid visit. Points: more for bigger bills.",
-      "loyalty_rupeesPerPoint": "100 means a Rs 2,450 bill earns 24 points.",
+      "loyalty_rupeesPerPoint": "{per} means a {bill} bill earns 24 points.",
       "wifi_enabled": "Guests see the network, the password and a code to join with the camera, only while they have a table open.",
       "welcomeOffer_enabled": "Guests give their name, mobile, email and birthday and get a code for their next visit. You can see everyone who signed up in Guests, to send them offers.",
       "welcomeOffer_titleEn": "For example: A free appetizer on your next visit.",
@@ -379,9 +379,9 @@
       },
       "billing_rounding": {
         "none": "No rounding",
-        "nearest_1": "Nearest Rs 1",
-        "nearest_5": "Nearest Rs 5",
-        "nearest_10": "Nearest Rs 10"
+        "nearest_1": "Nearest {amount}",
+        "nearest_5": "Nearest {amount}",
+        "nearest_10": "Nearest {amount}"
       },
       "feedback_alertAtOrBelow": {
         "0": "Never",
@@ -506,7 +506,7 @@
     "category": "Category",
     "nameEn": "English name",
     "nameUr": "Urdu name",
-    "price": "Price (Rs)",
+    "price": "Price ({currency})",
     "station": "Station",
     "duplicate": "Looks like “{name}”",
     "unsure": "Check",
@@ -634,7 +634,11 @@
       "analytics_reports": "Reports",
       "guest_feedback": "Guest feedback",
       "branches_multi": "More than one branch",
-      "notifications_external": "Messages outside the app"
+      "notifications_external": "Messages outside the app",
+      "ordering_takeaway": "Takeaway and order ahead",
+      "menu_deals": "Deals",
+      "loyalty_stamps": "Loyalty cards",
+      "inventory_stock": "Stock and recipes"
     },
     "brandingHint": "Make the guest menu, and if you like the staff screens, look like your restaurant.",
     "identity": "Name and logo",
@@ -678,7 +682,8 @@
     },
     "previewDish1": "Chicken karahi",
     "previewDish2": "Karak chai",
-    "previewCart": "View cart · 2 items"
+    "previewCart": "View cart · 2 items",
+    "feeOnRequest": "Ask us"
   },
   "deals": {
     "title": "Deals",
@@ -830,13 +835,13 @@
     },
     "taxes": {
       "title": "Set your sales tax",
-      "hint": "For example 16% in cash and 8% by card. You can say whether prices already include it.",
+      "hint": "{country, select, PK {For example 16% in cash and 8% by card.} other {Type the rate that applies where you are.}} You can say whether prices already include it.",
       "doneHint": "Tax is set.",
       "open": "Set tax"
     },
     "payments": {
       "title": "Add your payment QR or online payments",
-      "hint": "Cash and card at the counter work already. Add your bank or JazzCash QR so guests can pay from the table.",
+      "hint": "Cash and card at the counter work already. Add your bank or {country, select, PK {JazzCash} other {wallet}} QR so guests can pay from the table.",
       "doneHint": "{n, plural, one {# way to pay} other {# ways to pay}} ready.",
       "open": "Payment methods"
     },

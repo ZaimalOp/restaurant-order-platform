@@ -8,13 +8,13 @@ import { Button, Card, ErrorNote, Field, PageHeader, Select, SkeletonList, TextF
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useRoundMoney, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { AlertList } from './alerts';
-import { useToday } from './shared';
 
 /** The owner's morning summary (D-71): what it says for any day, where it goes, and when. */
 export function Summary() {
+  const money = useRoundMoney();
   const t = useTranslations('office.summary');
   const locale = useLocale();
   const errText = useErrorText();
@@ -24,7 +24,6 @@ export function Summary() {
   const q = useStaffQuery('office.digest', { date: picked }, { staleTime: 30_000 });
   const date = picked ?? q.data?.digest.date ?? addDays(today, -1);
   const test = useStaffCommand('office.digestTest');
-  const money = (p: number) => formatPaisa(Math.round(p / 100) * 100, locale);
   const d = q.data?.digest;
   const change =
     d && d.lastWeekSalesPaisa > 0

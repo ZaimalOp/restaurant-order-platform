@@ -22,7 +22,7 @@ export default async function PanePage({ params }: { params: Promise<{ role: str
   if (!pane) notFound();
   const Screen = SCREENS[key];
   return (
-    <StaffProviders org={pane.org} branch={pane.branch} paneToken={pane.token}>
+    <StaffProviders org={pane.org} branch={pane.branch} region={pane.region} paneToken={pane.token}>
       <Screen />
     </StaffProviders>
   );

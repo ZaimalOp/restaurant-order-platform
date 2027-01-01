@@ -539,6 +539,89 @@ test('an invited restaurant signs itself up, goes live and takes its first order
   await ctx.close();
 });
 
+test('a restaurant in London signs up, sells and is paid in pounds', async ({ browser, baseURL }) => {
+  const errors: string[] = [];
+  const email = `london-${Date.now()}@example.test`;
+  const fctx = await browser.newContext({ baseURL });
+  const login = await fctx.request.post('/api/auth/login', { data: { email: 'founder@example.local', password: process.env.SEED_ADMIN_PASSWORD }, headers: { origin: baseURL! } });
+  expect(login.ok()).toBeTruthy();
+  const f = await fctx.newPage();
+  await f.goto('/platform/restaurants');
+  await f.getByRole('button', { name: 'Invite to a trial' }).click();
+  await f.getByLabel("Owner's email").fill(email);
+  await f.getByRole('button', { name: 'Make the link' }).click();
+  const link = await f.getByLabel('Invitation link').inputValue();
+
+  // The form starts with the country the owner's own computer is set to.
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 }, timezoneId: 'Europe/London' });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(link);
+  await expect(p.getByLabel('Country')).toHaveValue('GB');
+  await expect(p.getByLabel('Time zone')).toHaveCount(0);
+  await p.getByLabel('Country').selectOption('AU');
+  await p.getByLabel('Time zone').selectOption('Australia/Perth');
+  await p.getByLabel('Country').selectOption('GB');
+  await p.getByLabel('Restaurant or café name').fill('E2E Burger Yard');
+  await p.getByLabel('Branch', { exact: true }).fill('Shoreditch');
+  await p.getByLabel('Tables').fill('2');
+  await p.getByLabel('Your name').fill('Alex');
+  await p.getByLabel('Mobile number').fill('07700 900123');
+  await p.getByLabel('Email').fill(email);
+  await p.getByLabel('Password', { exact: true }).fill('burger-yard-2027');
+  await p.getByLabel('Password again').fill('burger-yard-2027');
+  await p.getByRole('checkbox').check();
+  await p.getByRole('button', { name: 'Start free trial' }).click();
+  await p.waitForURL(/\/admin\/start$/);
+  const [, org, branch] = /\/app\/([^/]+)\/([^/]+)\//.exec(p.url())!;
+  const api = (op: string, data: unknown) =>
+    p.request.post(`/api/staff/${org}/${branch}/${op}`, { data, headers: { origin: baseURL! } }).then(async (r) => ((await r.json()) as { data: { id?: string } }).data);
+  const cat = await api('menu.saveCategory', { nameEn: 'Burgers' });
+  await api('menu.saveItem', { categoryId: cat.id, nameEn: 'E2E Cheeseburger', basePricePaisa: 890 });
+  await api('menu.publish', {});
+  await p.reload();
+  const href = await p.getByRole('link', { name: /Open table 1 as a guest/ }).getAttribute('href');
+  await p.getByRole('button', { name: 'Go live' }).click();
+  await expect(p.getByText('Guests can scan and order now.')).toBeVisible();
+
+  // Two burgers on a guest's phone: £17.80, to the penny.
+  const phone = await browser.newContext({ viewport: SIZES.phone, isMobile: true, hasTouch: true, timezoneId: 'Europe/London' });
+  const g = await phone.newPage();
+  g.on('pageerror', (e) => errors.push(e.message));
+  await g.goto(href!);
+  await expect(g.getByRole('button', { name: /^E2E Cheeseburger/ })).toContainText('£8.90');
+  await addItem(g, 'E2E Cheeseburger');
+  await addItem(g, 'E2E Cheeseburger');
+  await g.getByRole('button', { name: /View cart/ }).click();
+  await expect(g.getByText('£17.80').first()).toBeVisible();
+  await g.getByRole('button', { name: 'Place order' }).click();
+  await expect(g.getByText(/Order \d+ (received|sent)|waiting/i).first()).toBeVisible();
+  expect(await g.locator('body').innerText()).not.toMatch(/\bRs\b|PKR/);
+
+  // The cashier makes the bill and takes a £20 note.
+  await p.goto(`/app/${org}/${branch}/waiter`);
+  await p.getByRole('tab', { name: /Approve/ }).click();
+  await p.getByRole('button', { name: 'Approve' }).click();
+  await expect(g.getByText('Sent to kitchen').first()).toBeVisible();
+  await p.goto(`/app/${org}/${branch}/cashier`);
+  await p.getByRole('button', { name: /^1\b/ }).click();
+  await p.getByRole('button', { name: 'Make bill' }).click();
+  await p.getByRole('button', { name: 'Issue bill' }).click();
+  await p.getByLabel('Cash given').fill('20');
+  await expect(p.getByText('£2.20').first()).toBeVisible();
+  await p.getByRole('button', { name: 'Record payment' }).click();
+  await expect(p.getByText('Payment recorded')).toBeVisible();
+  expect(await p.locator('body').innerText()).not.toMatch(/\bRs\b|PKR/);
+
+  // The founder sees the country, and that it is fixed now.
+  await f.goto('/platform/restaurants');
+  await expect(f.getByRole('row', { name: /E2E Burger Yard/ })).toContainText('United Kingdom');
+  await f.getByRole('link', { name: 'E2E Burger Yard' }).click();
+  await expect(f.getByText(/already has orders/i)).toBeVisible();
+  expect(errors).toEqual([]);
+  for (const c of [phone, ctx, fctx]) await c.close();
+});
+
 test('the kitchen keeps working when the internet drops, and catches up when it is back', async ({
   browser,
   baseURL,

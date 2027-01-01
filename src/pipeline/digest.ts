@@ -1,11 +1,11 @@
 import 'server-only';
 
 import { sendEmail } from '@/core/email';
-import { canSendWhatsApp, pkWhatsAppNumber, sendWhatsAppSummary } from '@/core/whatsapp';
+import { canSendWhatsApp, sendWhatsAppSummary, whatsAppNumber } from '@/core/whatsapp';
 import { env } from '@/core/env';
 import { formatMessage } from '@/core/i18n/format';
 import { pickMessages } from '@/core/i18n/messages';
-import { formatPaisa } from '@/core/money';
+import { formatPaisa, roundish, type CurrencyCode } from '@/core/money';
 import type { BranchContext } from '@/core/tenant';
 import { addDays, businessDate, clock, localParts } from '@/core/time';
 import { branchesForDigest, claimDigest, dailyDigest, recordDigest, type Digest } from '@/modules/analytics';
@@ -17,7 +17,7 @@ import { backgroundContext } from './context';
 /** The summary as words, from the same translation files as the screens (rule 12). */
 export async function digestText(
   d: Digest,
-  place: { restaurant: string; branch: string; product: string },
+  place: { restaurant: string; branch: string; product: string; currency: CurrencyCode },
   locale: 'en' | 'ur' = 'en',
 ) {
   // Plain formatting from the same message files: background jobs run without React.
@@ -28,7 +28,7 @@ export async function digestText(
       .reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], all.office.digest);
     return typeof text === 'string' ? formatMessage(text, values, locale) : key;
   };
-  const money = (p: number) => formatPaisa(Math.round(p / 100) * 100, locale);
+  const money = (p: number) => formatPaisa(roundish(p, place.currency), locale, place.currency);
   const change =
     d.lastWeekSalesPaisa > 0 ? Math.round(((d.salesPaisa - d.lastWeekSalesPaisa) / d.lastWeekSalesPaisa) * 100) : null;
   const food = d.salesPaisa > 0 ? Math.round((d.stockUsedPaisa * 100) / d.salesPaisa) : 0;
@@ -70,6 +70,7 @@ export async function sendDigestTo(
     restaurant: ctx.org.name,
     branch: ctx.branch.name,
     product: env().NEXT_PUBLIC_PRODUCT_NAME,
+    currency: ctx.org.currency,
   });
   const url = `/app/${ctx.org.slug}/${ctx.branch.slug}/office/overview`;
   const pushed = await pushToUsers(ctx, [user.userId], { title: text.title, body: text.push, url });
@@ -83,7 +84,7 @@ ${env().NEXT_PUBLIC_APP_URL}${url}`,
     }))
       ? 1
       : 0;
-  const to = pkWhatsAppNumber(user.phone);
+  const to = whatsAppNumber(user.phone, ctx.org.country);
   const whatsapp =
     to && (await sendWhatsAppSummary(to, [text.title, text.push, `${env().NEXT_PUBLIC_APP_URL}${url}`])) ? 1 : 0;
   return { pushed, emailed, whatsapp };
@@ -110,6 +111,7 @@ export async function sendDigest(
     restaurant: ctx.org.name,
     branch: ctx.branch.name,
     product: env().NEXT_PUBLIC_PRODUCT_NAME,
+    currency: ctx.org.currency,
   });
   const people = await summaryRecipients(ctx.orgId, ctx.branchId);
   const url = `/app/${ctx.org.slug}/${ctx.branch.slug}/office/overview`;
@@ -137,7 +139,7 @@ export async function sendDigest(
   // WhatsApp (D-76): to mobile numbers on the team's profiles, once the WhatsApp Business API is set up.
   if (config.digest.whatsapp && canSendWhatsApp()) {
     for (const p of people) {
-      const to = pkWhatsAppNumber(p.phone);
+      const to = whatsAppNumber(p.phone, ctx.org.country);
       if (to) await sendWhatsAppSummary(to, [text.title, text.push, `${env().NEXT_PUBLIC_APP_URL}${url}`]);
     }
   }

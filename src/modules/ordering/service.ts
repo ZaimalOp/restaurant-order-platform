@@ -178,6 +178,11 @@ export async function ordersInLastHour(ctx: TenantContext, visitId: string, conn
   return n;
 }
 
+/** Whether the restaurant ever took an order in any branch: from then on its currency is fixed (D-89). */
+export async function orgHasOrders(ctx: TenantContext, conn: Conn = db()): Promise<boolean> {
+  return (await conn.select({ id: orders.id }).from(orders).where(eq(orders.orgId, ctx.orgId)).limit(1)).length > 0;
+}
+
 /** Whether this branch has taken any order yet (the Getting started checklist, D-70). */
 export async function branchHasOrders(ctx: TenantContext, conn: Conn = db()): Promise<boolean> {
   const rows = await conn.select({ id: orders.id }).from(orders).where(scope(ctx)).limit(1);

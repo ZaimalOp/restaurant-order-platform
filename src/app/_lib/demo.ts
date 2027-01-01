@@ -7,6 +7,7 @@ import { secureCookies } from '@/core/auth/provider';
 import { env } from '@/core/env';
 import { AppError } from '@/core/errors';
 import { hmac, safeEqual } from '@/core/ids';
+import type { Region } from '@/core/region';
 import { clock } from '@/core/time';
 import { memberWithRole } from '@/modules/identity';
 import { findBranchBySlug } from '@/modules/platform';
@@ -43,11 +44,11 @@ export type PaneRole = keyof typeof PANE_ROLES;
 export const DEMO_BRANCH = 'gulberg';
 
 /** A pane token names one demo staff member in one demo branch; the server refuses it anywhere else (D-20). */
-export async function paneToken(role: PaneRole): Promise<{ org: string; branch: string; token: string } | null> {
+export async function paneToken(role: PaneRole): Promise<{ org: string; branch: string; region: Region; token: string } | null> {
   const org = await demoOrg();
   const branch = org ? await findBranchBySlug(org.id, DEMO_BRANCH) : null;
   if (!org || !branch) return null;
   const member = await memberWithRole(org.id, branch.id, PANE_ROLES[role]);
   if (!member) return null;
-  return { org: org.slug, branch: branch.slug, token: issuePaneToken({ orgId: org.id, branchId: branch.id, userId: member.userId, role: PANE_ROLES[role] }) };
+  return { org: org.slug, branch: branch.slug, region: { country: org.country, currency: org.currency, timeZone: branch.timezone }, token: issuePaneToken({ orgId: org.id, branchId: branch.id, userId: member.userId, role: PANE_ROLES[role] }) };
 }

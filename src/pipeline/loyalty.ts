@@ -2,19 +2,26 @@ import 'server-only';
 import { withTx, type Tx } from '@/core/db';
 import { AppError } from '@/core/errors';
 import { signal } from '@/core/realtime';
+import { COUNTRIES, mobileNumber } from '@/core/region';
 import type { BranchContext } from '@/core/tenant';
 import { getBill, liveBillOfVisit } from '@/modules/billing';
 import { getConfig } from '@/modules/config';
-import { signUpGuest, addStamp, cardOf, earnedFor, joinMember, linkVisit, memberOfVisit, normalisePhone, rewardCost, type LoyaltyCard } from '@/modules/loyalty';
+import { signUpGuest, addStamp, cardOf, earnedFor, joinMember, linkVisit, memberOfVisit, rewardCost, type LoyaltyCard } from '@/modules/loyalty';
 import type { VisitRow } from '@/modules/session';
+
+/** Cards are keyed on a mobile number of the restaurant's own country, in one spelling. */
+function cardNumber(ctx: BranchContext, phone: string): string {
+  const e164 = mobileNumber(phone, ctx.org.country);
+  if (!e164) throw new AppError('VALIDATION', `Enter a mobile number like ${COUNTRIES[ctx.org.country].example}`, { field: 'phone' });
+  return e164;
+}
 
 /**
  * A guest (or the cashier for them) gives a mobile number for this visit (D-59). The card is found or made,
  * the visit is linked to it, and a visit that is already paid earns its stamp at once.
  */
 export async function joinLoyalty(ctx: BranchContext, i: { visit: VisitRow; phone: string; name?: string | null; consent: boolean }): Promise<LoyaltyCard> {
-  const e164 = normalisePhone(i.phone);
-  if (!e164) throw new AppError('VALIDATION', 'Enter a mobile number like 0300 1234567', { field: 'phone' });
+  const e164 = cardNumber(ctx, i.phone);
   if (!i.consent) throw new AppError('VALIDATION', 'The guest must agree first', { field: 'consent' });
   if (i.visit.status === 'CANCELLED') throw new AppError('VISIT_CLOSED');
   const { config } = await getConfig(ctx);
@@ -54,8 +61,7 @@ export async function signUpForOffer(ctx: BranchContext, i: { name: string; phon
   const { config } = await getConfig(ctx);
   const o = config.welcomeOffer;
   if (!o.enabled) throw new AppError('MODULE_DISABLED');
-  const e164 = normalisePhone(i.phone);
-  if (!e164) throw new AppError('VALIDATION', 'Enter a mobile number like 0300 1234567', { field: 'phone' });
+  const e164 = cardNumber(ctx, i.phone);
   const row = await signUpGuest(ctx, { ...i, phone: e164, terms: { titleEn: o.titleEn, titleUr: o.titleUr, rewardPaisa: o.rewardPaisa, minBillPaisa: o.minBillPaisa, validDays: o.validDays } });
   return { code: row.code, validFrom: row.validFrom, validTo: row.validTo, titleEn: row.titleEn, titleUr: row.titleUr, minBillPaisa: row.minBillPaisa };
 }

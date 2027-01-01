@@ -8,7 +8,7 @@ import { Button, ErrorNote, IconButton, SkeletonList, Stepper } from '@/componen
 import { toast } from '@/components/ui/toast';
 import { ApiError, useErrorText, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney, useRegion } from '@/core/region/client';
 import { findItem, type MenuSnapshot } from '@/modules/menu/client';
 import { MenuBrowser, type MenuItemView, type MenuView } from '../menu/browser';
 import { useCart } from '../menu/cart';
@@ -16,12 +16,13 @@ import { ItemSheet } from '../menu/item-sheet';
 
 /** Staff take an order for a table with the same menu the guest sees (§10, §11.3). */
 export function OrderPad({ tableId, label, onClose }: { tableId: string; label: string; onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('waiter');
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
   const menu = useStaffQuery('menu.current', undefined, { staleTime: 30_000 });
-  const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
+  const { timeZone } = useRegion();
   const cart = useCart(`pad:${tableId}`);
   const [item, setItem] = useState<MenuItemView | null>(null);
   const place = useStaffCommand('order.create', { invalidate: ['waiter.home', 'cashier.board', 'visit.detail', 'floor.view'] });
@@ -58,7 +59,7 @@ export function OrderPad({ tableId, label, onClose }: { tableId: string; label: 
         <div className="lg:min-h-0 lg:overflow-y-auto">
           {menu.isPending ? <SkeletonList className="m-4" /> : null}
           {menu.isError ? <ErrorNote className="m-4" message={errText(menu.error)} onRetry={() => void menu.refetch()} /> : null}
-          {snapshot ? <MenuBrowser menu={snapshot as unknown as MenuView} soldOut={soldOut} timeZone={me.data?.branch.timezone ?? 'Asia/Karachi'} onPick={setItem} dense footerSpace="pb-8" /> : null}
+          {snapshot ? <MenuBrowser menu={snapshot as unknown as MenuView} soldOut={soldOut} timeZone={timeZone} onPick={setItem} dense footerSpace="pb-8" /> : null}
         </div>
         <aside className="border-t border-line bg-card p-4 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-s lg:border-t-0">
           <h3 className="mb-2 font-bold">{t('cart')}</h3>
@@ -72,7 +73,7 @@ export function OrderPad({ tableId, label, onClose }: { tableId: string; label: 
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{name}</p>
                     {l.note ? <p className="text-sm text-muted">{l.note}</p> : null}
-                    <p className="text-sm tnum">{formatPaisa(l.seenUnitPaisa * l.quantity, locale)}</p>
+                    <p className="text-sm tnum">{money(l.seenUnitPaisa * l.quantity)}</p>
                   </div>
                   <Stepper label={name} min={0} max={menu.data?.maxQty ?? 20} value={l.quantity} onChange={(n) => cart.setQuantity(l.key, n)} />
                 </li>
@@ -82,7 +83,7 @@ export function OrderPad({ tableId, label, onClose }: { tableId: string; label: 
         </aside>
       </div>
       <footer className="flex items-center gap-4 border-t border-line bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <span className="text-xl font-bold tnum">{formatPaisa(cart.totalPaisa, locale)}</span>
+        <span className="text-xl font-bold tnum">{money(cart.totalPaisa)}</span>
         <Button size="lg" icon={Send} className="flex-1" disabled={cart.lines.length === 0} busy={place.isPending} onClick={send}>
           {t('send')}
         </Button>

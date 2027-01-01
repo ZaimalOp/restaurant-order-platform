@@ -23,7 +23,7 @@ import {
 } from '@/modules/menu';
 import { savePaymentMethod, saveTaxProfile } from '@/modules/config';
 import { setPresence } from '@/modules/service';
-import { findOrg, findOrgBySlug, insertBranch, insertOrg, toBranchRef, updateBranding } from '@/modules/platform';
+import { findOrg, findOrgBySlug, insertBranch, insertOrg, toBranchRef, toOrgRef, updateBranding } from '@/modules/platform';
 import { createDefaultConfig, DEFAULT_BRANCH_CONFIG, applyPatch } from '@/modules/config';
 import { platformContext } from '../context';
 import { patchBranchConfig, publishMenu } from '../setup';
@@ -121,7 +121,7 @@ export async function seedDemo(opts: { history?: boolean; historyDays?: number }
     await seedRoles(tx, org.id);
     const ctx: TenantContext = {
       orgId: org.id,
-      org: { id: org.id, slug: org.slug, name: org.name, status: org.status, isDemo: true },
+      org: toOrgRef(org),
       branchId: null,
       branch: null,
       actor: { type: 'platform', ...FOUNDER },

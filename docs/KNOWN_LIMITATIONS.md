@@ -26,11 +26,15 @@
 - Sign-up offer messages are sent by staff from their own WhatsApp or email (one tap opens a ready message). There is no bulk sending: that needs the WhatsApp Business API (D-76) and approved templates.
 - Wi-Fi details are shown as typed; the join-by-camera code assumes WPA/WPA2 (or an open network when the password is empty).
 
-## Added 2027-01-01 (D-88): not ready to be sold outside Pakistan yet
+## Selling outside Pakistan (D-88, D-89; 2027-01-01)
 
-- **Money is rupees only.** `formatPaisa` always prints Rs, new restaurants are created with PKR, and the plans are billed in rupees. A restaurant abroad would see rupee prices on its own menu.
-- **Time.** A branch has its own time zone, but dates on several staff, receipt and founder screens are still written in Pakistan time.
+- Restaurants in the United Kingdom, Ireland, United States, Canada, Australia, New Zealand, UAE, Qatar, Saudi Arabia, Malaysia and Singapore work in their own currency and time zone. Any other country needs adding to `src/core/region`. **Oman, Kuwait and Bahrain are not possible yet**: their money has three decimals.
+- **Plan prices abroad are not set.** Until the founder types them in the console (Plans), a restaurant abroad sees "Ask us". The public website shows rupee plan prices only.
+- **Cash rounding to 5 cents** (Canada, Australia, New Zealand, Singapore) is not built; bills there are exact to the cent and the cashier rounds the change by hand.
+- **A mixed-country chain** (one owner, branches in two countries) needs two restaurants: one restaurant has one currency.
+- Correcting a restaurant's country before its first order keeps the menu's price numbers: 250 rupees becomes 250 pounds until somebody changes it.
+- Stamp cards and the sign-up offer take mobile numbers of the restaurant's own country only; a tourist's foreign number is refused.
 - **Languages** are English and Urdu. No Arabic, French or Malay.
-- **Phone numbers** for the stamp card and sign-up offer are read as Pakistani numbers.
 - **Tax and payment:** one tax profile with free rates works anywhere, but there is no link to any country's fiscal system (Saudi ZATCA, Quebec sales recording and others), and no online card payment outside the Pakistani wallets.
+- Founder totals of AI use are counted by Pakistan's day.
 - An invitation link for a trial cannot be taken back before its 14 days end.

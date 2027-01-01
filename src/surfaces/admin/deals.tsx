@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
+import { useRegion } from '@/core/region/client';
 import { WEEKDAYS } from '@/modules/config/client';
 import { isDealOn } from '@/modules/menu/client';
 
@@ -56,6 +57,7 @@ export function DealsAdmin() {
 }
 
 function DealCard({ d, c, onEdit }: { d: Deal; c: Catalogue; onEdit: () => void }) {
+  const { timeZone } = useRegion();
   const t = useTranslations('admin.deals');
   const locale = useLocale();
   const targets = c.dealTargets.filter((x) => x.dealId === d.id);
@@ -67,7 +69,7 @@ function DealCard({ d, c, onEdit }: { d: Deal; c: Catalogue; onEdit: () => void 
     const i = c.items.find((i) => i.id === x.itemId);
     return i ? pick(locale, i.nameEn, i.nameUr) : '';
   });
-  const on = d.active && isDealOn({ days: d.days as Weekday[], from: d.fromTime, to: d.toTime }, new Date(), 'Asia/Karachi');
+  const on = d.active && isDealOn({ days: d.days as Weekday[], from: d.fromTime, to: d.toTime }, new Date(), timeZone);
   const when = [d.days.length === 0 || d.days.length === 7 ? t('everyDay') : d.days.map((x) => t(`days.${x}`)).join(', '), d.fromTime ? `${d.fromTime}–${d.toTime}` : t('allDayShort')].join(' · ');
   return (
     <Card className="p-4">

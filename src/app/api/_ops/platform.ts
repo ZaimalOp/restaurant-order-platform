@@ -10,19 +10,22 @@ import { FLAG_KEYS } from '@/core/flags';
 import { randomToken } from '@/core/ids';
 import { outboxOverview, retryEvents } from '@/core/outbox';
 import { rateLimit } from '@/core/ratelimit';
+import { CURRENCY_CODES } from '@/core/money';
+import { COUNTRY_CODES } from '@/core/region';
 import { clock } from '@/core/time';
 import { usageSummary } from '@/modules/ai';
 import { aiUsageByOrg, orgHealth, platformDashboard, rateLimitHits } from '@/modules/analytics';
 import { METHOD_TYPES, PRESETS, type PresetKey } from '@/modules/config';
 import { activeTokens, listTables } from '@/modules/floor';
 import { activeSupportSession, endSupportSession, startSupportSession } from '@/modules/identity';
+import { orgHasOrders } from '@/modules/ordering';
 import { webhooksToReview } from '@/modules/payments';
-import { entitlements, findOrg, getSubscription, listBranches, listKillSwitches, listOrgs, listPlans, recordSubscriptionPayment, savePlan, setKillSwitch, setOrgStatus, setTotp, updateSubscription, type PlatformActor } from '@/modules/platform';
+import { entitlements, findOrg, getSubscription, listBranches, listKillSwitches, listOrgs, listPlans, priceIn, recordSubscriptionPayment, savePlan, setKillSwitch, setOrgStatus, setTotp, updateSubscription, type PlatformActor } from '@/modules/platform';
 import { platformContext, type RequestMeta } from '@/pipeline/context';
 import { DEMO_SLUG, seedDemo } from '@/pipeline/demo/seed';
 import { inviteToTrial } from '@/pipeline/invite';
 import { applyCafeTemplate, deleteOrg } from '@/pipeline/platform';
-import { createRestaurant, founderBranchContext, goLive, publishMenu } from '@/pipeline/setup';
+import { changeCountry, createRestaurant, founderBranchContext, goLive, publishMenu } from '@/pipeline/setup';
 
 const id = z.uuid();
 const none = z.object({}).optional();
@@ -31,6 +34,9 @@ const reason = z.string().trim().min(5).max(300);
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/);
 const paisa = z.number().int().nonnegative().max(1_000_000_000);
 const flags = z.partialRecord(z.enum(FLAG_KEYS), z.boolean());
+const country = z.enum(COUNTRY_CODES);
+const timeZone = z.string().trim().max(60);
+const planMoney = z.object({ setupFeePaisa: paisa, monthlyFeePaisa: paisa, branchFeePaisa: paisa });
 const limits = z.object({ branches: z.number().int().min(1).max(500), tables: z.number().int().min(1).max(5000), staff: z.number().int().min(1).max(5000), ai_messages_month: z.number().int().min(0), ai_messages_day: z.number().int().min(0) });
 
 /** What a founder operation gets: who they are, and their second-factor record. */
@@ -96,7 +102,7 @@ export const platformOps = {
     run: async () => {
       const [orgs, health] = await Promise.all([listOrgs(), orgHealth()]);
       const subs = await Promise.all(orgs.map((o) => getSubscription(o.id)));
-      return orgs.map((o, n) => ({ id: o.id, slug: o.slug, name: o.name, status: o.status, isDemo: o.isDemo, trialEndsAt: o.trialEndsAt, plan: subs[n]?.plan.name ?? '', ...(health.get(o.id) ?? { branches: 0, staff: 0, tables: 0, lastOrderAt: null, orders7d: 0, deadEvents: 0 }) }));
+      return orgs.map((o, n) => ({ id: o.id, slug: o.slug, name: o.name, status: o.status, isDemo: o.isDemo, country: o.country, trialEndsAt: o.trialEndsAt, plan: subs[n]?.plan.name ?? '', ...(health.get(o.id) ?? { branches: 0, staff: 0, tables: 0, lastOrderAt: null, orders7d: 0, deadEvents: 0 }) }));
     },
   }),
   'platform.org': op({
@@ -105,11 +111,13 @@ export const platformOps = {
     run: async (a, i) => {
       const org = await requireOrg(i.orgId);
       const ctx = await platformContext(a, org.id, null, { requestId: 'platform' });
-      const [branches, sub, ent, kills, health, support, usage] = await Promise.all([listBranches(org.id), getSubscription(org.id), entitlements(org.id), listKillSwitches(), orgHealth(), activeSupportSession(a.userId, org.id), usageSummary(ctx)]);
+      const [ordered, branches, sub, ent, kills, health, support, usage] = await Promise.all([orgHasOrders(ctx), listBranches(org.id), getSubscription(org.id), entitlements(org.id), listKillSwitches(), orgHealth(), activeSupportSession(a.userId, org.id), usageSummary(ctx)]);
       return {
-        org: { id: org.id, slug: org.slug, name: org.name, status: org.status, isDemo: org.isDemo, trialEndsAt: org.trialEndsAt },
+        org: { id: org.id, slug: org.slug, name: org.name, status: org.status, isDemo: org.isDemo, trialEndsAt: org.trialEndsAt, country: org.country, currency: org.currency },
+        // The country and currency can change until the first order (D-89).
+        region: { timeZone: branches[0]?.timezone ?? null, locked: org.isDemo || ordered },
         branches: branches.map((b) => ({ id: b.id, slug: b.slug, name: b.name, status: b.status, qrPaused: b.qrOrderingPaused, hasMenu: Boolean(b.currentMenuVersionId) })),
-        subscription: sub && { planId: sub.planId, planName: sub.plan.name, monthlyFeePaisa: sub.plan.monthlyFeePaisa, setupFeePaisa: sub.plan.setupFeePaisa, overrides: sub.overrides, currentPeriodEnd: sub.currentPeriodEnd, notes: sub.notes, payments: sub.payments },
+        subscription: sub && { planId: sub.planId, planName: sub.plan.name, price: priceIn(sub.plan, org.currency), overrides: sub.overrides, currentPeriodEnd: sub.currentPeriodEnd, notes: sub.notes, payments: sub.payments },
         entitlements: ent,
         kills: kills.filter((k) => k.orgId === org.id).map((k) => k.flagKey),
         health: health.get(org.id) ?? null,
@@ -126,6 +134,8 @@ export const platformOps = {
     input: z.object({
       name,
       slug,
+      country,
+      timeZone,
       brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       planCode: z.string().max(40),
       trialDays: z.number().int().min(0).max(90),
@@ -138,9 +148,9 @@ export const platformOps = {
     }),
     run: async (a, i, meta) => {
       const { org, branch } = await createRestaurant(a, meta, {
-        org: { slug: i.slug, name: i.name, brandColor: i.brandColor, planCode: i.planCode, status: i.trialDays > 0 ? 'trial' : 'active', trialEndsAt: i.trialDays > 0 ? new Date(clock.now().getTime() + i.trialDays * 86_400_000) : null },
+        org: { slug: i.slug, name: i.name, country: i.country, brandColor: i.brandColor, planCode: i.planCode, status: i.trialDays > 0 ? 'trial' : 'active', trialEndsAt: i.trialDays > 0 ? new Date(clock.now().getTime() + i.trialDays * 86_400_000) : null },
         // Phone ordering stays off until the founder presses Go live (step 10).
-        branch: { ...i.branch, preset: i.preset, configPatch: { ordering: { qrOrderingEnabled: false }, payments: { methods: i.methods.filter((m) => m === 'cash' || m === 'card_counter').map((type) => ({ type })) } } },
+        branch: { ...i.branch, timeZone: i.timeZone, preset: i.preset, configPatch: { ordering: { qrOrderingEnabled: false }, payments: { methods: i.methods.filter((m) => m === 'cash' || m === 'card_counter').map((type) => ({ type })) } } },
         owner: i.owner,
         staff: i.staff.map((s) => ({ ...s, branchId: null })),
         areas: i.areas,
@@ -159,18 +169,18 @@ export const platformOps = {
   'platform.quickTrial': op({
     kind: 'command',
     admin: true,
-    input: z.object({ name, days: z.number().int().min(1).max(60).default(14) }),
+    input: z.object({ name, country, timeZone, days: z.number().int().min(1).max(60).default(14) }),
     run: async (a, i, meta) => {
       const base = i.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'trial';
       const password = randomToken(9);
       const { org, branch } = await createRestaurant(a, meta, {
-        org: { slug: `${base}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`, name: i.name, planCode: 'trial', status: 'trial', trialEndsAt: new Date(clock.now().getTime() + i.days * 86_400_000) },
-        branch: { slug: 'main', name: 'Main branch', preset: 'cafe_simple', configPatch: { ordering: { qrOrderingEnabled: false } } },
+        org: { slug: `${base}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`, name: i.name, country: i.country, planCode: 'trial', status: 'trial', trialEndsAt: new Date(clock.now().getTime() + i.days * 86_400_000) },
+        branch: { slug: 'main', name: 'Main branch', timeZone: i.timeZone, preset: 'cafe_simple', configPatch: { ordering: { qrOrderingEnabled: false } } },
         owner: { displayName: 'Owner', username: 'owner', password },
         areas: [{ nameEn: 'Main hall', nameUr: 'مین ہال', prefix: '', from: 1, count: 10, seats: 4 }],
       });
       await startSupportSession(a, org.id, 'Pitch: their menu in 15 minutes');
-      return { orgId: org.id, branchId: branch.id, orgSlug: org.slug, branchSlug: branch.slug, owner: { username: 'owner', password } };
+      return { orgId: org.id, branchId: branch.id, orgSlug: org.slug, branchSlug: branch.slug, region: { country: org.country, currency: org.currency, timeZone: branch.timezone }, owner: { username: 'owner', password } };
     },
   }),
   'platform.menuTemplate': op({ kind: 'command', admin: true, input: z.object({ orgId: id, branchId: id }), run: async (a, i, meta) => applyCafeTemplate(await founderBranchContext(a, i.orgId, i.branchId, meta)) }),
@@ -185,6 +195,8 @@ export const platformOps = {
       return { tables: tables.length, firstToken: tokens[0]?.token ?? null, hasMenu: Boolean(branches.find((b) => b.id === i.branchId)?.currentMenuVersionId) };
     },
   }),
+
+  'platform.country': op({ kind: 'command', admin: true, input: z.object({ orgId: id, country, timeZone }), run: (a, i, meta) => changeCountry(a, meta, i) }),
 
   // ── Restaurant detail ─────────────────────────────────────────────────────
   'platform.status': op({ kind: 'command', admin: true, input: z.object({ orgId: id, status: z.enum(['trial', 'active', 'past_due', 'suspended', 'cancelled']), reason }), run: async (a, i) => void (await setOrgStatus(a, i.orgId, i.status, i.reason)) }),
@@ -219,7 +231,7 @@ export const platformOps = {
   'platform.savePlan': op({
     kind: 'command',
     admin: true,
-    input: z.object({ id: id.optional(), code: z.string().trim().regex(/^[a-z0-9_-]{2,40}$/), name, entitlements: z.object({ flags: z.record(z.string(), z.boolean()), limits }), setupFeePaisa: paisa, monthlyFeePaisa: paisa, branchFeePaisa: paisa.default(0), includedBranches: z.number().int().min(0).max(100).default(1), setupPerBranch: z.boolean().default(false), active: z.boolean() }),
+    input: z.object({ id: id.optional(), code: z.string().trim().regex(/^[a-z0-9_-]{2,40}$/), name, entitlements: z.object({ flags: z.record(z.string(), z.boolean()), limits }), setupFeePaisa: paisa, monthlyFeePaisa: paisa, branchFeePaisa: paisa.default(0), includedBranches: z.number().int().min(0).max(100).default(1), setupPerBranch: z.boolean().default(false), prices: z.partialRecord(z.enum(CURRENCY_CODES).exclude(['PKR']), planMoney).optional(), active: z.boolean() }),
     run: async (a, i) => ({ id: (await savePlan(a, i)).id }),
   }),
   'platform.system': op({ kind: 'query', input: none, run: async () => ({ outbox: await outboxOverview(), ai: await aiUsageByOrg(), limits: await rateLimitHits(), payments: await webhooksToReview(), sentry: Boolean(env().SENTRY_DSN), provider: env().AI_PROVIDER, supabase: env().usesSupabase }) }),

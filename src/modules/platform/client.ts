@@ -1,3 +1,5 @@
+import type { CurrencyCode } from '@/core/money';
+
 /** Plan prices (D-81). Safe in the browser. */
 export interface PlanPrice {
   monthlyFeePaisa: number;
@@ -5,6 +7,16 @@ export interface PlanPrice {
   branchFeePaisa: number;
   includedBranches: number;
   setupPerBranch: boolean;
+}
+
+type Money = Pick<PlanPrice, 'monthlyFeePaisa' | 'setupFeePaisa' | 'branchFeePaisa'>;
+
+/** The plan's price in a restaurant's own currency (D-89); null until the founder has set one. */
+export function priceIn(p: PlanPrice & { prices: Partial<Record<CurrencyCode, Money>> }, currency: CurrencyCode): PlanPrice | null {
+  const money: Money | undefined = currency === 'PKR' ? p : p.prices[currency];
+  if (!money) return null;
+  const { monthlyFeePaisa, setupFeePaisa, branchFeePaisa } = money;
+  return { monthlyFeePaisa, setupFeePaisa, branchFeePaisa, includedBranches: p.includedBranches, setupPerBranch: p.setupPerBranch };
 }
 
 /** The monthly bill for a restaurant with this many branches: the base fee plus each branch beyond those included. */

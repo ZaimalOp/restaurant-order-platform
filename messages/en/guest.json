@@ -149,7 +149,7 @@
       "spicy": "Spicy",
       "vegetarian": "Vegetarian",
       "chef_picks": "Chef's picks",
-      "under_1000": "Under Rs 1,000",
+      "budget": "Under {amount}",
       "drinks": "Drinks",
       "new": "New"
     },
@@ -184,7 +184,7 @@
   "stampName": "First name (optional)",
   "stampConsent": "Keep my number for this restaurant's stamp card. Staff see only the last four digits; it is not used for anything else.",
   "stampJoin": "Get my stamp card",
-  "stampPhoneBad": "Enter a Pakistani mobile number, like 0300 1234567.",
+  "stampPhoneBad": "Enter a mobile number, like {example}.",
   "pickupTitle": "Takeaway",
   "pickupName": "Name for pickup",
   "pickupNameHint": "We call this name at the counter.",

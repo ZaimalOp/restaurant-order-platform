@@ -10,7 +10,8 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatDay, formatTime } from '@/core/i18n/dates';
+import { formatDay } from '@/core/i18n/dates';
+import { useDates, useRegion, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { parseTemp, tempOk, UNIT_KINDS, type CheckItem, type CheckSlot, type UnitKind } from '@/modules/safety/client';
 import { StaffShell } from './shell';
@@ -33,6 +34,7 @@ export function SafetyScreen() {
 }
 
 function Safety() {
+  const { country } = useRegion();
   const t = useTranslations('staff.safety');
   const errText = useErrorText();
   const api = useStaffApi();
@@ -44,7 +46,7 @@ function Safety() {
   if (!q.data) return <ErrorNote className="m-4" message={errText(q.error)} onRetry={() => void q.refetch()} />;
   return (
     <main className="mx-auto w-full max-w-5xl p-4 pb-16">
-      <PageHeader title={t('title')} hint={t('hint')} />
+      <PageHeader title={t('title')} hint={t('hint', { country })} />
       {!q.data.enabled || !q.data.record ? (
         <EmptyState icon={ShieldCheck} title={t('off')} hint={t('offHint')}>
           {manager ? (
@@ -90,6 +92,7 @@ function TodayView({ data }: { data: Today }) {
 }
 
 function Checklist({ slot, items, done }: { slot: CheckSlot; items: CheckItem[]; done: NonNullable<Today['record']>['checks'][number] | null }) {
+  const dates = useDates();
   const t = useTranslations('staff.safety');
   const locale = useLocale();
   const errText = useErrorText();
@@ -103,7 +106,7 @@ function Checklist({ slot, items, done }: { slot: CheckSlot; items: CheckItem[];
           {t(`slot.${slot}`)}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          {t('doneBy', { name: done.doneByName ?? '—', time: formatTime(done.createdAt, locale) })}
+          {t('doneBy', { name: done.doneByName ?? '—', time: dates.time(done.createdAt) })}
         </p>
         {done.problems ? (
           <ul className="mt-3 space-y-1">
@@ -167,8 +170,8 @@ function Checklist({ slot, items, done }: { slot: CheckSlot; items: CheckItem[];
 }
 
 function Temperatures({ units, readings }: { units: Unit[]; readings: NonNullable<Today['record']>['readings'] }) {
+  const dates = useDates();
   const t = useTranslations('staff.safety');
-  const locale = useLocale();
   const errText = useErrorText();
   const log = useStaffCommand('safety.temperature', { invalidate: [...REFRESH] });
   const [text, setText] = useState<Record<string, string>>({});
@@ -222,7 +225,7 @@ function Temperatures({ units, readings }: { units: Unit[]; readings: NonNullabl
                       {mine.map((r) => (
                         <li key={r.id}>
                           <Pill tone={r.ok ? 'ready' : 'alert'} icon={r.ok ? undefined : AlertTriangle}>
-                            {formatTime(r.createdAt, locale)} · {deg(r.tenths)}
+                            {dates.time(r.createdAt)} · {deg(r.tenths)}
                           </Pill>
                         </li>
                       ))}
@@ -241,11 +244,12 @@ function Temperatures({ units, readings }: { units: Unit[]; readings: NonNullabl
 }
 
 function Record() {
+  const dates = useDates();
   const t = useTranslations('staff.safety');
   const locale = useLocale();
   const errText = useErrorText();
+  const today = useToday();
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: me.data?.branch.timezone ?? 'Asia/Karachi' }).format(new Date());
   const [from, setFrom] = useState(addDays(today, -29));
   const q = useStaffQuery('safety.record', { from, to: today }, { staleTime: 30_000 });
   if (q.isPending) return <SkeletonList />;
@@ -293,7 +297,7 @@ function Record() {
                   {[...readings].reverse().map((r, n) => (
                     <span key={r.id} className={cn(!r.ok && 'font-semibold text-s-alert')}>
                       {n ? ' · ' : ''}
-                      {unitName.get(r.unitId)} {formatTime(r.createdAt, locale)} {deg(r.tenths)}
+                      {unitName.get(r.unitId)} {dates.time(r.createdAt)} {deg(r.tenths)}
                       {r.note ? ` (${r.note})` : ''}
                     </span>
                   ))}

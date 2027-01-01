@@ -211,6 +211,13 @@
       "when": 1796336316539,
       "tag": "0029_brand_scheme",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798794597555,
+      "tag": "0030_country_currency",
+      "breakpoints": true
     }
   ]
 }

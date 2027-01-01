@@ -9,8 +9,10 @@ import { useState, type CSSProperties, type FormEvent, type ReactNode } from 're
 
 import { Button, Card, ErrorNote, Field, Select, TextField } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
+import { PlaceFields, usePlaceHere, type Place } from '@/components/region-fields';
 import { Glow } from '@/components/glow';
 import { whatsappHref } from '@/core/contact';
+import { COUNTRIES } from '@/core/region';
 
 const KINDS = ['cafe_simple', 'restaurant_stations', 'qr_repeat_orders', 'staff_controlled'] as const;
 
@@ -111,6 +113,10 @@ export function SignupForm({ product, invite }: { product: string; invite: strin
   const message = useErrorMessage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Starts at the country this phone or computer is set to; the owner can change it.
+  const here = usePlaceHere('PK');
+  const [picked, setPicked] = useState<Place | null>(null);
+  const place = picked ?? here;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -125,6 +131,8 @@ export function SignupForm({ product, invite }: { product: string; invite: strin
       email: f.email,
       password: f.password,
       phone: f.phone,
+      country: place.country,
+      timeZone: place.timeZone,
       tables: Number(f.tables),
       kind: f.kind,
       agree: f.agree === 'on',
@@ -152,6 +160,7 @@ export function SignupForm({ product, invite }: { product: string; invite: strin
           autoComplete="organization"
           className="sm:col-span-2"
         />
+        <PlaceFields value={place} onChange={setPicked} className="sm:col-span-2" />
         <TextField label={t('branch')} hint={t('branchHint')} name="branch" required minLength={2} maxLength={80} />
         <TextField
           label={t('tables')}
@@ -181,7 +190,8 @@ export function SignupForm({ product, invite }: { product: string; invite: strin
           type="tel"
           inputMode="tel"
           required
-          pattern="\+?[0-9\s\-]{10,16}"
+          pattern="\+?[0-9\s\-\(\)]{7,20}"
+          placeholder={COUNTRIES[place.country].example}
           dir="ltr"
           autoComplete="tel"
         />

@@ -4,14 +4,14 @@ import { AppError } from '@/core/errors';
 import { flagsFor, type FlagKey } from '@/core/flags';
 import { hmac, randomToken } from '@/core/ids';
 import { storage } from '@/core/storage';
-import { requireBranch, type BranchContext } from '@/core/tenant';
+import { regionOf, requireBranch, type BranchContext } from '@/core/tenant';
 import { clock } from '@/core/time';
 import { liveBillOfVisit, getBill, type FullBill, taxRatesByMethod, totalsByMethod } from '@/modules/billing';
 import { getConfig, getConfigVersion, listPaymentMethods, type BranchConfig, type MethodType } from '@/modules/config';
 import { getTable, resolveQr, tableLabels, type TableRow } from '@/modules/floor';
 import { currentMenu, soldOutIds } from '@/modules/menu';
 import { guestMayCancel, ordersOfVisit, visitHasOrders, visitHasOrdersAtTable } from '@/modules/ordering';
-import { attemptsOfBill } from '@/modules/payments';
+import { attemptsOfBill, paymentProviders } from '@/modules/payments';
 import { findBranch, findOrg, toBranchRef, toOrgRef, type OrgRow } from '@/modules/platform';
 import { requestsOfVisit } from '@/modules/service';
 import { getVisit, guestOf, hasFeedback, joinVisit, lastVisitOfDevice, liveVisitAtTable, orderingAllowed, takeawayVisitOfDevice, visitOfDevice, type VisitRow } from '@/modules/session';
@@ -163,6 +163,7 @@ export async function guestState(s: GuestScope) {
       surface: s.org.surface,
       logo: s.org.logoPath ? storage().publicUrl(`${s.org.logoPath}-320.webp`) : null,
       branch: ctx.branch.name,
+      region: regionOf(ctx),
       timezone: ctx.branch.timezone,
       poweredBy: config.guestApp.showPoweredBy,
       languages: s.config.guestApp.languages,
@@ -229,7 +230,7 @@ async function payChoices(s: GuestScope, config: BranchConfig) {
       if (!row || !s.flags['payments.static_qr'] || !row.details.qrImagePath) continue;
       out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr, accountTitle: row.details.accountTitle, displayId: row.details.displayId, qrUrl: await storage().signedUrl(row.details.qrImagePath, 600) });
     } else if (m.type === 'provider') {
-      if (row && s.flags['payments.provider']) out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr, provider: row.providerKey ?? 'mock' });
+      if (row && s.flags['payments.provider'] && paymentProviders(s.ctx.org.country).some((p) => p.key === (row.providerKey ?? 'mock'))) out.push({ type: m.type, id: row.id, en: row.labelEn, ur: row.labelUr, provider: row.providerKey ?? 'mock' });
     } else out.push({ type: m.type, id: row?.id ?? null, en: row?.labelEn ?? null, ur: row?.labelUr ?? null });
   }
   return out;
@@ -251,7 +252,8 @@ export async function receiptView(orgId: string, branchId: string, billId: strin
     surface: org?.surface ?? 'light',
     logo: org?.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null,
     branch: ctx.branch.name,
-    timezone: ctx.branch.timezone,
+    // The bill's own currency, whatever the restaurant does later.
+    region: { ...regionOf(ctx), currency: bill.currency },
     table: label,
     bill: billView(bill, config),
     businessDate: bill.businessDate,

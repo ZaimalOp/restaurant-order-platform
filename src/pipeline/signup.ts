@@ -5,6 +5,7 @@ import { AppError } from '@/core/errors';
 import type { RequestMeta } from './context';
 import { randomToken } from '@/core/ids';
 import { log } from '@/core/logging';
+import type { CountryCode } from '@/core/region';
 import { clock } from '@/core/time';
 import type { PresetKey } from '@/modules/config';
 import { requireInvite } from './invite';
@@ -22,6 +23,9 @@ export interface SignupInput {
   password: string;
   phone: string;
   tables: number;
+  /** Decides the currency and the choice of time zones (D-89). */
+  country: CountryCode;
+  timeZone?: string;
   kind: PresetKey;
   /** From the link the founder sent (D-88). */
   invite: string;
@@ -56,6 +60,7 @@ export async function selfSignup(meta: RequestMeta, i: SignupInput): Promise<{ o
     org: {
       slug: slugFor(i.restaurant),
       name: i.restaurant.trim(),
+      country: i.country,
       planCode: 'trial',
       status: 'trial',
       trialEndsAt: new Date(clock.now().getTime() + TRIAL_DAYS * 86_400_000),
@@ -65,6 +70,7 @@ export async function selfSignup(meta: RequestMeta, i: SignupInput): Promise<{ o
       name: i.branch.trim(),
       phone: i.phone.trim(),
       preset: i.kind,
+      timeZone: i.timeZone,
       configPatch: { ordering: { qrOrderingEnabled: false } },
     },
     owner: { displayName: i.ownerName.trim(), email, password: i.password, phone: i.phone.trim() },

@@ -9,6 +9,7 @@ import { AppError } from '@/core/errors';
 import { rawSql } from '@/core/db';
 import { sha256 } from '@/core/ids';
 import { assertNotLimited, rateLimit } from '@/core/ratelimit';
+import { COUNTRY_CODES } from '@/core/region';
 import { checkTwoStep, ensureProfile, findUsername, twoStepOn } from '@/modules/identity';
 import { findOrgBySlug, findPlatformUser, upsertPlatformUser } from '@/modules/platform';
 import { requireInvite } from '@/pipeline/invite';
@@ -36,8 +37,10 @@ const signup = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[\d\s-]{10,16}$/),
+    .regex(/^\+?[\d\s()-]{7,20}$/),
   tables: z.number().int().min(1).max(60),
+  country: z.enum(COUNTRY_CODES),
+  timeZone: z.string().max(60).optional(),
   kind: z.enum(['cafe_simple', 'restaurant_stations', 'qr_repeat_orders', 'staff_controlled']),
   agree: z.literal(true),
   invite: z.string().min(1).max(200),

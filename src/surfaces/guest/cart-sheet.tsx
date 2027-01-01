@@ -7,8 +7,7 @@ import { useState, type CSSProperties } from 'react';
 import { Roll, useFlip } from '@/components/motion';
 import { Button, cn, EmptyState, ErrorNote, Field, Select, Sheet, Stepper, Textarea, TextField } from '@/components/ui';
 import { pick } from '@/core/i18n';
-import { formatTime } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { useDates, useMoney } from '@/core/region/client';
 import { findItem, priceLine, type MenuSnapshot } from '@/modules/menu/client';
 import type { Cart, CartEntry } from '../menu/cart';
 import { GuestError, guestCommand, type State } from './api';
@@ -20,6 +19,8 @@ interface Placed {
 }
 
 export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit, onPlaced, onSuggest }: { token: string; open: boolean; onOpenChange: (o: boolean) => void; cart: Cart; menu: MenuSnapshot; state: State; onEdit: (l: CartEntry) => void; onPlaced: (n: number, pending: boolean) => void; onSuggest?: (itemId: string) => void }) {
+  const money = useMoney();
+  const dates = useDates();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
   const te = useTranslations('errors');
@@ -59,7 +60,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
         const details = e instanceof GuestError ? e.details : undefined;
         if (code === 'PRICE_CHANGED') {
           const changed = (details?.lines as { index: number; nowPaisa: number }[]) ?? [];
-          setProblems(Object.fromEntries(changed.map((c) => [cart.lines[c.index]?.key, t('newPrice', { price: formatPaisa(c.nowPaisa, locale) })])));
+          setProblems(Object.fromEntries(changed.map((c) => [cart.lines[c.index]?.key, t('newPrice', { price: money(c.nowPaisa) })])));
           cart.acceptPrices(menu, changed);
         } else if (code === 'ITEMS_UNAVAILABLE') {
           const bad = (details?.lines as { index: number; problem: string }[]) ?? [];
@@ -85,7 +86,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
             <div className="flex items-baseline justify-between">
               <span className="font-semibold">{t('subtotal')}</span>
               <span className="font-display text-2xl font-extrabold tnum">
-                <Roll>{formatPaisa(cart.totalPaisa, locale)}</Roll>
+                <Roll>{money(cart.totalPaisa)}</Roll>
               </span>
             </div>
             <p className="text-sm text-muted">{t('estimate')}</p>
@@ -125,7 +126,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
                   {problems[l.key] ? <p className="mt-1 text-sm font-semibold text-s-alert">{problems[l.key]}</p> : null}
                 </div>
                 <span className="shrink-0 font-semibold tnum">
-                  <Roll>{formatPaisa(l.seenUnitPaisa * l.quantity, locale)}</Roll>
+                  <Roll>{money(l.seenUnitPaisa * l.quantity)}</Roll>
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between">
@@ -152,7 +153,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
                   <option value="">{t('pickupAsap')}</option>
                   {slots.map((s) => (
                     <option key={s.toISOString()} value={s.toISOString()}>
-                      {formatTime(s, locale)}
+                      {dates.time(s)}
                     </option>
                   ))}
                 </Select>
@@ -172,6 +173,7 @@ export function CartSheet({ token, open, onOpenChange, cart, menu, state, onEdit
 
 /** "Goes well with your order" (D-58): what the restaurant paired with dishes in the cart, not already in it. */
 function Suggestions({ menu, cart, soldOut, onPick }: { menu: MenuSnapshot; cart: Cart; soldOut: string[]; onPick: (itemId: string) => void }) {
+  const money = useMoney();
   const t = useTranslations('guest');
   const locale = useLocale();
   const inCart = new Set(cart.lines.map((l) => l.itemId));
@@ -193,7 +195,7 @@ function Suggestions({ menu, cart, soldOut, onPick }: { menu: MenuSnapshot; cart
           <button key={i.id} type="button" onClick={() => onPick(i.id)} style={{ '--i': n } as CSSProperties} className="enter press flex min-h-12 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-card px-3 text-sm font-semibold shadow-lift-1">
             <Plus className="size-4 text-brand-strong" aria-hidden />
             {pick(locale, i.nameEn, i.nameUr)}
-            <span className="font-normal text-muted tnum">{formatPaisa(i.pricePaisa, locale)}</span>
+            <span className="font-normal text-muted tnum">{money(i.pricePaisa)}</span>
           </button>
         ))}
       </div>

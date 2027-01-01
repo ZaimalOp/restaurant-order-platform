@@ -2,6 +2,7 @@ import { char, check, date, index, integer, jsonb, pgTable, text, unique, unique
 import { sql } from 'drizzle-orm';
 
 import { branchId, createdAt, oneOf, orgId, paisa, pk, tenantKey, ts, updatedAt, version } from '@/core/db/columns';
+import type { CurrencyCode } from '@/core/money';
 
 export const BILL_STATUSES = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOIDED'] as const;
 
@@ -16,7 +17,7 @@ export const bills = pgTable(
     businessDate: date('business_date', { mode: 'string' }).notNull(),
     status: text('status').$type<(typeof BILL_STATUSES)[number]>().notNull().default('DRAFT'),
     mode: text('mode').$type<'internal' | 'companion'>().notNull().default('internal'),
-    currency: char('currency', { length: 3 }).notNull().default('PKR'),
+    currency: char('currency', { length: 3 }).$type<CurrencyCode>().notNull().default('PKR'),
     subtotalPaisa: paisa('subtotal_paisa').notNull().default(0),
     discountPaisa: paisa('discount_paisa').notNull().default(0),
     serviceChargePaisa: paisa('service_charge_paisa').notNull().default(0),

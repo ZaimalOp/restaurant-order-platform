@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ConciergeBell, Plus, Sparkles, Star, Wand2 } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useMemo, useState, type CSSProperties } from 'react';
 
 import { Button, cn, Field, Input, PageHeader, Section, Segmented, Select, TextField, Toggle } from '@/components/ui';
@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/toast';
 import { callApi, useErrorText, useStaffApi, useStaffCommand, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { schemeVars, type Surface } from '@/core/client/color';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { UploadButton } from './upload';
 
 type OrgBrand = Json<StaffOutput<'org.get'>>['org'];
@@ -192,8 +192,8 @@ function ColourField({ label, hint, value, onChange }: { label: string; hint: st
 
 /** The guest menu in the chosen scheme, drawn with the app's own colour variables. */
 function Preview({ name, logo, color, accent, surface }: { name: string; logo: string | null; color: string; accent: string; surface: Surface }) {
+  const money = useMoney();
   const t = useTranslations('admin.org');
-  const locale = useLocale();
   const scheme = useMemo(() => schemeVars({ color: HEX.test(color) ? color : '#1766d6', accent: HEX.test(accent) ? accent : undefined, surface }), [color, accent, surface]);
   return (
     <div style={scheme.style as CSSProperties} className={cn('overflow-hidden rounded-[2rem] border-[6px] border-[#0b1a33] bg-paper text-ink shadow-lift-3', scheme.className)}>
@@ -232,7 +232,7 @@ function Preview({ name, logo, color, accent, surface }: { name: string; logo: s
                   <Star key={i} className="size-3.5" fill={i < d.rating ? 'currentColor' : 'none'} />
                 ))}
               </p>
-              <p className="font-bold text-brand-strong tnum">{formatPaisa(d.price, locale)}</p>
+              <p className="font-bold text-brand-strong tnum">{money(d.price)}</p>
             </div>
             <span className="grid size-10 place-items-center rounded-xl bg-brand text-on-brand">
               <Plus className="size-5" aria-hidden />
@@ -244,7 +244,7 @@ function Preview({ name, logo, color, accent, surface }: { name: string; logo: s
             <Sparkles className="size-4" aria-hidden />
             {t('previewCart')}
           </span>
-          <span className="tnum">{formatPaisa(113_000, locale)}</span>
+          <span className="tnum">{money(113_000)}</span>
         </div>
       </div>
     </div>

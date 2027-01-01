@@ -51,6 +51,10 @@ Visit, order, kitchen ticket, bill, payment attempt and task each have one table
 
 Each branch has versioned, validated settings with defaults. An open table keeps the version it started with. Feature flags resolve plan → restaurant → branch → kill switch.
 
+## Country, currency and time (D-89)
+
+`organizations.country` and `.currency`, `branches.timezone`. `TenantContext` carries them, so the server formats and counts with `ctx.org.currency` and `ctx.branch.timezone`. In the browser a `RegionProvider` (set by the staff, owner and guest layouts) feeds `useMoney`, `useToday` and `useDates` from `core/region/client`. `formatPaisa` and the date helpers have no default currency or time zone on purpose. To add a country: one line in `src/core/region/index.ts`, its currency in `src/core/money/currencies.ts` if new, and its names in `messages/*/staff.json`; `tests/unit/region.test.ts` checks the rest.
+
 ## Live updates
 
 Supabase Realtime when configured; otherwise server-sent events from `/api/staff-stream`; otherwise polling every 5 s. Screens show which one they are on.

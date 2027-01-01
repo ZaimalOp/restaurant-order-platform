@@ -22,6 +22,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { formatDay } from '@/core/i18n/dates';
+import { useRegion } from '@/core/region/client';
 
 type Data = Json<StaffOutput<'setup.status'>>;
 type Step = Data['steps'][number];
@@ -39,6 +40,7 @@ const ICONS: Record<Step['key'], LucideIcon> = {
 /** Getting started (D-70): a new restaurant's path from sign-up to its first guest order, in order. */
 export function StartAdmin() {
   const t = useTranslations('admin.start');
+  const { country } = useRegion();
   const locale = useLocale();
   const errText = useErrorText();
   const api = useStaffApi();
@@ -126,7 +128,7 @@ export function StartAdmin() {
                     )}
                   </p>
                   <p className="mt-0.5 text-muted">
-                    {s.done ? t(`${s.key}.doneHint`, { n: s.count }) : t(`${s.key}.hint`)}
+                    {s.done ? t(`${s.key}.doneHint`, { n: s.count }) : t(`${s.key}.hint`, { country })}
                   </p>
                   {s.key === 'live' ? (
                     s.done ? null : (

@@ -11,7 +11,9 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOpName, StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { CURRENCIES, moneyText } from '@/core/money';
+import { COUNTRIES } from '@/core/region';
+import { useBriefMoney, useMoney, useRegion } from '@/core/region/client';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { OrderPad } from '../staff/order-pad';
 import { usePlace } from '../staff/place';
@@ -89,8 +91,8 @@ function Cashier() {
 }
 
 function Claims({ d, now, onOpen }: { d: Board; now: number; onOpen: (id: string) => void }) {
+  const money = useMoney();
   const t = useTranslations('cashier');
-  const locale = useLocale();
   const errText = useErrorText();
   const verify = useStaffCommand('payment.verify', { invalidate: REFRESH });
   const reject = useStaffCommand('payment.reject', { invalidate: REFRESH });
@@ -107,7 +109,7 @@ function Claims({ d, now, onOpen }: { d: Board; now: number; onOpen: (id: string
         {d.claims.map((c) => (
           <Card key={c.id} className="enter-drop border-2 border-s-hold p-3 shadow-lift-2">
             <button type="button" className="block w-full text-start font-semibold" onClick={() => c.visitId && onOpen(c.visitId)}>
-              {t('claimLine', { table: c.table, amount: formatPaisa(c.amountPaisa, locale) })}
+              {t('claimLine', { table: c.table, amount: money(c.amountPaisa) })}
             </button>
             <p className="mt-0.5 text-sm text-muted">
               {c.claimedAt ? t('claimSince', { time: clockText((now - Date.parse(c.claimedAt)) / 1000) }) : ''}
@@ -127,7 +129,7 @@ function Claims({ d, now, onOpen }: { d: Board; now: number; onOpen: (id: string
       <ConfirmDialog
         open={ask !== null}
         onOpenChange={(o) => !o && setAsk(null)}
-        title={ask ? t('verifyAsk', { amount: formatPaisa(ask.amountPaisa, locale) }) : ''}
+        title={ask ? t('verifyAsk', { amount: money(ask.amountPaisa) }) : ''}
         body={t('verifyBody')}
         confirmLabel={t('verify')}
         busy={verify.isPending}
@@ -146,10 +148,10 @@ function Claims({ d, now, onOpen }: { d: Board; now: number; onOpen: (id: string
 }
 
 function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: number; selected: string | null; onOpen: (id: string) => void }) {
+  const money = useMoney();
   const placeOf = usePlace();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
-  const locale = useLocale();
   const needle = q.trim().toLowerCase();
   const rank: Record<string, number> = { BILL_REQUESTED: 0, BILL_OPEN: 1, PAID: 2, OPEN: 3, PENDING_APPROVAL: 4 };
   const open = d.tables
@@ -179,7 +181,7 @@ function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: 
             </span>
             <span className="text-end">
               <span className="block text-lg font-bold tnum">
-                <Roll>{formatPaisa(x.bill && x.bill.status !== 'DRAFT' ? x.bill.totalPaisa - x.bill.paidPaisa : x.runningPaisa, locale)}</Roll>
+                <Roll>{money(x.bill && x.bill.status !== 'DRAFT' ? x.bill.totalPaisa - x.bill.paidPaisa : x.runningPaisa)}</Roll>
               </span>
               {x.bill && x.bill.status !== 'DRAFT' ? <span className="text-sm text-muted">{tc('billNumber', { n: x.bill.number })}</span> : null}
             </span>
@@ -191,6 +193,7 @@ function TableList({ d, q, now, selected, onOpen }: { d: Board; q: string; now: 
 }
 
 function Visit({ visitId, now, onBack }: { visitId: string; now: number; onBack: () => void }) {
+  const money = useMoney();
   const placeOf = usePlace();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
@@ -251,7 +254,7 @@ function Visit({ visitId, now, onBack }: { visitId: string; now: number; onBack:
                         {pick(locale, i.nameEn, i.nameUr)}
                         {i.variantEn ? <span className="text-muted"> · {pick(locale, i.variantEn, i.variantUr)}</span> : null}
                       </span>
-                      <span className="tnum">{formatPaisa(i.unitPaisa * i.quantity, locale)}</span>
+                      <span className="tnum">{money(i.unitPaisa * i.quantity)}</span>
                       {editable && i.status === 'active' && perms.has('order.cancel') && !['CANCELLED', 'REJECTED'].includes(o.status) ? (
                         <button type="button" aria-label={`${t('cancelItem')}: ${pick(locale, i.nameEn, i.nameUr)}`} onClick={() => setCancel({ orderId: o.id, n: o.orderNumber, itemId: i.id, name: pick(locale, i.nameEn, i.nameUr) })} className="press grid size-8 place-items-center rounded-lg text-muted hover:bg-sunk">
                           <X className="size-4" aria-hidden />
@@ -367,6 +370,7 @@ function CloseTable({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onC
 }
 
 function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onClosed: () => void }) {
+  const money = useMoney();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -404,7 +408,6 @@ function BillPanel({ d, perms, onClosed }: { d: Detail; perms: Set<string>; onCl
     );
   }
   const draft = bill.status === 'DRAFT';
-  const money = (p: number) => formatPaisa(p, locale);
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -559,8 +562,10 @@ function Row({ k, v, strong }: { k: React.ReactNode; v: string; strong?: boolean
 }
 
 function TakePayment({ d, bill, method }: { d: Detail; bill: Bill; method: string }) {
+  const money = useMoney();
+  const brief = useBriefMoney();
+  const { currency } = useRegion();
   const t = useTranslations('cashier');
-  const locale = useLocale();
   const errText = useErrorText();
   const left = bill.totalPaisa - bill.paidPaisa;
   const [kind, setKind] = useState<'cash' | 'card_counter'>(method === 'card_counter' ? 'card_counter' : 'cash');
@@ -573,13 +578,13 @@ function TakePayment({ d, bill, method }: { d: Detail; bill: Bill; method: strin
   const pay = splitting ? Math.min(amount, left) : left;
   const tendered = given ?? pay;
   const change = Math.max(0, tendered - pay);
-  const notes = [...new Set([pay, ...[50_000, 100_000, 500_000].map((n) => Math.ceil(pay / n) * n)])].filter((n) => n >= pay).sort((a, b) => a - b).slice(0, 4);
+  const notes = [...new Set([pay, ...CURRENCIES[currency].notes.map((n) => Math.ceil(pay / n) * n)])].filter((n) => n >= pay).sort((a, b) => a - b).slice(0, 4);
 
   return (
     <Card className="space-y-4 p-4">
       <div className="flex items-baseline justify-between">
         <h3 className="font-bold">{t('payment')}</h3>
-        <p className="text-2xl font-extrabold tnum">{formatPaisa(pay, locale)}</p>
+        <p className="text-2xl font-extrabold tnum">{money(pay)}</p>
       </div>
       <Segmented
         label={t('payment')}
@@ -601,17 +606,17 @@ function TakePayment({ d, bill, method }: { d: Detail; bill: Bill; method: strin
       ) : null}
       {kind === 'cash' ? (
         <>
-          <MoneyField label={t('tendered')} value={given} onValue={setGiven} placeholder={String(pay / 100)} />
+          <MoneyField label={t('tendered')} value={given} onValue={setGiven} placeholder={moneyText(pay)} />
           <div className="flex flex-wrap gap-2">
             {notes.map((n) => (
               <button key={n} type="button" onClick={() => setGiven(n)} className={cn('press min-h-11 rounded-xl border px-4 font-semibold tnum', tendered === n ? 'border-brand bg-brand-soft' : 'border-line-strong')}>
-                {n === pay ? t('exact') : formatPaisa(n, locale)}
+                {n === pay ? t('exact') : brief(n)}
               </button>
             ))}
           </div>
           <p className="flex items-baseline justify-between rounded-xl bg-s-ready-soft px-4 py-3 text-s-ready">
             <span className="font-semibold">{t('change')}</span>
-            <span className="text-2xl font-extrabold tnum">{formatPaisa(change, locale)}</span>
+            <span className="text-2xl font-extrabold tnum">{money(change)}</span>
           </p>
         </>
       ) : (
@@ -644,9 +649,9 @@ function TakePayment({ d, bill, method }: { d: Detail; bill: Bill; method: strin
 }
 
 function Payments({ bill, canRefund }: { bill: Bill; canRefund: boolean }) {
+  const money = useMoney();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
-  const locale = useLocale();
   const errText = useErrorText();
   const refund = useStaffCommand('payment.refund', { invalidate: REFRESH });
   const [ask, setAsk] = useState<Bill['attempts'][number] | null>(null);
@@ -661,7 +666,7 @@ function Payments({ bill, canRefund }: { bill: Bill; canRefund: boolean }) {
               {a.reference ? <span className="text-sm text-muted"> · {a.reference}</span> : null}
             </span>
             <span className="text-sm text-muted">{tc(`payment.${a.status}`)}</span>
-            <span className="font-semibold tnum">{formatPaisa(a.amountPaisa, locale)}</span>
+            <span className="font-semibold tnum">{money(a.amountPaisa)}</span>
             {canRefund && a.status === 'SUCCEEDED' && !bill.refunds.some((r) => r.paymentAttemptId === a.id) ? (
               <Button size="sm" variant="ghost" onClick={() => setAsk(a)}>
                 {t('refund')}
@@ -674,14 +679,14 @@ function Payments({ bill, canRefund }: { bill: Bill; canRefund: boolean }) {
             <span className="flex-1">
               {t('refund')} <span className="text-sm">{r.reason}</span>
             </span>
-            <span className="tnum">{formatPaisa(-r.amountPaisa, locale)}</span>
+            <span className="tnum">{money(-r.amountPaisa)}</span>
           </li>
         ))}
       </ul>
       <ConfirmDialog
         open={ask !== null}
         onOpenChange={(o) => !o && setAsk(null)}
-        title={`${t('refundTitle')}: ${ask ? formatPaisa(ask.amountPaisa, locale) : ''}`}
+        title={`${t('refundTitle')}: ${ask ? money(ask.amountPaisa) : ''}`}
         body={t('refundBody')}
         confirmLabel={t('refund')}
         danger
@@ -756,6 +761,7 @@ function DiscountDialog({ billId, capBps, canComp, onClose }: { billId: string; 
 
 /** The restaurant's own till makes the official invoice (§11.4). */
 function Companion({ bill }: { bill: Bill }) {
+  const money = useMoney();
   const t = useTranslations('cashier');
   const locale = useLocale();
   const errText = useErrorText();
@@ -784,11 +790,11 @@ function Companion({ bill }: { bill: Bill }) {
           <li key={g.name + g.unit} className="flex items-baseline gap-3 text-xl">
             <span className="w-12 text-2xl font-extrabold tnum">{g.qty}×</span>
             <span className="flex-1">{g.name}</span>
-            <span className="font-bold tnum">{formatPaisa(g.unit, locale)}</span>
+            <span className="font-bold tnum">{money(g.unit)}</span>
           </li>
         ))}
       </ul>
-      <p className="text-end text-3xl font-extrabold tnum">{formatPaisa(bill.totalPaisa, locale)}</p>
+      <p className="text-end text-3xl font-extrabold tnum">{money(bill.totalPaisa)}</p>
       <Segmented
         label={t('payment')}
         value={kind}
@@ -807,16 +813,15 @@ function Companion({ bill }: { bill: Bill }) {
 }
 
 function DayEnd() {
+  const money = useMoney();
   const t = useTranslations('cashier');
   const tc = useTranslations('common');
-  const locale = useLocale();
   const errText = useErrorText();
   const [date, setDate] = useState('');
   const q = useStaffQuery('cashier.dayEnd', date ? { date } : undefined);
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
   const { totals, methods, bills } = q.data;
-  const money = (p: number) => formatPaisa(p, locale);
   return (
     <div className="space-y-5">
       <TextField label={t('day.date')} type="date" value={date || q.data.date} onChange={(e) => setDate(e.target.value)} />
@@ -922,8 +927,9 @@ function OfferCodeDesk({ billId }: { billId: string }) {
 
 /** The guest's stamp card at the counter (D-59): add the number the guest says, spend a reward when it is ready. */
 function StampCardDesk({ d, perms }: { d: Detail; perms: Set<string> }) {
+  const money = useMoney();
+  const { country } = useRegion();
   const t = useTranslations('cashier');
-  const locale = useLocale();
   const errText = useErrorText();
   const link = useStaffCommand('loyalty.link', { invalidate: REFRESH });
   const redeem = useStaffCommand('loyalty.redeem', { invalidate: REFRESH });
@@ -936,7 +942,7 @@ function StampCardDesk({ d, perms }: { d: Detail; perms: Set<string> }) {
   const bill = d.bill;
   const fail = (e: unknown) => toast(errText(e), 'error');
   const rewardOn = bill?.adjustments.some((a) => a.source === 'loyalty');
-  const reward = formatPaisa(l.rewardPaisa, locale);
+  const reward = money(l.rewardPaisa);
   return (
     <Card className="p-4">
       <div className="flex items-center gap-3">
@@ -974,13 +980,13 @@ function StampCardDesk({ d, perms }: { d: Detail; perms: Set<string> }) {
             link.mutate({ visitId: d.visit.id, phone, name: name.trim() || null, consent: true }, { onSuccess: () => setOpen(false), onError: fail });
           }}
         >
-          <TextField label={t('stampPhone')} type="tel" inputMode="tel" dir="ltr" placeholder="0300 1234567" value={phone} maxLength={24} onChange={(e) => setPhone(e.target.value)} />
+          <TextField label={t('stampPhone')} type="tel" inputMode="tel" dir="ltr" placeholder={COUNTRIES[country].example} value={phone} maxLength={24} onChange={(e) => setPhone(e.target.value)} />
           <TextField label={t('stampName')} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
           <label className="flex items-start gap-3 text-sm sm:col-span-2">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>{t('stampAgreed')}</span>
           </label>
-          <Button type="submit" className="sm:col-span-2" busy={link.isPending} disabled={!agreed || phone.replace(/\D/g, '').length < 10}>
+          <Button type="submit" className="sm:col-span-2" busy={link.isPending} disabled={!agreed || phone.replace(/\D/g, '').length < 8}>
             {t('stampSave')}
           </Button>
         </form>

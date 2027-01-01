@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 
 import { env } from '@/core/env';
+import { HOME } from '@/core/region';
+import { RegionProvider } from '@/core/region/client';
 import { findPlatformUser } from '@/modules/platform';
 import { PlatformConsole, type View } from '@/surfaces/platform/console';
 import { requireUser } from '../../../_lib/session';
@@ -22,5 +24,9 @@ export default async function Page({ params }: { params: Promise<{ path?: string
   if (!(await findPlatformUser(user.userId))) notFound();
   const view = viewOf((await params).path ?? []);
   if (!view) notFound();
-  return <PlatformConsole view={view} product={env().NEXT_PUBLIC_PRODUCT_NAME} />;
+  return (
+    <RegionProvider region={HOME}>
+      <PlatformConsole view={view} product={env().NEXT_PUBLIC_PRODUCT_NAME} />
+    </RegionProvider>
+  );
 }

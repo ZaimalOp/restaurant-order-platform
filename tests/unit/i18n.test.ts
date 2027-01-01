@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { FLAG_KEYS } from '@/core/flags/keys';
 import { NAMESPACES } from '@/core/i18n/messages';
 
 type Tree = { [k: string]: string | string[] | Tree };
@@ -46,6 +47,13 @@ describe('translations', () => {
       }
     });
   }
+
+  it('every feature has a name on the plan and Features screens', () => {
+    for (const lang of ['en', 'ur']) {
+      const names = (JSON.parse(readFileSync(path.join(process.cwd(), 'messages', lang, 'admin.json'), 'utf8')) as { org: { flag: Record<string, string> } }).org.flag;
+      expect(FLAG_KEYS.filter((k) => !names[k.replaceAll('.', '_')]), lang).toEqual([]);
+    }
+  });
 
   it('the product name is never written into text', () => {
     for (const l of ['en', 'ur']) for (const ns of NAMESPACES) expect(JSON.stringify(read(l, ns))).not.toMatch(/TableFlow|QRServing/i);

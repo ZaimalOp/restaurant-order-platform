@@ -32,7 +32,8 @@ import {
 } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { COUNTRIES } from '@/core/region';
+import { useMoney, useRegion } from '@/core/region/client';
 import { GuestError, guestCommand, type State } from './api';
 
 type Bill = NonNullable<State['bill']>;
@@ -40,9 +41,9 @@ type Method = NonNullable<State['payment']>['methods'][number];
 const ICON = { cash: Banknote, card_counter: CreditCard, static_qr: QrCode, provider: Smartphone } as const;
 
 export function BillLines({ bill, title }: { bill: Bill; title: string }) {
+  const money = useMoney();
   const t = useTranslations('guest');
   const locale = useLocale();
-  const money = (p: number) => formatPaisa(p, locale);
   const row = (label: string, value: string, cls?: string) => (
     <div className={cn('flex justify-between gap-3', cls)}>
       <dt>{label}</dt>
@@ -90,9 +91,9 @@ export function BillLines({ bill, title }: { bill: Bill; title: string }) {
 }
 
 export function BillView({ token, state, refresh }: { token: string; state: State; refresh: () => Promise<void> }) {
+  const money = useMoney();
   const t = useTranslations('guest');
   const te = useTranslations('errors');
-  const locale = useLocale();
   const [method, setMethod] = useState<Method | null>(null);
   const [busy, setBusy] = useState(false);
   // Keeps the thank-you (and the review link) on screen after the state stops asking for feedback.
@@ -267,7 +268,7 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
                         <StaticQr
                           token={token}
                           m={m}
-                          amount={formatPaisa(left, locale)}
+                          amount={money(left)}
                           billNumber={bill.number}
                           refresh={refresh}
                         />
@@ -291,9 +292,10 @@ const PHONE_KEY = 'stamp-card-phone';
 
 /** Stamp card by phone number (D-59). The number is remembered on this phone only, to save typing next time. */
 function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalty; refresh: () => Promise<void> }) {
+  const { country } = useRegion();
+  const money = useMoney();
   const t = useTranslations('guest');
   const te = useTranslations('errors');
-  const locale = useLocale();
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
@@ -309,12 +311,12 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
     }, 0);
     return () => clearTimeout(t);
   }, []);
-  const reward = formatPaisa(loyalty.rewardPaisa, locale);
+  const reward = money(loyalty.rewardPaisa);
   const points = loyalty.mode === 'points';
   const rule = points
-    ? t('pointRule', { rupees: formatPaisa(loyalty.rupeesPerPoint * 100, locale), n: loyalty.stampsForReward, reward })
+    ? t('pointRule', { rupees: money(loyalty.rupeesPerPoint * 100), n: loyalty.stampsForReward, reward })
     : loyalty.minBillPaisa > 0
-      ? t('stampRule', { min: formatPaisa(loyalty.minBillPaisa, locale), n: loyalty.stampsForReward, reward })
+      ? t('stampRule', { min: money(loyalty.minBillPaisa), n: loyalty.stampsForReward, reward })
       : t('stampRuleAny', { n: loyalty.stampsForReward, reward });
   const card = loyalty.card;
   if (card && points) {
@@ -413,7 +415,7 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
             await refresh();
           } catch (err) {
             const code = err instanceof GuestError ? err.code : 'INTERNAL';
-            setError(code === 'VALIDATION' ? t('stampPhoneBad') : te.has(code) ? te(code) : te('INTERNAL'));
+            setError(code === 'VALIDATION' ? t('stampPhoneBad', { example: COUNTRIES[country].example }) : te.has(code) ? te(code) : te('INTERNAL'));
           }
           setBusy(false);
         }}
@@ -424,7 +426,7 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
           inputMode="tel"
           autoComplete="tel"
           dir="ltr"
-          placeholder="0300 1234567"
+          placeholder={COUNTRIES[country].example}
           value={phone}
           maxLength={24}
           onChange={(e) => setPhone(e.target.value)}
@@ -450,7 +452,7 @@ function StampCard({ token, loyalty, refresh }: { token: string; loyalty: Loyalt
           type="submit"
           className="w-full"
           busy={busy}
-          disabled={!consent || phone.replace(/\D/g, '').length < 10}
+          disabled={!consent || phone.replace(/\D/g, '').length < 8}
         >
           {t('stampJoin')}
         </Button>
@@ -768,15 +770,15 @@ function PayChoice({
 
 /** Under a method on the bill: its tax and what this bill comes to with it. */
 function MethodPrice({ choice, type }: { choice: State['payChoice']; type: string }) {
+  const money = useMoney();
   const t = useTranslations('guest');
-  const locale = useLocale();
   const m = choice?.methods.find((x) => x.type === type);
   if (!m || (m.taxBps === null && m.totalPaisa === null)) return null;
   return (
     <span className="block text-sm font-normal text-muted">
       {[
         m.taxBps !== null ? t('taxRate', { pct: m.taxBps / 100 }) : null,
-        m.totalPaisa !== null ? formatPaisa(m.totalPaisa, locale) : null,
+        m.totalPaisa !== null ? money(m.totalPaisa) : null,
       ]
         .filter(Boolean)
         .join(' · ')}

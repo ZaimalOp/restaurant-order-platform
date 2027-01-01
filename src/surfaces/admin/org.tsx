@@ -37,12 +37,14 @@ import {
   Toggle,
   type Tone,
 } from '@/components/ui';
+import { ZoneField } from '@/components/region-fields';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { FLAG_KEYS } from '@/core/flags/keys';
-import { formatDate, formatDateTime } from '@/core/i18n/dates';
 import { formatPaisa } from '@/core/money';
+import { COUNTRIES } from '@/core/region';
+import { useDates, useMoney, useRegion, useRoundMoney, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { PRESETS, type PresetKey } from '@/modules/config/client';
 import { useLogout } from '../staff/logout';
@@ -171,12 +173,13 @@ export function OrgScreen({ section }: { section: OrgSection }) {
 }
 
 function Overview() {
+  const money = useMoney();
+  const whole = useRoundMoney();
   const t = useTranslations('admin.org');
   const ta = useTranslations('analytics');
-  const locale = useLocale();
   const api = useStaffApi();
   const errText = useErrorText();
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+  const today = useToday();
   const q = useStaffQuery('reports.branches', { from: addDays(today, -29), to: today });
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
@@ -188,11 +191,11 @@ function Overview() {
           {q.data.map((b) => (
             <tr key={b.slug}>
               <Td className="text-base font-bold">{b.name}</Td>
-              <Td className="tnum">{formatPaisa(b.grossPaisa, locale)}</Td>
+              <Td className="tnum">{money(b.grossPaisa)}</Td>
               <Td className="tnum">{b.orders.toLocaleString('en')}</Td>
               <Td className="tnum">{b.orders ? `${Math.round((b.qrOrders / b.orders) * 100)}%` : '—'}</Td>
               <Td className="tnum">
-                {b.aovPaisa === null ? ta('notEnough') : formatPaisa(Math.round(b.aovPaisa / 100) * 100, locale)}
+                {b.aovPaisa === null ? ta('notEnough') : whole(b.aovPaisa)}
               </Td>
               <Td className="tnum">{b.cancellations}</Td>
               <Td>
@@ -274,7 +277,9 @@ function AddBranch({ onClose }: { onClose: () => void }) {
   const ts = useTranslations('admin.settings');
   const tc = useTranslations('common');
   const errText = useErrorText();
-  const [f, setF] = useState({ name: '', slug: '', address: '', phone: '', preset: 'cafe_simple' as PresetKey });
+  const tr = useTranslations('staff.region');
+  const { country, timeZone } = useRegion();
+  const [f, setF] = useState({ name: '', slug: '', address: '', phone: '', timeZone, preset: 'cafe_simple' as PresetKey });
   const create = useStaffCommand('branch.create', { invalidate: ['org.get', 'me.org'] });
   return (
     <Modal
@@ -292,6 +297,7 @@ function AddBranch({ onClose }: { onClose: () => void }) {
                 slug: f.slug,
                 address: f.address.trim() || null,
                 phone: f.phone.trim() || null,
+                timeZone: f.timeZone,
                 preset: f.preset,
               },
               { onSuccess: onClose, onError: (e) => toast(errText(e), 'error') },
@@ -336,6 +342,9 @@ function AddBranch({ onClose }: { onClose: () => void }) {
           maxLength={40}
           onChange={(e) => setF({ ...f, phone: e.target.value })}
         />
+        {COUNTRIES[country].timeZones.length > 1 ? (
+          <ZoneField country={country} label={tr('zoneLabel')} hint={tr('zoneHint')} value={f.timeZone} onChange={(zone) => setF({ ...f, timeZone: zone })} />
+        ) : null}
         <Field label={t('startWith')}>
           {(p) => (
             <Select {...p} value={f.preset} onChange={(e) => setF({ ...f, preset: e.target.value as PresetKey })}>
@@ -457,15 +466,17 @@ function Modules({ org }: { org: Org }) {
 }
 
 function Subscription() {
-  const t = useTranslations('admin.org');
+  const dates = useDates();
+  const money = useMoney();
   const locale = useLocale();
+  const t = useTranslations('admin.org');
   const errText = useErrorText();
   const q = useStaffQuery('org.subscription');
   if (q.isPending) return <SkeletonList />;
   if (q.isError) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
   if (!q.data) return <EmptyState icon={CreditCard} title={t('noPlan')} />;
   const d = q.data;
-  const date = (s: string | null) => (s ? formatDate(s, locale) : '—');
+  const date = (s: string | null) => (s ? dates.date(s) : '—');
   return (
     <>
       <PageHeader title={t('plan')} />
@@ -477,8 +488,8 @@ function Subscription() {
           <dl className="space-y-1.5">
             {(
               [
-                [t('fee'), formatPaisa(d.monthlyFeePaisa, locale)],
-                [t('setup'), formatPaisa(d.setupFeePaisa, locale)],
+                [t('fee'), d.monthlyFeePaisa === null ? t('feeOnRequest') : money(d.monthlyFeePaisa)],
+                [t('setup'), d.setupFeePaisa === null ? t('feeOnRequest') : money(d.setupFeePaisa)],
                 [t('periodEnd'), date(d.currentPeriodEnd)],
               ] as const
             ).map(([k, v]) => (
@@ -496,7 +507,7 @@ function Subscription() {
                 <span>
                   {t(`paymentKind.${p.kind}`)} <span className="text-sm text-muted">{date(p.receivedAt)}</span>
                 </span>
-                <span className="tnum">{formatPaisa(p.amountPaisa, locale)}</span>
+                <span className="tnum">{formatPaisa(p.amountPaisa, locale, p.currency)}</span>
               </li>
             ))}
           </ul>
@@ -507,8 +518,8 @@ function Subscription() {
 }
 
 function Audit() {
+  const dates = useDates();
   const t = useTranslations('admin.org');
-  const locale = useLocale();
   const tc = useTranslations('common');
   const errText = useErrorText();
   const [text, setText] = useState('');
@@ -534,7 +545,7 @@ function Audit() {
           <Table head={[t('auditWhen'), t('auditWho'), t('auditWhat'), t('auditWhy')]}>
             {q.data.map((a) => (
               <tr key={a.id}>
-                <Td className="whitespace-nowrap tnum">{formatDateTime(a.at, locale)}</Td>
+                <Td className="whitespace-nowrap tnum">{dates.dateTime(a.at)}</Td>
                 <Td>
                   {a.actor ?? a.actorType}
                   {a.support ? <span className="ms-1 text-sm text-s-hold">{tc('role.support')}</span> : null}

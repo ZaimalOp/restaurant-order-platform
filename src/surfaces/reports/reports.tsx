@@ -9,16 +9,15 @@ import { toast } from '@/components/ui/toast';
 import { callApi, useErrorText, useStaffApi, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatDateTime, formatDay } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { formatDay } from '@/core/i18n/dates';
+import { shortMoney } from '@/core/money';
+import { useDates, useMoney, useRoundMoney, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { StaffShell } from '../staff/shell';
 import { Bars, Columns, Heat, Panel, SplitBar, TableToggle, Tile } from './charts';
 
 type Report = Json<StaffOutput<'reports.range'>>;
 
-/** Averages are shown in whole rupees. */
-const whole = (p: number) => Math.round(p / 100) * 100;
 
 export function ReportsScreen() {
   return (
@@ -42,6 +41,8 @@ function useDuration() {
 }
 
 function Today() {
+  const money = useMoney();
+  const whole = useRoundMoney();
   const t = useTranslations('analytics');
   const locale = useLocale();
   const duration = useDuration();
@@ -56,8 +57,8 @@ function Today() {
       <PageHeader title={t('today')} hint={t('todayHint', { date: formatDay(d.date, locale) })} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label={t('orders')} value={d.orders} def={t('def.orders')} />
-        <Tile label={t('sales')} value={formatPaisa(d.grossPaisa, locale)} def={t('def.sales')} />
-        <Tile label={t('aov')} value={d.aovPaisa === null ? few : formatPaisa(whole(d.aovPaisa), locale)} def={t('def.aov')} />
+        <Tile label={t('sales')} value={money(d.grossPaisa)} def={t('def.sales')} />
+        <Tile label={t('aov')} value={d.aovPaisa === null ? few : whole(d.aovPaisa)} def={t('def.aov')} />
         <Tile label={t('openTables')} value={d.openTables} def={t('def.openTables')} />
         <Tile label={t('openBills')} value={d.openBills} def={t('def.openBills')} />
         <Tile label={t('prep')} value={duration(d.medianPrepSeconds) ?? few} def={t('def.prep')} />
@@ -75,7 +76,7 @@ function Range() {
   const errText = useErrorText();
   const api = useStaffApi();
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: me.data?.branch.timezone ?? 'Asia/Karachi' }).format(new Date());
+  const today = useToday();
   const [preset, setPreset] = useState<Preset>('30');
   const [custom, setCustom] = useState({ from: addDays(today, -13), to: today });
   const range = preset === 'custom' ? custom : { from: addDays(today, 1 - Number(preset)), to: today };
@@ -138,15 +139,13 @@ function Range() {
 }
 
 function Body({ r }: { r: Report }) {
+  const money = useMoney();
+  const whole = useRoundMoney();
+  const dates = useDates();
   const t = useTranslations('analytics');
   const tc = useTranslations('common');
   const locale = useLocale();
   const duration = useDuration();
-  const money = (p: number) => formatPaisa(p, locale);
-  const compact = (p: number) => {
-    const rs = p / 100;
-    return rs >= 1_000_000 ? `${+(rs / 1_000_000).toFixed(1)}M` : rs >= 1000 ? `${+(rs / 1000).toFixed(1)}K` : String(Math.round(rs));
-  };
   const few = t('notEnough');
   const minHint = t('minSample', { n: r.minSample });
   const day = (d: string) => new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
@@ -158,11 +157,11 @@ function Body({ r }: { r: Report }) {
         <Tile label={t('sales')} value={money(r.totals.grossPaisa)} def={t('def.sales')} />
         <Tile label={t('net')} value={money(r.totals.netPaisa)} def={t('def.net')} hint={`${t('discounts')}: ${money(r.totals.discountPaisa)}`} />
         <Tile label={t('orders')} value={r.totals.orders.toLocaleString('en')} def={t('def.orders')} hint={`${t('cancelled')}: ${r.totals.cancellations}`} />
-        <Tile label={t('aov')} value={r.totals.aovPaisa === null ? few : money(whole(r.totals.aovPaisa))} def={t('def.aov')} />
+        <Tile label={t('aov')} value={r.totals.aovPaisa === null ? few : whole(r.totals.aovPaisa)} def={t('def.aov')} />
       </div>
 
       <Panel title={t('salesByDay')}>
-        <Columns label={t('salesByDay')} format={compact} data={r.days.map((d) => ({ key: d.date, value: d.grossPaisa, tick: day(d.date), tip: t('dayTip', { date: day(d.date), sales: money(d.grossPaisa), n: d.orders }) }))} />
+        <Columns label={t('salesByDay')} format={shortMoney} data={r.days.map((d) => ({ key: d.date, value: d.grossPaisa, tick: day(d.date), tip: t('dayTip', { date: day(d.date), sales: money(d.grossPaisa), n: d.orders }) }))} />
         <TableToggle head={[t('date'), t('orders'), t('sales')]} rows={r.days.map((d) => [formatDay(d.date, locale), d.orders, money(d.grossPaisa)])} />
       </Panel>
 
@@ -177,11 +176,11 @@ function Body({ r }: { r: Report }) {
           <div className="mt-5 grid grid-cols-2 gap-3">
             <div>
               <p className="text-sm text-muted">{t('qrAov')}</p>
-              <p className="text-xl font-semibold">{r.totals.aovQrPaisa === null ? few : money(whole(r.totals.aovQrPaisa))}</p>
+              <p className="text-xl font-semibold">{r.totals.aovQrPaisa === null ? few : whole(r.totals.aovQrPaisa)}</p>
             </div>
             <div>
               <p className="text-sm text-muted">{t('staffAov')}</p>
-              <p className="text-xl font-semibold">{r.totals.aovStaffPaisa === null ? few : money(whole(r.totals.aovStaffPaisa))}</p>
+              <p className="text-xl font-semibold">{r.totals.aovStaffPaisa === null ? few : whole(r.totals.aovStaffPaisa)}</p>
             </div>
           </div>
           {r.totals.aovQrPaisa === null || r.totals.aovStaffPaisa === null ? <p className="mt-2 text-sm text-muted">{minHint}</p> : null}
@@ -245,7 +244,7 @@ function Body({ r }: { r: Report }) {
                     <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
                       <span className={c.rating <= 2 ? 'font-bold text-s-alert' : 'font-bold text-ink'}>{t('stars', { n: c.rating })}</span>
                       {c.table ? <span>{tc('table', { label: c.table })}</span> : null}
-                      <span className="tnum">{formatDateTime(c.at, locale)}</span>
+                      <span className="tnum">{dates.dateTime(c.at)}</span>
                     </p>
                     <p>{c.comment}</p>
                   </li>
@@ -278,12 +277,12 @@ const CLASSES = ['star', 'plowhorse', 'puzzle', 'dog'] as const;
 
 /** Owner insights (D-63): what to do about each dish, and what the growth features did, with a summary to share. */
 function InsightsBlock({ range, r }: { range: { from: string; to: string }; r: Report }) {
+  const money = useMoney();
   const t = useTranslations('analytics.insights');
   const locale = useLocale();
   const q = useStaffQuery('reports.insights', range, { staleTime: 60_000 });
   if (!q.data) return null;
   const d = q.data;
-  const money = (p: number) => formatPaisa(p, locale);
   const name = (x: { name: string; nameUr: string | null }) => pick(locale, x.name, x.nameUr);
   return (
     <section className="mt-8 space-y-4" aria-label={t('title')}>
@@ -310,9 +309,9 @@ function InsightsBlock({ range, r }: { range: { from: string; to: string }; r: R
 }
 
 function Summary({ r, d, range }: { r: Report; d: InsightData; range: { from: string; to: string } }) {
+  const money = useMoney();
   const t = useTranslations('analytics.insights');
   const locale = useLocale();
-  const money = (p: number) => formatPaisa(p, locale);
   const best = [...r.items].sort((a, b) => b.quantity - a.quantity)[0];
   const lines = [
     t('sum.head', { from: formatDay(range.from, locale), to: formatDay(range.to, locale) }),

@@ -4,6 +4,8 @@ import type { CSSProperties } from 'react';
 
 import '@/bootstrap';
 import { brandVars } from '@/core/client/color';
+import { formatDateTime } from '@/core/i18n/dates';
+import { RegionProvider } from '@/core/region/client';
 import { resolveReceipt } from '@/modules/billing';
 import { receiptView } from '@/pipeline/guest';
 import { BillLines } from '@/surfaces/guest/bill';
@@ -14,7 +16,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ receip
   if (!found) notFound();
   const r = JSON.parse(JSON.stringify(await receiptView(found.orgId, found.branchId, found.billId))) as Awaited<ReturnType<typeof receiptView>>;
   const [t, tc, locale] = await Promise.all([getTranslations('guest'), getTranslations('common'), getLocale()]);
-  const when = r.bill.issuedAt ? new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK-u-nu-latn' : 'en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: r.timezone }).format(new Date(r.bill.issuedAt)) : r.businessDate;
+  const when = r.bill.issuedAt ? formatDateTime(r.bill.issuedAt, locale, r.region.timeZone) : r.businessDate;
   return (
     <main style={brandVars(r.color) as CSSProperties} className="mx-auto max-w-md px-4 py-8">
       <div className="mb-5 flex items-center gap-3">
@@ -30,7 +32,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ receip
         {t('receiptDate')}: {when} · {tc(`bill.${r.bill.status}`)}
         {r.externalRef ? ` · ${t('tillInvoice', { ref: r.externalRef })}` : ''}
       </p>
-      <BillLines bill={r.bill as never} title={t('bill', { n: r.bill.number })} />
+      <RegionProvider region={r.region}>
+        <BillLines bill={r.bill as never} title={t('bill', { n: r.bill.number })} />
+      </RegionProvider>
     </main>
   );
 }

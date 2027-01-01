@@ -260,6 +260,6 @@ export const toCsv = (rows: unknown[][]): string => `﻿${rows.map((r) => r.map(
 
 export async function exportCsv(ctx: BranchContext, kind: 'days' | 'items', fromDate: string, toDate: string): Promise<string> {
   const r = await report(requireBranch(ctx), fromDate, toDate);
-  if (kind === 'items') return toCsv([['Item', 'Category', 'Quantity', 'Revenue (PKR)'], ...r.items.map((i) => [i.name, i.category, i.quantity, (i.revenuePaisa / 100).toFixed(2)])]);
-  return toCsv([['Business date', 'Orders', 'QR orders', 'Staff orders', 'Gross (PKR)'], ...r.days.map((d) => [d.date, d.orders, d.qrOrders, d.staffOrders, (d.grossPaisa / 100).toFixed(2)])]);
+  if (kind === 'items') return toCsv([['Item', 'Category', 'Quantity', `Revenue (${ctx.org.currency})`], ...r.items.map((i) => [i.name, i.category, i.quantity, (i.revenuePaisa / 100).toFixed(2)])]);
+  return toCsv([['Business date', 'Orders', 'QR orders', 'Staff orders', `Gross (${ctx.org.currency})`], ...r.days.map((d) => [d.date, d.orders, d.qrOrders, d.staffOrders, (d.grossPaisa / 100).toFixed(2)])]);
 }

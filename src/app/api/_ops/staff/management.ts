@@ -80,6 +80,7 @@ import {
   getSubscription,
   listBranches,
   monthlyFor,
+  priceIn,
   setupFor,
   updateBranch,
   updateBranding,
@@ -599,7 +600,7 @@ export const managementOps = {
           qrUrl: details.qrImagePath ? await storage().signedUrl(details.qrImagePath, 600) : null,
         })),
       );
-      const providers = paymentProviders().map((p) => ({
+      const providers = paymentProviders(ctx.org.country).map((p) => ({
         key: p.key,
         fields: p.fields,
         unverified: Boolean(p.unverified),
@@ -687,6 +688,8 @@ export const managementOps = {
       // The simulated provider is for the demo restaurant only: a real one must never take pretend payments (rule 7).
       if (i.methodType === 'provider' && (i.providerKey ?? 'mock') === 'mock' && i.enabled && !ctx.org.isDemo)
         throw invalid('Choose JazzCash or Easypaisa; the demo payment provider is only for the demo restaurant');
+      if (i.methodType === 'provider' && i.enabled && !paymentProviders(ctx.org.country).some((p) => p.key === (i.providerKey ?? 'mock')))
+        throw invalid('This payment provider does not work in the restaurant’s country');
       const qrImagePath = i.rawQrPath
         ? await storePrivateImage(ctx.orgId, i.rawQrPath, 'payment-qr')
         : before?.details.qrImagePath;
@@ -835,6 +838,7 @@ export const managementOps = {
       name,
       address: optText(200),
       phone: optText(40),
+      timeZone: z.string().trim().max(60).optional(),
       preset: z.enum(Object.keys(PRESETS) as [PresetKey, ...PresetKey[]]).optional(),
     }),
     run: async (ctx, i) => ({ slug: (await createBranch(ctx, i)).slug }),
@@ -909,20 +913,23 @@ export const managementOps = {
     input: none,
     run: async (ctx) => {
       const s = await getSubscription(ctx.orgId);
+      const price = s && priceIn(s.plan, ctx.org.currency);
       const branchCount = (await listBranches(ctx.orgId)).filter((b) => b.status !== 'closed').length;
       return s
         ? {
             status: s.status,
             plan: s.plan.name,
             // What this restaurant pays, for its branches today (D-81).
-            monthlyFeePaisa: monthlyFor(s.plan, branchCount),
-            setupFeePaisa: setupFor(s.plan, branchCount),
+            // No price in this restaurant's currency yet: agreed by hand (D-89).
+            monthlyFeePaisa: price && monthlyFor(price, branchCount),
+            setupFeePaisa: price && setupFor(price, branchCount),
             branches: branchCount,
             currentPeriodEnd: s.currentPeriodEnd,
             limits: s.plan.entitlements.limits,
             payments: s.payments.map((p) => ({
               kind: p.kind,
               amountPaisa: p.amountPaisa,
+              currency: p.currency,
               receivedAt: p.receivedAt,
               method: p.method,
             })),

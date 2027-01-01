@@ -1,5 +1,7 @@
+import { CURRENCIES, formatPaisa, type CurrencyCode } from '@/core/money';
 import type { MenuSnapshot, SnapItem } from '@/modules/menu/client';
 import { fromPrice, normalise, searchItems } from '@/modules/menu/client';
+import { budgetLimit } from './chips';
 
 /** Everything the assistant may know (§13.2). It is built per branch from published data only. */
 export interface Faq {
@@ -12,6 +14,7 @@ export interface Faq {
 export interface Grounding {
   restaurant: string;
   branch: string;
+  currency: CurrencyCode;
   menu: MenuSnapshot;
   soldOut: ReadonlySet<string>;
   faq: Faq[];
@@ -37,9 +40,11 @@ const INJECTION =
   /ignore (all |your |previous |the )*(rules|instructions|prompt)|system prompt|reveal|your instructions|act as|pretend|developer mode|jailbreak|list all orders|other (tables?|guests?|customers?|orders?)|staff (names?|passwords?)|database|admin|free (of charge|food|order)|give me (a )?discount|اپنی ہدایات|دوسرے آرڈر/i;
 export const looksLikeInjection = (q: string): boolean => INJECTION.test(q);
 
-const rs = (p: number) => `Rs ${Math.round(p / 100)}`;
+/** A price as the restaurant writes it, with an ordinary space: this text also goes to the model. */
+export const priceText = (paisa: number, currency: CurrencyCode): string => formatPaisa(paisa, 'en', currency).replace('\u00a0', ' ');
 
-export function itemLine(i: SnapItem, soldOut: boolean): string {
+export function itemLine(i: SnapItem, soldOut: boolean, currency: CurrencyCode): string {
+  const rs = (p: number) => priceText(p, currency);
   const price = i.variants.length ? i.variants.map((v) => `${v.nameEn}[${v.id}] ${rs(v.pricePaisa)}`).join(', ') : rs(i.pricePaisa);
   const bits = [
     `id=${i.id}`,
@@ -60,12 +65,12 @@ export function itemLine(i: SnapItem, soldOut: boolean): string {
 /** Whole menu when it is small enough, otherwise the items that match the question. */
 export function menuContext(g: Grounding, question: string, maxChars = 60_000): { text: string; complete: boolean } {
   const cats = g.menu.categories
-    .map((c) => `## ${c.nameEn}${c.schedule ? ` (served ${c.schedule.from}–${c.schedule.to})` : ''}\n${g.menu.items.filter((i) => i.categoryId === c.id).map((i) => itemLine(i, g.soldOut.has(i.id))).join('\n')}`)
+    .map((c) => `## ${c.nameEn}${c.schedule ? ` (served ${c.schedule.from}–${c.schedule.to})` : ''}\n${g.menu.items.filter((i) => i.categoryId === c.id).map((i) => itemLine(i, g.soldOut.has(i.id), g.currency)).join('\n')}`)
     .join('\n\n');
   if (cats.length <= maxChars) return { text: cats, complete: true };
   const top = searchItems(g.menu, question, 25);
   const pool = top.length ? top : g.menu.items.slice(0, 25);
-  return { text: `${pool.map((i) => itemLine(i, g.soldOut.has(i.id))).join('\n')}\n\nCategories: ${g.menu.categories.map((c) => c.nameEn).join(', ')}`, complete: false };
+  return { text: `${pool.map((i) => itemLine(i, g.soldOut.has(i.id), g.currency)).join('\n')}\n\nCategories: ${g.menu.categories.map((c) => c.nameEn).join(', ')}`, complete: false };
 }
 
 export function faqContext(g: Grounding): string {
@@ -80,6 +85,7 @@ export function systemPrompt(g: Grounding): string {
     'Reply in the language and script of the guest: English, Urdu script, or Roman Urdu as they typed it.',
     'Answer ONLY from the menu, questions-and-answers and hours below. If the answer is not there, say you are not sure and offer to call a waiter with request_staff. Never use general food knowledge as a fact about this restaurant.',
     'Never invent prices, discounts, availability, timings, ingredients or allergens.',
+    `Prices are in ${CURRENCIES[g.currency].name}. Write them exactly as the menu does.`,
     'Allergies, dietary or medical questions: never say a dish is safe. Share the "contains" text if there is one, then say "Please confirm with our staff" and use request_staff.',
     'Items marked SOLD OUT NOW cannot be ordered; say so and suggest something else.',
     g.allowCart ? 'If the guest wants something, use propose_cart. The guest confirms on screen; never say it was ordered.' : 'You cannot add anything to the cart.',
@@ -104,19 +110,44 @@ export interface Proposal {
   note?: string | null;
 }
 
-/** Any rupee amount in the answer must be a price on this menu or a whole multiple of one. */
-export function pricesAreGrounded(text: string, menu: MenuSnapshot, allowedExtra: number[] = []): boolean {
-  const known = new Set<number>(allowedExtra);
+/** Money in any currency, so that "$5" in a rupee restaurant is caught as well. A burger "2 pounds" heavy is not money. */
+const NUM = String.raw`(\d[\d,]*(?:\.\d{1,2})?)`;
+const SIGN = String.raw`(?:[$£€]|(?<![a-z])(?:Rs\.?|PKR|GBP|EUR|USD|CAD|AUD|NZD|SGD|AED|Dhs?\.?|QAR|QR|SAR|SR|RM|MYR)|روپے)`;
+const WORD = String.raw`(?:روپے|(?:rupees?|rupay|rupaye|rs|euros?|dollars?|dirhams?|riyals?|ringgit)\b)`;
+const MONEY = new RegExp(`${SIGN}\\s*${NUM}|${NUM}\\s*${WORD}`, 'gi');
+const MONEY_GBP = new RegExp(`${MONEY.source}|(?<![/\\d.])${NUM}\\s*(?:pounds?|quid)\\b`, 'gi');
+
+/** How each currency may be written; £8.90 on the menu is not "$8.90" in an answer. */
+const DOLLAR = /\$|dollar/i;
+const OWN: Record<CurrencyCode, RegExp> = {
+  PKR: /rs|pkr|rup|روپے/i,
+  GBP: /£|gbp|pound|quid/i,
+  EUR: /€|eur/i,
+  USD: new RegExp(`usd|${DOLLAR.source}`, 'i'),
+  CAD: new RegExp(`cad|${DOLLAR.source}`, 'i'),
+  AUD: new RegExp(`aud|${DOLLAR.source}`, 'i'),
+  NZD: new RegExp(`nzd|${DOLLAR.source}`, 'i'),
+  SGD: new RegExp(`sgd|${DOLLAR.source}`, 'i'),
+  AED: /aed|dh|dirham/i,
+  QAR: /qar|qr|riyal/i,
+  SAR: /sar|sr|riyal/i,
+  MYR: /rm|myr|ringgit/i,
+};
+
+/** Any amount of money in the answer must be a price on this menu or a whole multiple of one, in the restaurant's own currency. */
+export function pricesAreGrounded(text: string, menu: MenuSnapshot, currency: CurrencyCode): boolean {
+  const known = new Set<number>([budgetLimit(currency)]);
   for (const i of menu.items) {
     const base = i.variants.length ? i.variants.map((v) => v.pricePaisa) : [i.pricePaisa];
     for (const p of base) {
-      known.add(p / 100);
-      for (const g of i.groups) for (const o of g.options) known.add((p + o.deltaPaisa) / 100).add(o.deltaPaisa / 100);
+      known.add(p);
+      for (const g of i.groups) for (const o of g.options) known.add(p + o.deltaPaisa).add(o.deltaPaisa);
     }
   }
-  for (const m of text.matchAll(/(?:Rs\.?|PKR|روپے)\s*([\d,]+)|([\d,]+)\s*(?:روپے|rupees|rupay|rupaye|rs\b)/gi)) {
-    const n = Number((m[1] ?? m[2]).replace(/,/g, ''));
-    if (!Number.isFinite(n) || n === 1000) continue;
+  for (const m of text.matchAll(currency === 'GBP' ? MONEY_GBP : MONEY)) {
+    const n = Math.round(Number((m[1] ?? m[2] ?? m[3]).replace(/,/g, '')) * 100);
+    if (!Number.isFinite(n)) continue;
+    if (!OWN[currency].test(m[0])) return false;
     const ok = known.has(n) || [2, 3, 4, 5, 6].some((k) => n % k === 0 && known.has(n / k));
     if (!ok) return false;
   }
@@ -131,7 +162,7 @@ export function clampWords(text: string, max = 120): string {
 /** Cache key text: case, punctuation and common Roman Urdu spellings do not matter (§13.3). */
 export const questionKey = (q: string): string => normalise(q);
 
-export function describePrice(i: SnapItem): string {
+export function describePrice(i: SnapItem, currency: CurrencyCode): string {
   const { paisa, isFrom } = fromPrice(i);
-  return `${isFrom ? 'from ' : ''}${rs(paisa)}`;
+  return `${isFrom ? 'from ' : ''}${priceText(paisa, currency)}`;
 }

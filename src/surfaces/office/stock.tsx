@@ -26,12 +26,11 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatDateTime } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { useDates, useMoney, useRegion, useRoundMoney, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { costOf, toReorder, WASTE_REASON_KEYS, type WasteReason } from '@/modules/inventory/client';
 import { PurchaseDialog, type Draft } from './purchases';
-import { OFFICE_QUERIES, QtyField, usePeriod, useQty, useToday } from './shared';
+import { OFFICE_QUERIES, QtyField, usePeriod, useQty } from './shared';
 import { waNumber } from './suppliers';
 
 type Data = Json<StaffOutput<'stock.overview'>>;
@@ -41,8 +40,8 @@ type View = 'levels' | 'reorder' | 'plan' | 'prices' | 'count' | 'history';
 
 /** Stock for the owner (D-68): what is on the shelf and what it is worth, what to buy, a full count, and history. */
 export function StockOffice() {
+  const money = useMoney();
   const t = useTranslations('office');
-  const locale = useLocale();
   const errText = useErrorText();
   const q = useStaffQuery('stock.overview');
   const sup = useStaffQuery('suppliers.list');
@@ -64,7 +63,7 @@ export function StockOffice() {
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-sm text-muted">{t('stock.value')}</p>
-          <p className="font-display text-3xl font-extrabold tnum">{formatPaisa(value, locale)}</p>
+          <p className="font-display text-3xl font-extrabold tnum">{money(value)}</p>
         </Card>
         <Card className="p-4">
           <p className="text-sm text-muted">{t('stock.lowNow')}</p>
@@ -114,6 +113,7 @@ export function StockOffice() {
 }
 
 function Levels({ d, suppliers }: { d: Data; suppliers: Supplier[] }) {
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const qty = useQty();
@@ -147,7 +147,7 @@ function Levels({ d, suppliers }: { d: Data; suppliers: Supplier[] }) {
             <Td className="tnum text-muted">{i.lowAt ? qty(i.lowAt, i.unit) : '—'}</Td>
             <Td className="tnum text-muted">{i.parLevel ? qty(i.parLevel, i.unit) : '—'}</Td>
             <Td>{i.supplierId ? name.get(i.supplierId) : <span className="text-muted">—</span>}</Td>
-            <Td className="text-end tnum">{formatPaisa(i.valuePaisa, locale)}</Td>
+            <Td className="text-end tnum">{money(i.valuePaisa)}</Td>
             <Td>
               <span className="flex justify-end gap-1">
                 <IconButton label={`${t('stock.wasteTitle')}: ${i.nameEn}`} icon={Trash2} onClick={() => setWaste(i)} />
@@ -243,6 +243,7 @@ function SettingsDialog({ item, suppliers, onClose }: { item: Item; suppliers: S
 }
 
 function WasteDialog({ item, onClose }: { item: Item; onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('office');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -281,7 +282,7 @@ function WasteDialog({ item, onClose }: { item: Item; onClose: () => void }) {
           onValue={setAmount}
           hint={
             amount
-              ? t('stock.worthIs', { amount: formatPaisa(costOf(amount, item.costPer1000Paisa), locale) })
+              ? t('stock.worthIs', { amount: money(costOf(amount, item.costPer1000Paisa)) })
               : undefined
           }
         />
@@ -322,9 +323,11 @@ function Reorder({
   /** How much to buy of each, when it comes from a forecast (D-73) rather than the order-up-to level. */
   needs?: Map<string, number>;
 }) {
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const qty = useQty();
+  const { country } = useRegion();
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
   if (!items.length)
     return <EmptyState icon={ClipboardCheck} title={t('stock.nothingToBuy')} hint={t('stock.nothingToBuyHint')} />;
@@ -343,7 +346,7 @@ function Reorder({
           '',
           t('stock.orderThanks'),
         ].join('\n');
-        const wa = waNumber(s?.phone ?? null);
+        const wa = waNumber(s?.phone ?? null, country);
         return (
           <Card key={supplierId || 'none'} className="p-4">
             <div className="mb-3 flex items-start justify-between gap-2">
@@ -352,7 +355,7 @@ function Reorder({
                 {!s ? <p className="text-sm text-muted">{t('stock.noSupplierHint')}</p> : null}
               </div>
               {s?.owedPaisa ? (
-                <Pill tone="alert">{t('bills.owes', { amount: formatPaisa(s.owedPaisa, locale) })}</Pill>
+                <Pill tone="alert">{t('bills.owes', { amount: money(s.owedPaisa) })}</Pill>
               ) : null}
             </div>
             <ul className="mb-4 divide-y divide-line text-sm">
@@ -407,6 +410,7 @@ function Reorder({
 
 /** The whole shelf at once: type what is there, see what is missing and what it is worth, save in one go. */
 function CountSheet({ items }: { items: Item[] }) {
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const errText = useErrorText();
@@ -426,8 +430,8 @@ function CountSheet({ items }: { items: Item[] }) {
           <p className="font-semibold">{t('stock.countSaved', { n: result.n })}</p>
           <p className="text-sm text-muted">
             {t('stock.countResult', {
-              missing: formatPaisa(result.missing, locale),
-              found: formatPaisa(result.found, locale),
+              missing: money(result.missing),
+              found: money(result.found),
             })}
           </p>
         </Card>
@@ -456,7 +460,7 @@ function CountSheet({ items }: { items: Item[] }) {
                 {has ? (dq === 0 ? t('stock.exact') : qty(dq, i.unit)) : '—'}
               </Td>
               <Td className={cn('text-end tnum', has && dq < 0 && 'text-s-alert')}>
-                {has && dq ? formatPaisa(worth(i), locale) : '—'}
+                {has && dq ? money(worth(i)) : '—'}
               </Td>
             </tr>
           );
@@ -467,7 +471,7 @@ function CountSheet({ items }: { items: Item[] }) {
           {t('stock.countedN', { n: filled.length, total: items.length })}
           {missing ? (
             <span className="ms-2 font-semibold text-s-alert">
-              {t('stock.missingWorth', { amount: formatPaisa(missing, locale) })}
+              {t('stock.missingWorth', { amount: money(missing) })}
             </span>
           ) : null}
         </p>
@@ -503,6 +507,8 @@ function CountSheet({ items }: { items: Item[] }) {
 const KINDS = ['all', 'sale', 'receive', 'waste', 'count'] as const;
 
 function History({ items }: { items: Item[] }) {
+  const dates = useDates();
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const errText = useErrorText();
@@ -558,7 +564,7 @@ function History({ items }: { items: Item[] }) {
             const it = byId.get(m.stockItemId);
             return (
               <tr key={m.id}>
-                <Td className="whitespace-nowrap text-sm text-muted tnum">{formatDateTime(m.at, locale)}</Td>
+                <Td className="whitespace-nowrap text-sm text-muted tnum">{dates.dateTime(m.at)}</Td>
                 <Td className="font-medium">{it ? pick(locale, it.nameEn, it.nameUr) : '—'}</Td>
                 <Td>
                   {t(`move.${m.kind}`)}
@@ -568,7 +574,7 @@ function History({ items }: { items: Item[] }) {
                 <Td className={cn('tnum', m.quantity < 0 ? 'text-s-alert' : 'text-s-ready')}>
                   {it ? qty(m.quantity, it.unit) : m.quantity}
                 </Td>
-                <Td className="text-end tnum">{formatPaisa(m.costPaisa, locale)}</Td>
+                <Td className="text-end tnum">{money(m.costPaisa)}</Td>
               </tr>
             );
           })}
@@ -594,6 +600,7 @@ function PlanAhead({
   suppliers: Supplier[];
   onDeliver: (d: Draft) => void;
 }) {
+  const whole = useRoundMoney();
   const t = useTranslations('office.plan');
   const locale = useLocale();
   const errText = useErrorText();
@@ -677,7 +684,7 @@ function PlanAhead({
             <p className="mb-3 text-sm text-muted">
               {short.length
                 ? t('orderHint', {
-                    cost: formatPaisa(Math.round(short.reduce((n, x) => n + x.costPaisa, 0) / 100) * 100, locale),
+                    cost: whole(short.reduce((n, x) => n + x.costPaisa, 0)),
                   })
                 : t('orderNone')}
             </p>
@@ -701,15 +708,17 @@ function PlanAhead({
  * the range, and who has been cheapest. Biggest rises first.
  */
 function Prices() {
+  const money = useMoney();
+  const whole = useRoundMoney();
   const t = useTranslations('office.prices');
   const locale = useLocale();
   const errText = useErrorText();
   const [days, setDays] = useState(90);
   const q = useStaffQuery('office.prices', { days }, { staleTime: 60_000 });
-  // Pieces read best one at a time (Rs 31 an egg); kilos and litres to the rupee.
-  const money = (p: number, unit: string) =>
+  // Pieces read best one at a time (Rs 31 an egg); kilos and litres without small change.
+  const priceOf = (p: number, unit: string) =>
     t(`per.${unit}`, {
-      price: unit === 'pc' ? formatPaisa(Math.round(p / 1000), locale) : formatPaisa(Math.round(p / 100) * 100, locale),
+      price: unit === 'pc' ? money(Math.round(p / 1000)) : whole(p),
     });
   return (
     <div className="space-y-4">
@@ -742,7 +751,7 @@ function Prices() {
               <tr key={x.id}>
                 <Td className="font-medium">{pick(locale, x.nameEn, x.nameUr)}</Td>
                 <Td>
-                  <span className="font-semibold tnum">{money(x.last.per1000Paisa, x.unit)}</span>
+                  <span className="font-semibold tnum">{priceOf(x.last.per1000Paisa, x.unit)}</span>
                   <span className="block text-sm text-muted">
                     {[x.last.supplier, x.last.on].filter(Boolean).join(' · ')}
                   </span>
@@ -767,15 +776,15 @@ function Prices() {
                 </Td>
                 <Td className="text-sm tnum">
                   {x.lowPaisa === x.highPaisa
-                    ? money(x.lowPaisa, x.unit)
-                    : `${money(x.lowPaisa, x.unit)} – ${money(x.highPaisa, x.unit)}`}
+                    ? priceOf(x.lowPaisa, x.unit)
+                    : `${priceOf(x.lowPaisa, x.unit)} – ${priceOf(x.highPaisa, x.unit)}`}
                 </Td>
                 <Td className="text-sm">
                   {best ? (
                     <>
                       <span className="font-medium">{best.supplier ?? t('noSupplier')}</span>
                       <span className="block text-muted tnum">
-                        {t('average', { price: money(best.averagePaisa, x.unit), n: best.bills })}
+                        {t('average', { price: priceOf(best.averagePaisa, x.unit), n: best.bills })}
                       </span>
                     </>
                   ) : (

@@ -5,9 +5,11 @@ import { writeAudit, writePlatformAudit } from '@/core/audit';
 import { db, isUniqueViolation, one, withTx, type Conn, type Tx } from '@/core/db';
 import { AppError, notFound } from '@/core/errors';
 import type { FlagMap } from '@/core/flags';
+import type { CurrencyCode } from '@/core/money';
+import { COUNTRIES, type CountryCode } from '@/core/region';
 import type { BranchRef, OrgRef, TenantContext } from '@/core/tenant';
 import { clock } from '@/core/time';
-import { branches, organizations, orgSubscriptions, plans, platformFlags, platformUsers, subscriptionPayments, type PlanEntitlements } from './schema';
+import { branches, organizations, orgSubscriptions, plans, platformFlags, platformUsers, subscriptionPayments, type PlanEntitlements, type PlanMoney } from './schema';
 
 export interface PlatformActor {
   userId: string;
@@ -28,7 +30,7 @@ export function assertSlug(slug: string): string {
   return slug;
 }
 
-export const toOrgRef = (o: OrgRow): OrgRef => ({ id: o.id, slug: o.slug, name: o.name, status: o.status, isDemo: o.isDemo });
+export const toOrgRef = (o: OrgRow): OrgRef => ({ id: o.id, slug: o.slug, name: o.name, status: o.status, isDemo: o.isDemo, country: o.country, currency: o.currency });
 export const toBranchRef = (b: BranchRow): BranchRef => ({
   id: b.id,
   slug: b.slug,
@@ -110,6 +112,8 @@ export interface NewOrg {
   brandColor?: string;
   status?: OrgRow['status'];
   isDemo?: boolean;
+  /** Decides the currency (D-89). Pakistan when left out. */
+  country?: CountryCode;
   trialEndsAt?: Date | null;
   planCode: string;
   subscriptionOverrides?: Partial<PlanEntitlements>;
@@ -117,11 +121,12 @@ export interface NewOrg {
 
 export async function insertOrg(tx: Tx, input: NewOrg): Promise<OrgRow> {
   assertSlug(input.slug);
+  const country = input.country ?? 'PK';
   const plan = one(await tx.select().from(plans).where(eq(plans.code, input.planCode)), `Plan ${input.planCode} not found`);
   try {
     const [org] = await tx
       .insert(organizations)
-      .values({ id: input.id, slug: input.slug, name: input.name, brandColor: input.brandColor, status: input.status ?? 'trial', isDemo: input.isDemo ?? false, trialEndsAt: input.trialEndsAt ?? null })
+      .values({ id: input.id, slug: input.slug, name: input.name, brandColor: input.brandColor, status: input.status ?? 'trial', isDemo: input.isDemo ?? false, country, currency: COUNTRIES[country].currency, trialEndsAt: input.trialEndsAt ?? null })
       .returning();
     await tx.insert(orgSubscriptions).values({ orgId: org.id, planId: plan.id, status: org.status, overrides: input.subscriptionOverrides ?? {}, currentPeriodStart: clock.now(), currentPeriodEnd: input.trialEndsAt ?? null });
     return org;
@@ -210,13 +215,21 @@ export async function setOrgStatus(actor: PlatformActor, orgId: string, status: 
   });
 }
 
+/** Another country and its currency (D-89). The pipeline makes sure nothing was billed yet. */
+export async function setOrgCountry(tx: Tx, actor: { userId: string; name: string }, orgId: string, country: CountryCode): Promise<OrgRow> {
+  const before = one(await tx.select().from(organizations).where(eq(organizations.id, orgId)).for('update'), 'Restaurant not found');
+  const [row] = await tx.update(organizations).set({ country, currency: COUNTRIES[country].currency }).where(eq(organizations.id, orgId)).returning();
+  await writePlatformAudit(tx, actor, { action: 'org.country', entityType: 'organization', entityId: orgId, orgId, before: { country: before.country, currency: before.currency }, after: { country: row.country, currency: row.currency } });
+  return row;
+}
+
 export async function listPlans() {
   return db().select().from(plans).orderBy(asc(plans.monthlyFeePaisa));
 }
 
 export async function savePlan(
   actor: PlatformActor,
-  input: { id?: string; code: string; name: string; entitlements: PlanEntitlements; setupFeePaisa: number; monthlyFeePaisa: number; branchFeePaisa: number; includedBranches: number; setupPerBranch: boolean; active: boolean },
+  input: { id?: string; code: string; name: string; entitlements: PlanEntitlements; setupFeePaisa: number; monthlyFeePaisa: number; branchFeePaisa: number; includedBranches: number; setupPerBranch: boolean; prices?: Partial<Record<CurrencyCode, PlanMoney>>; active: boolean },
 ) {
   return withTx(async (tx) => {
     const { id, ...values } = input;
@@ -254,7 +267,9 @@ export async function recordSubscriptionPayment(
   input: { orgId: string; kind: 'setup' | 'monthly' | 'other'; amountPaisa: number; method: string; reference?: string | null; receivedAt: Date },
 ) {
   await withTx(async (tx) => {
-    const [row] = await tx.insert(subscriptionPayments).values({ ...input, recordedBy: actor.userId }).returning();
+    const org = await findOrg(input.orgId, tx);
+    if (!org) throw notFound('Restaurant not found');
+    const [row] = await tx.insert(subscriptionPayments).values({ ...input, currency: org.currency, recordedBy: actor.userId }).returning();
     await writePlatformAudit(tx, actor, { action: 'subscription.payment', entityType: 'subscription_payment', entityId: row.id, orgId: input.orgId, after: row });
   });
 }

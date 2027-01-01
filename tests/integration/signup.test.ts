@@ -33,6 +33,7 @@ describe('self sign-up', () => {
       password: 'a-long-password-1',
       phone: '0300 1234567',
       tables: 6,
+      country: 'PK',
       kind: 'cafe_simple',
       invite: makeInvite(email).token,
     });
@@ -62,6 +63,7 @@ describe('self sign-up', () => {
       password: 'a-long-password-1',
       phone: '03001234567',
       tables: 1,
+      country: 'PK',
       kind: 'cafe_simple',
       invite: makeInvite(email).token,
     });
@@ -74,6 +76,7 @@ describe('self sign-up', () => {
         password: 'another-password',
         phone: '03001234567',
         tables: 1,
+        country: 'PK',
         kind: 'cafe_simple',
         invite: makeInvite(email).token,
       }),
@@ -92,6 +95,7 @@ describe('trial invitations', () => {
     password: 'a-long-password-1',
     phone: '+44 20 7946 0000',
     tables: 1,
+    country: 'PK' as const,
     kind: 'cafe_simple' as const,
   };
   const orgs = async () => (await rawSql()<{ n: number }[]>`select count(*)::int as n from organizations`)[0].n;
@@ -152,6 +156,7 @@ describe('forgot password', () => {
       password: 'old-password-123',
       phone: '03001234567',
       tables: 1,
+      country: 'PK',
       kind: 'cafe_simple',
       invite: makeInvite(email).token,
     });

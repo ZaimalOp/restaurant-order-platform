@@ -1,13 +1,13 @@
 'use client';
 
 import { Delete, LogIn, LogOut, UserRound } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 import { Button, cn, EmptyState, ErrorNote, SkeletonList } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery } from '@/core/client/api';
-import { formatTime } from '@/core/i18n/dates';
+import { useDates } from '@/core/region/client';
 import { StaffShell } from './shell';
 
 /**
@@ -23,11 +23,9 @@ export function ClockScreen() {
 }
 
 function Board() {
+  const dates = useDates();
   const t = useTranslations('staff.clock');
-  const locale = useLocale();
   const errText = useErrorText();
-  const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  const tz = me.data?.branch.timezone ?? 'Asia/Karachi';
   const q = useStaffQuery('clock.board', undefined, { refetchInterval: 20_000 });
   const clock = useStaffCommand('clock.pin', { invalidate: ['clock.board', 'clock.me'] });
   const [who, setWho] = useState<string | null>(null);
@@ -51,8 +49,8 @@ function Board() {
         onSuccess: (r) => {
           toast(
             r.state === 'in'
-              ? t('welcome', { name: person.name, time: r.at ? formatTime(r.at, locale, tz) : '' })
-              : t('bye', { name: person.name, time: r.at ? formatTime(r.at, locale, tz) : '' }),
+              ? t('welcome', { name: person.name, time: r.at ? dates.time(r.at) : '' })
+              : t('bye', { name: person.name, time: r.at ? dates.time(r.at) : '' }),
           );
           setWho(null);
           setPin('');
@@ -90,7 +88,7 @@ function Board() {
                   <UserRound className={cn('size-7', p.inSince ? 'text-s-ready' : 'text-muted')} aria-hidden />
                   <span className="text-lg font-bold">{p.name}</span>
                   <span className="text-sm text-muted">
-                    {p.inSince ? t('inSince', { time: formatTime(p.inSince, locale, tz) }) : t('notIn')}
+                    {p.inSince ? t('inSince', { time: dates.time(p.inSince) }) : t('notIn')}
                   </span>
                 </button>
               </li>

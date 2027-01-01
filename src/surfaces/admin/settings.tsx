@@ -1,17 +1,20 @@
 'use client';
 
 import { Copy, Plus, RotateCcw, X } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button, Card, cn, ConfirmDialog, ErrorNote, Field, IconButton, Input, MoneyField, PageHeader, Section, Select, SkeletonList, TextField, Toggle } from '@/components/ui';
+import { ZoneField } from '@/components/region-fields';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
-import { formatDateTime } from '@/core/i18n/dates';
+import { CURRENCIES, moneyText } from '@/core/money';
+import { useBriefMoney, useCurrencyLabel, useDates, useMoney, useRegion } from '@/core/region/client';
 import { PRESETS, REQUEST_TYPES, WEEKDAYS, type BranchConfig, type PresetKey } from '@/modules/config/client';
 
-type Kind = { type: 'bool' } | { type: 'money' } | { type: 'num'; min: number; max: number; unit?: 'minutes' | 'seconds' } | { type: 'pct' } | { type: 'text'; dir?: 'rtl' } | { type: 'time' } | { type: 'select'; options: readonly string[]; numeric?: boolean } | { type: 'multi'; options: readonly string[] };
+type Kind = { type: 'bool' } | { type: 'money' } | { type: 'num'; min: number; max: number; unit?: 'minutes' | 'seconds' } | { type: 'pct' } | { type: 'text'; dir?: 'rtl' } | { type: 'time' } | { type: 'zone' } | { type: 'select'; options: readonly string[]; numeric?: boolean } | { type: 'multi'; options: readonly string[] };
 interface F {
   path: string;
   kind: Kind;
@@ -52,7 +55,7 @@ const FORMS = {
   foodSafety: [b('enabled')],
   wifi: [b('enabled'), { path: 'network', kind: { type: 'text' } } as F, { path: 'password', kind: { type: 'text' } } as F],
   security: [n('autoLockMinutes', 0, 240, 'minutes')],
-  businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'text' } } as F],
+  businessDay: [{ path: 'startsAt', kind: { type: 'time' } } as F, { path: 'timezone', kind: { type: 'zone' } } as F],
 } as const satisfies Partial<Record<keyof BranchConfig, readonly F[]>>;
 type Group = keyof typeof FORMS;
 
@@ -110,12 +113,18 @@ function GroupForm({ group, settings }: { group: Group; settings: Settings }) {
   const t = useTranslations('admin.settings');
   const tc = useTranslations('common');
   const errText = useErrorText();
+  const router = useRouter();
   const [value, setValue] = useState<Obj>(settings.config[group] as Obj);
   const save = useStaffCommand('settings.save', { invalidate: ['settings.get', 'me.branch'] });
   const reset = useStaffCommand('settings.reset', { invalidate: ['settings.get', 'me.branch'] });
   const [ask, setAsk] = useState(false);
   const dirty = JSON.stringify(value) !== JSON.stringify(settings.config[group]);
   const fail = (e: unknown) => toast(errText(e), 'error');
+  const saved = () => {
+    toast(tc('saved'));
+    // The branch's clock comes with the page, so every screen needs the new one.
+    if (group === 'businessDay') router.refresh();
+  };
   return (
     <Section
       title={t(`groups.${group}`)}
@@ -131,7 +140,7 @@ function GroupForm({ group, settings }: { group: Group; settings: Settings }) {
         ))}
       </div>
       <div className="mt-5 flex justify-end">
-        <Button disabled={!dirty} busy={save.isPending} onClick={() => save.mutate({ section: group, value }, { onSuccess: () => toast(tc('saved')), onError: fail })}>
+        <Button disabled={!dirty} busy={save.isPending} onClick={() => save.mutate({ section: group, value }, { onSuccess: saved, onError: fail })}>
           {tc('save')}
         </Button>
       </div>
@@ -142,7 +151,7 @@ function GroupForm({ group, settings }: { group: Group; settings: Settings }) {
         confirmLabel={t('reset')}
         busy={reset.isPending}
         onConfirm={async () => {
-          await reset.mutateAsync({ section: group }).then(() => toast(tc('saved')), fail);
+          await reset.mutateAsync({ section: group }).then(saved, fail);
           setAsk(false);
         }}
       />
@@ -152,11 +161,19 @@ function GroupForm({ group, settings }: { group: Group; settings: Settings }) {
 
 function SettingField({ group, f, value, onChange }: { group: Group; f: F; value: unknown; onChange: (v: unknown) => void }) {
   const t = useTranslations('admin.settings');
+  const { country, currency } = useRegion();
+  const symbol = useCurrencyLabel();
+  const money = useMoney();
+  const brief = useBriefMoney();
+  // Examples in the hints are sized for the currency: "100 means a Rs 2,450 bill…", "1 means a £24.50 bill…".
+  const { step } = CURRENCIES[currency];
+  const words = { currency: symbol, per: moneyText(step), bill: money(step * 24.5) } as never;
   const key = `${group}_${f.path.replaceAll('.', '_')}`;
-  const label = t(`f.${key}` as never);
-  const hint = t.has(`h.${key}` as never) ? t(`h.${key}` as never) : undefined;
-  const opt = (o: string) => t(`o.${key}.${o}` as never);
+  const label = t(`f.${key}` as never, words);
+  const hint = t.has(`h.${key}` as never) ? t(`h.${key}` as never, words) : undefined;
+  const opt = (o: string) => t(`o.${key}.${o}` as never, (f.path === 'rounding' ? { amount: brief(Number(o.split('_')[1] ?? 0) * 100) } : undefined) as never);
   const k = f.kind;
+  if (k.type === 'zone') return <ZoneField country={country} label={label} hint={hint} value={String(value)} onChange={onChange} />;
   if (k.type === 'bool') return <Toggle label={label} hint={hint} checked={Boolean(value)} onChange={onChange} />;
   if (k.type === 'money') return <MoneyField label={label} hint={hint} value={(value as number | null) ?? null} onValue={(v) => onChange(v ?? 0)} className="max-w-xs" />;
   if (k.type === 'num') {
@@ -220,8 +237,8 @@ function SettingField({ group, f, value, onChange }: { group: Group; f: F; value
 }
 
 function History({ settings }: { settings: Settings }) {
+  const dates = useDates();
   const t = useTranslations('admin.settings');
-  const locale = useLocale();
   if (settings.history.length < 2) return null;
   return (
     <details className="mt-5 rounded-2xl border border-line bg-card p-4">
@@ -229,7 +246,7 @@ function History({ settings }: { settings: Settings }) {
       <ul className="mt-2 space-y-1 text-sm text-muted">
         {settings.history.map((h) => (
           <li key={h.version} className="tnum">
-            {t('version', { n: h.version })} — {formatDateTime(h.createdAt, locale)}
+            {t('version', { n: h.version })} — {dates.dateTime(h.createdAt)}
           </li>
         ))}
       </ul>

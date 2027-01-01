@@ -35,7 +35,10 @@ export async function getMenuVersion(ctx: TenantContext, id: string, conn: Conn 
 export async function currentMenu(ctx: TenantContext, conn: Conn = db()): Promise<CurrentMenu | null> {
   const b = requireBranch(ctx);
   const branch = await findBranch(b.orgId, b.branchId, conn);
-  return branch?.currentMenuVersionId ? getMenuVersion(ctx, branch.currentMenuVersionId, conn) : null;
+  if (!branch?.currentMenuVersionId) return null;
+  const menu = await getMenuVersion(ctx, branch.currentMenuVersionId, conn);
+  // Timed deals follow the branch's own clock, also when its time zone changed after the menu was published (D-89).
+  return !menu || menu.snapshot.tz === branch.timezone ? menu : { ...menu, snapshot: { ...menu.snapshot, tz: branch.timezone } };
 }
 
 export async function soldOutIds(ctx: TenantContext, conn: Conn = db()): Promise<Set<string>> {

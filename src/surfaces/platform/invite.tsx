@@ -8,6 +8,7 @@ import { Button, Modal, TextField } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText } from '@/core/client/api';
 import { formatDate } from '@/core/i18n/dates';
+import { HOME } from '@/core/region';
 import { usePlatformCommand } from './api';
 
 const TRIAL_DAYS = 14;
@@ -38,7 +39,7 @@ export function InviteButton() {
         {made ? (
           <div className="space-y-4">
             <TextField label={t('link')} value={made.url} readOnly dir="ltr" onFocus={(e) => e.currentTarget.select()} />
-            <p className="text-sm text-muted">{t('until', { date: formatDate(made.until, locale), email: made.email })}</p>
+            <p className="text-sm text-muted">{t('until', { date: formatDate(made.until, locale, HOME.timeZone), email: made.email })}</p>
             <div className="flex flex-wrap gap-3">
               <Button
                 icon={Copy}

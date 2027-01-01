@@ -2,7 +2,7 @@
 
 import { Brand } from '@/components/brand';
 import { ClipboardList, ConciergeBell, MessageCircleQuestion, ReceiptText, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 
@@ -13,7 +13,7 @@ import { LanguageToggle } from '@/components/language';
 import { toast } from '@/components/ui/toast';
 import { schemeVars } from '@/core/client/color';
 import { usePageScheme } from '@/core/client/scheme';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { findItem, type MenuSnapshot } from '@/modules/menu/client';
 import { MenuBrowser, type MenuItemView, type MenuView } from '../menu/browser';
 import { useCart, type CartEntry } from '../menu/cart';
@@ -31,9 +31,9 @@ const BillView = dynamic(() => import('./bill').then((m) => m.BillView));
 type Tab = 'menu' | 'orders' | 'bill';
 
 export function GuestApp({ token, initialState, initialMenu, product, frame }: { token: string; initialState: State; initialMenu: Menu | null; product: string; frame?: boolean }) {
+  const money = useMoney();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
-  const locale = useLocale();
   const { state, refresh, offline } = useGuestState(token, initialState);
   const menu = useGuestMenu(token, initialMenu, state.menuVersionId);
   const cart = useCart(`cart:${token}`);
@@ -161,7 +161,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
               <span className="flex-1 text-start text-lg font-bold whitespace-nowrap">{t('viewCart')}</span>
               <span className="sr-only">{t('items', { n: cart.count })}</span>
               <span className="text-lg font-bold tnum">
-                <Roll>{formatPaisa(cart.totalPaisa, locale)}</Roll>
+                <Roll>{money(cart.totalPaisa)}</Roll>
               </span>
             </button>
           ) : (

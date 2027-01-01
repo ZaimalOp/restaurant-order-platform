@@ -67,7 +67,7 @@ export async function Landing({ locale }: { locale: Locale }) {
   const rtl = locale === 'ur';
   const qr = siteQr();
   const list = (key: string) => t.raw(key) as string[];
-  const money = (rupees: number) => formatPaisa(rupees * 100, locale);
+  const money = (rupees: number) => formatPaisa(rupees * 100, locale, 'PKR');
   const steps = ['1', '2', '3', '4', '5'].map((n) => ({
     title: t(`how.steps.${n}.title`),
     text: t(`how.steps.${n}.text`),
@@ -108,15 +108,15 @@ export async function Landing({ locale }: { locale: Locale }) {
       ask: t('ai.ask2'),
       answer: t('ai.answer2'),
       items: [
-        { name: t('ai.items.3'), price: formatPaisa(82_000, 'ur'), pic: 'molten' },
-        { name: t('ai.items.4'), price: formatPaisa(79_000, 'ur'), pic: 'cheesecake' },
+        { name: t('ai.items.3'), price: formatPaisa(82_000, 'ur', 'PKR'), pic: 'molten' },
+        { name: t('ai.items.4'), price: formatPaisa(79_000, 'ur', 'PKR'), pic: 'cheesecake' },
       ],
     },
     {
       lang: 'en',
       ask: t('ai.ask3'),
       answer: t('ai.answer3'),
-      items: [{ name: t('ai.items.5'), price: formatPaisa(105_000, 'en'), pic: 'arrabbiata' }],
+      items: [{ name: t('ai.items.5'), price: formatPaisa(105_000, 'en', 'PKR'), pic: 'arrabbiata' }],
     },
   ];
   const branches = [

@@ -7,7 +7,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { burst, calm, Roll } from '@/components/motion';
 import { cn } from '@/components/ui';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { clock } from '@/core/time';
 import { fromPrice } from '@/modules/menu/client';
 import { Photo, type MenuItemView } from '../menu/browser';
@@ -60,6 +60,7 @@ export function Welcome({ state, picks }: { state: State; picks: MenuItemView[] 
 
 /** A row to swipe through. The card in the middle stands a little taller. */
 export function Picks({ items, onPick }: { items: MenuItemView[]; onPick: (i: MenuItemView) => void }) {
+  const money = useMoney();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -72,7 +73,7 @@ export function Picks({ items, onPick }: { items: MenuItemView[]; onPick: (i: Me
         {items.map((i, n) => {
           const { paisa, isFrom } = fromPrice(i);
           const name = pick(locale, i.nameEn, i.nameUr);
-          const price = formatPaisa(paisa, locale);
+          const price = money(paisa);
           const tag = i.tags.find((x) => ['signature', 'chef_pick', 'bestseller', 'new'].includes(x));
           return (
             <button key={i.id} type="button" onClick={() => onPick(i)} className="pick-card press enter relative w-[13.5rem] shrink-0 snap-center overflow-hidden rounded-[1.5rem] bg-card text-start shadow-lift-2" style={{ '--i': n } as CSSProperties}>

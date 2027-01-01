@@ -8,7 +8,7 @@ import { useFlip } from '@/components/motion';
 import { Button, Chit, cn, ConfirmDialog, EmptyState, ORDER_TONE, Pill } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { GuestError, guestCommand, type State } from './api';
 import { GuestExtras } from './extras';
 
@@ -17,6 +17,7 @@ const STEP_ICON = [Bell, Flame, CircleCheck, UtensilsCrossed] as const;
 const REACHED: Record<string, number> = { PENDING_APPROVAL: -1, SUBMITTED: 0, ACCEPTED: 0, PREPARING: 1, READY: 2, PICKED_UP: 2, SERVED: 3 };
 
 export function OrdersView({ token, state, refresh, onMore }: { token: string; state: State; refresh: () => Promise<void>; onMore: () => void }) {
+  const money = useMoney();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
   const te = useTranslations('errors');
@@ -86,7 +87,7 @@ export function OrdersView({ token, state, refresh, onMore }: { token: string; s
                       {i.modifiers.length ? <span className="block text-sm text-muted">{i.modifiers.map((m) => pick(locale, m.en, m.ur)).join(locale === 'ur' ? '، ' : ', ')}</span> : null}
                       {i.cancelled ? <span className="block text-sm font-semibold text-s-alert no-underline">{t('itemCancelled')}</span> : null}
                     </span>
-                    <span className="tnum">{formatPaisa(i.totalPaisa, locale)}</span>
+                    <span className="tnum">{money(i.totalPaisa)}</span>
                   </li>
                 ))}
               </ul>

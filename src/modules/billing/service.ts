@@ -181,7 +181,7 @@ export async function draftBill(tx: Tx, ctx: TenantContext, i: { visitId: string
     try {
       const [row] = await tx
         .insert(bills)
-        .values({ orgId: b.orgId, branchId: b.branchId, sessionId: i.visitId, billNumber: n.number, businessDate: n.businessDate, mode: i.config.billing.mode, receiptToken: randomToken(24), createdAt: clock.now() })
+        .values({ orgId: b.orgId, branchId: b.branchId, sessionId: i.visitId, billNumber: n.number, businessDate: n.businessDate, mode: i.config.billing.mode, currency: b.org.currency, receiptToken: randomToken(24), createdAt: clock.now() })
         .returning();
       bill = { ...row, lines: [], adjustments: [] };
     } catch (e) {

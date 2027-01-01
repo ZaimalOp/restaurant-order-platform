@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { REQUEST_ICON } from '../guest/assist';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { OrderPad } from '../staff/order-pad';
@@ -279,6 +279,7 @@ function Ready({ d, now }: { d: Home; now: number }) {
 }
 
 function Approvals({ d, now }: { d: Home; now: number }) {
+  const money = useMoney();
   const t = useTranslations('waiter');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -314,7 +315,7 @@ function Approvals({ d, now }: { d: Home; now: number }) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-end font-bold tnum">{formatPaisa(o.totalPaisa, locale)}</p>
+              <p className="mt-2 text-end font-bold tnum">{money(o.totalPaisa)}</p>
             </div>
           ))}
           <div className="mt-3 flex gap-2">

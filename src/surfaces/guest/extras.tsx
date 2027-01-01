@@ -9,7 +9,8 @@ import { Button, Field, Input } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
 import { formatDay } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { COUNTRIES } from '@/core/region';
+import { useMoney, useRegion } from '@/core/region/client';
 import { GuestError, guestCommand, type State } from './api';
 
 const Games = dynamic(() => import('./games').then((m) => m.Games), { ssr: false });
@@ -102,6 +103,8 @@ interface Code {
 const CODE_KEY = 'qrs-offer-code';
 
 function OfferCard({ token, offer }: { token: string; offer: Offer }) {
+  const { country } = useRegion();
+  const money = useMoney();
   const t = useTranslations('guest.extras');
   const te = useTranslations('errors');
   const locale = useLocale();
@@ -148,8 +151,8 @@ function OfferCard({ token, offer }: { token: string; offer: Offer }) {
         {title}
       </h2>
       <p className="mt-1 text-sm text-muted">
-        {t('offerRule', { days: offer.validDays, amount: formatPaisa(offer.rewardPaisa, locale) })}
-        {offer.minBillPaisa > 0 ? ` ${t('offerMin', { min: formatPaisa(offer.minBillPaisa, locale) })}` : ''}
+        {t('offerRule', { days: offer.validDays, amount: money(offer.rewardPaisa) })}
+        {offer.minBillPaisa > 0 ? ` ${t('offerMin', { min: money(offer.minBillPaisa) })}` : ''}
       </p>
       {!open ? (
         <Button className="mt-3" icon={Gift} onClick={() => setOpen(true)}>
@@ -183,7 +186,7 @@ function OfferCard({ token, offer }: { token: string; offer: Offer }) {
             {(p) => <Input {...p} required autoComplete="name" maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}
           </Field>
           <Field label={t('phone')}>
-            {(p) => <Input {...p} required type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="0300 1234567" maxLength={24} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />}
+            {(p) => <Input {...p} required type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder={COUNTRIES[country].example} maxLength={24} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />}
           </Field>
           <Field label={t('email')}>
             {(p) => <Input {...p} required type="email" autoComplete="email" dir="ltr" maxLength={120} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}

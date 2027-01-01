@@ -5,13 +5,15 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { Button, Card, ConfirmDialog, EmptyState, ErrorNote, IconButton, Modal, MoneyField, PageHeader, Pill, Section, SkeletonList, Table, Td, TextField, Toggle, type Tone } from '@/components/ui';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorNote, Field, IconButton, Modal, MoneyField, PageHeader, Pill, Section, Select, SkeletonList, Table, Td, TextField, Toggle, type Tone } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, type Json } from '@/core/client/api';
 import type { PlatformOutput } from '@/core/client/types';
 import { FLAG_KEYS } from '@/core/flags/keys';
 import { formatDateTime } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { CURRENCY_CODES, currencyLabel, formatPaisa, type CurrencyCode } from '@/core/money';
+import { HOME } from '@/core/region';
+import { priceIn } from '@/modules/platform/client';
 import { Tile } from '../reports/charts';
 import { usePlatformCommand, usePlatformQuery } from './api';
 import { InviteButton } from './invite';
@@ -64,6 +66,7 @@ export function Restaurants() {
   const locale = useLocale();
   const ts = useTranslations('platform.status');
   const tt = useTranslations('platform.trial');
+  const tr = useTranslations('staff.region');
   const errText = useErrorText();
   const q = usePlatformQuery('platform.orgs');
   const [text, setText] = useState('');
@@ -89,7 +92,7 @@ export function Restaurants() {
       {list.length === 0 ? <EmptyState icon={Building2} title={t('empty')} /> : null}
       {list.length ? (
         <Card className="p-2">
-          <Table head={[t('name'), t('status'), t('plan'), t('lastOrder'), t('orders7d'), t('health')]}>
+          <Table head={[t('name'), t('country'), t('status'), t('plan'), t('lastOrder'), t('orders7d'), t('health')]}>
             {list.map((o) => {
               const quiet = !o.lastOrderAt || now - Date.parse(o.lastOrderAt) > 3 * 86_400_000;
               const health: [Tone, string] = o.deadEvents > 0 ? ['alert', t('problem')] : quiet ? ['done', t('quiet')] : ['ready', t('healthy')];
@@ -103,11 +106,12 @@ export function Restaurants() {
                       {o.slug}
                     </span>
                   </Td>
+                  <Td>{tr(`country.${o.country}`)}</Td>
                   <Td>
                     <Pill tone={STATUS_TONE[o.status]}>{o.isDemo ? t('demo') : ts(o.status)}</Pill>
                   </Td>
                   <Td>{o.plan}</Td>
-                  <Td className="tnum">{o.lastOrderAt ? formatDateTime(o.lastOrderAt, locale) : t('never')}</Td>
+                  <Td className="tnum">{o.lastOrderAt ? formatDateTime(o.lastOrderAt, locale, HOME.timeZone) : t('never')}</Td>
                   <Td className="tnum">{o.orders7d.toLocaleString('en')}</Td>
                   <Td>
                     <Pill tone={health[0]}>{health[1]}</Pill>
@@ -147,7 +151,11 @@ export function PlansPage() {
               {p.name}
               <IconButton label={p.name} icon={Pencil} onClick={() => setEdit(p)} />
             </p>
-            <p className="text-muted">{priceText(t, p, locale)}</p>
+            {CURRENCY_CODES.filter((c) => priceIn(p, c)).map((c) => (
+              <p key={c} className="text-muted">
+                {priceText(t, p, locale, c)}
+              </p>
+            ))}
             <p className="mt-2 text-sm text-muted">
               {t('features')}: {Object.values(p.entitlements.flags).filter(Boolean).length}/{FLAG_KEYS.length}
             </p>
@@ -159,6 +167,11 @@ export function PlansPage() {
   );
 }
 
+type Fees = { setupFeePaisa: number | null; monthlyFeePaisa: number | null; branchFeePaisa: number | null };
+const NO_FEES: Fees = { setupFeePaisa: null, monthlyFeePaisa: null, branchFeePaisa: null };
+const isSet = (f: Fees | undefined): f is Fees => Boolean(f) && Object.values(f!).some((v) => v !== null);
+const filled = (f: Fees) => ({ setupFeePaisa: f.setupFeePaisa ?? 0, monthlyFeePaisa: f.monthlyFeePaisa ?? 0, branchFeePaisa: f.branchFeePaisa ?? 0 });
+
 function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => void }) {
   const t = useTranslations('platform.plans');
   const tl = useTranslations('platform.org.limits');
@@ -168,9 +181,10 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
   const [f, setF] = useState({
     code: plan.code ?? '',
     name: plan.name ?? '',
-    setupFeePaisa: (plan.setupFeePaisa ?? 0) as number | null,
-    monthlyFeePaisa: (plan.monthlyFeePaisa ?? 0) as number | null,
-    branchFeePaisa: (plan.branchFeePaisa ?? 0) as number | null,
+    prices: {
+      ...plan.prices,
+      PKR: { setupFeePaisa: plan.setupFeePaisa ?? 0, monthlyFeePaisa: plan.monthlyFeePaisa ?? 0, branchFeePaisa: plan.branchFeePaisa ?? 0 },
+    } as Partial<Record<CurrencyCode, Fees>>,
     includedBranches: plan.includedBranches ?? 1,
     setupPerBranch: plan.setupPerBranch ?? false,
     active: plan.active ?? true,
@@ -178,6 +192,12 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
     limits: { branches: 1, tables: 40, staff: 20, ai_messages_month: 2000, ai_messages_day: 200, ...plan.entitlements?.limits },
   });
   const save = usePlatformCommand('platform.savePlan', ['platform.plans']);
+  const locale = useLocale();
+  const [shown, setShown] = useState<CurrencyCode>('PKR');
+  const fees = f.prices[shown] ?? NO_FEES;
+  const setFees = (patch: Partial<Fees>) => setF({ ...f, prices: { ...f.prices, [shown]: { ...fees, ...patch } } });
+  const currency = currencyLabel(shown, locale, true);
+  const abroad = Object.fromEntries(CURRENCY_CODES.filter((c) => c !== 'PKR').flatMap((c) => (isSet(f.prices[c]) ? [[c, filled(f.prices[c])]] : [])));
   return (
     <Modal
       open
@@ -188,7 +208,7 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
         <Button
           busy={save.isPending}
           disabled={!/^[a-z0-9_-]{2,40}$/.test(f.code) || !f.name.trim()}
-          onClick={() => save.mutate({ id: plan.id, code: f.code, name: f.name.trim(), setupFeePaisa: f.setupFeePaisa ?? 0, monthlyFeePaisa: f.monthlyFeePaisa ?? 0, branchFeePaisa: f.branchFeePaisa ?? 0, includedBranches: f.includedBranches, setupPerBranch: f.setupPerBranch, active: f.active, entitlements: { flags: f.flags, limits: f.limits } }, { onSuccess: onClose, onError: (e) => toast(errText(e), 'error') })}
+          onClick={() => save.mutate({ id: plan.id, code: f.code, name: f.name.trim(), ...filled(f.prices.PKR ?? NO_FEES), prices: abroad, includedBranches: f.includedBranches, setupPerBranch: f.setupPerBranch, active: f.active, entitlements: { flags: f.flags, limits: f.limits } }, { onSuccess: onClose, onError: (e) => toast(errText(e), 'error') })}
         >
           {tc('save')}
         </Button>
@@ -197,9 +217,20 @@ function PlanDialog({ plan, onClose }: { plan: Partial<Plan>; onClose: () => voi
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label={t('name')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <TextField label={t('code')} dir="ltr" value={f.code} disabled={Boolean(plan.id)} onChange={(e) => setF({ ...f, code: e.target.value.toLowerCase() })} />
-        <MoneyField label={t('setup')} value={f.setupFeePaisa} onValue={(v) => setF({ ...f, setupFeePaisa: v })} />
-        <MoneyField label={t('monthly')} value={f.monthlyFeePaisa} onValue={(v) => setF({ ...f, monthlyFeePaisa: v })} />
-        <MoneyField label={t('branchFee')} hint={t('branchFeeHint')} value={f.branchFeePaisa} onValue={(v) => setF({ ...f, branchFeePaisa: v })} />
+        <Field label={t('pricesIn')} hint={t('pricesInHint')} className="sm:col-span-2">
+          {(p) => (
+            <Select {...p} value={shown} onChange={(e) => setShown(e.target.value as CurrencyCode)}>
+              {CURRENCY_CODES.map((c) => (
+                <option key={c} value={c}>
+                  {isSet(f.prices[c]) ? `${c} ✓` : c}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <MoneyField key={`setup-${shown}`} label={t('setup', { currency })} value={fees.setupFeePaisa} onValue={(setupFeePaisa) => setFees({ setupFeePaisa })} />
+        <MoneyField key={`monthly-${shown}`} label={t('monthly', { currency })} value={fees.monthlyFeePaisa} onValue={(monthlyFeePaisa) => setFees({ monthlyFeePaisa })} />
+        <MoneyField key={`branch-${shown}`} label={t('branchFee', { currency })} hint={t('branchFeeHint')} value={fees.branchFeePaisa} onValue={(branchFeePaisa) => setFees({ branchFeePaisa })} />
         <TextField label={t('includedBranches')} type="number" min={0} max={100} value={f.includedBranches} onChange={(e) => setF({ ...f, includedBranches: Math.max(0, Math.round(Number(e.target.value))) })} />
         <div className="sm:col-span-2">
           <Toggle label={t('setupPerBranch')} checked={f.setupPerBranch} onChange={(setupPerBranch) => setF({ ...f, setupPerBranch })} />
@@ -285,7 +316,7 @@ export function SystemPage() {
               <span className="min-w-0 flex-1" dir="ltr">
                 {p.result}
               </span>
-              <span className="text-sm text-muted">{formatDateTime(p.createdAt, locale)}</span>
+              <span className="text-sm text-muted">{formatDateTime(p.createdAt, locale, HOME.timeZone)}</span>
             </li>
           ))}
         </ul>
@@ -357,19 +388,17 @@ export function DemoPage() {
   );
 }
 
-/** "Rs 9,999 a month + Rs 3,999 per extra branch", "Rs 6,999 per branch a month" (D-81). */
-export function priceText(
-  t: (key: string, values?: Record<string, string | number>) => string,
-  p: { monthlyFeePaisa: number; branchFeePaisa?: number; includedBranches?: number; setupFeePaisa?: number; setupPerBranch?: boolean },
-  locale: string,
-): string {
-  const branch = p.branchFeePaisa ?? 0;
+/** "Rs 9,999 a month + Rs 3,999 per extra branch", "£69 per branch a month" (D-81, D-89); says so when the plan has no price in that currency. */
+export function priceText(t: (key: string, values?: Record<string, string | number>) => string, plan: Parameters<typeof priceIn>[0], locale: string, currency: CurrencyCode): string {
+  const p = priceIn(plan, currency);
+  if (!p) return t('onRequest');
+  const money = (paisa: number) => formatPaisa(paisa, locale, currency, true);
   const monthly =
-    branch && !p.monthlyFeePaisa
-      ? t('perBranchMonth', { amount: formatPaisa(branch, locale) })
-      : branch
-        ? t('perMonthPlusBranch', { amount: formatPaisa(p.monthlyFeePaisa, locale), branch: formatPaisa(branch, locale), n: p.includedBranches ?? 1 })
-        : t('perMonth', { amount: formatPaisa(p.monthlyFeePaisa, locale) });
+    p.branchFeePaisa && !p.monthlyFeePaisa
+      ? t('perBranchMonth', { amount: money(p.branchFeePaisa) })
+      : p.branchFeePaisa
+        ? t('perMonthPlusBranch', { amount: money(p.monthlyFeePaisa), branch: money(p.branchFeePaisa), n: p.includedBranches })
+        : t('perMonth', { amount: money(p.monthlyFeePaisa) });
   if (!p.setupFeePaisa) return monthly;
-  return `${monthly} · ${t(p.setupPerBranch ? 'setupEachBranch' : 'setupOnce', { amount: formatPaisa(p.setupFeePaisa, locale) })}`;
+  return `${monthly} · ${t(p.setupPerBranch ? 'setupEachBranch' : 'setupOnce', { amount: money(p.setupFeePaisa) })}`;
 }

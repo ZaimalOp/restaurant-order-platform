@@ -5,9 +5,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { Button, Card, cn, Field, IconButton, PageHeader, Select, TextField, Toggle } from '@/components/ui';
+import { PlaceFields, type Place } from '@/components/region-fields';
 import { toast } from '@/components/ui/toast';
 import type { RoleKey } from '@/core/auth/permissions';
 import { useErrorText } from '@/core/client/api';
+import { COUNTRIES, HOME } from '@/core/region';
 import { PRESETS, type PresetKey } from '@/modules/config/client';
 import { guestUrl, QrImage } from '../admin/tables';
 import { usePlatformCommand, usePlatformQuery } from './api';
@@ -33,6 +35,7 @@ export function Wizard() {
   const [f, setF] = useState({
     name: '',
     slug: '',
+    place: { country: HOME.country, timeZone: HOME.timeZone } as Place,
     brandColor: '#0b6e6e',
     planCode: '',
     trialDays: 14,
@@ -69,6 +72,7 @@ export function Wizard() {
       const r = await create.mutateAsync({
         name: f.name.trim(),
         slug: f.slug,
+        ...f.place,
         brandColor: f.brandColor,
         planCode,
         trialDays: f.trialDays,
@@ -111,6 +115,7 @@ export function Wizard() {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label={t('name')} value={f.name} maxLength={120} onChange={(e) => setF({ ...f, name: e.target.value, slug: !f.slug || f.slug === slugify(f.name) ? slugify(e.target.value) : f.slug })} />
             <TextField label={t('code')} hint={t('codeHint')} dir="ltr" value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} />
+            <PlaceFields value={f.place} onChange={(place) => setF({ ...f, place })} />
             <Field label={t('colour')}>{(p) => <input {...p} type="color" value={f.brandColor} onChange={(e) => setF({ ...f, brandColor: e.target.value })} className="h-11 w-20 rounded-lg border border-line-strong bg-card p-1" />}</Field>
           </div>
         ) : null}
@@ -122,7 +127,7 @@ export function Wizard() {
                 .map((p) => (
                   <button key={p.id} type="button" aria-pressed={planCode === p.code} onClick={() => setF({ ...f, planCode: p.code })} className={cn('press rounded-xl border-2 p-4 text-start', planCode === p.code ? 'border-brand bg-brand-soft' : 'border-line')}>
                     <span className="block font-bold">{p.name}</span>
-                    <span className="text-muted">{priceText(tp, p, locale)}</span>
+                    <span className="text-muted">{priceText(tp, p, locale, COUNTRIES[f.place.country].currency)}</span>
                   </button>
                 ))}
             </div>

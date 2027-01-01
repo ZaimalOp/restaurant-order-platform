@@ -21,6 +21,7 @@ export async function menuCoach(ctx: BranchContext, fromDate: string, toDate: st
       hasSizes: items.get(d.id)!.variants.length > 0,
     })),
     days,
+    ctx.org.currency,
   );
   const names = new Map(sold.map((d) => [d.id, { name: d.name, nameUr: d.nameUr, quantity: d.quantity }]));
   return { days, advice: advice.map((a) => ({ ...a, ...names.get(a.id)! })) };

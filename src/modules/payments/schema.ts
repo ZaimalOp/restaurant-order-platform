@@ -2,6 +2,7 @@ import { boolean, char, check, index, jsonb, pgTable, text, unique, uuid } from 
 import { sql } from 'drizzle-orm';
 
 import { branchId, createdAt, oneOf, orgId, paisa, pk, tenantKey, ts, updatedAt, version } from '@/core/db/columns';
+import type { CurrencyCode } from '@/core/money';
 
 export const PAYMENT_STATUSES = ['CREATED', 'CLAIMED', 'PENDING', 'SUCCEEDED', 'REJECTED', 'FAILED', 'EXPIRED', 'CANCELLED'] as const;
 
@@ -16,7 +17,7 @@ export const paymentAttempts = pgTable(
     methodConfigId: uuid('method_config_id'),
     providerKey: text('provider_key'),
     amountPaisa: paisa('amount_paisa').notNull(),
-    currency: char('currency', { length: 3 }).notNull().default('PKR'),
+    currency: char('currency', { length: 3 }).$type<CurrencyCode>().notNull().default('PKR'),
     status: text('status').$type<(typeof PAYMENT_STATUSES)[number]>().notNull().default('CREATED'),
     guestClaimedAt: ts('guest_claimed_at'),
     guestReferenceText: text('guest_reference_text'),

@@ -57,6 +57,7 @@ export const jazzcashProvider: PaymentProvider = {
     { key: 'integritySalt', secret: true },
   ],
   unverified: true,
+  countries: ['PK'],
   async createPayment(_ctx, req, account) {
     if (!account) throw new Error('JazzCash is not set up for this branch');
     const now = clock.now();
@@ -141,6 +142,7 @@ export const easypaisaProvider: PaymentProvider = {
     { key: 'hashKey', secret: true },
   ],
   unverified: true,
+  countries: ['PK'],
   async createPayment(_ctx, req, account) {
     if (!account) throw new Error('Easypaisa is not set up for this branch');
     const now = clock.now();

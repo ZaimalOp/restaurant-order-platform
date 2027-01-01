@@ -59,7 +59,7 @@
     "cash": "Cash",
     "bank": "Bank transfer",
     "card": "Card",
-    "wallet": "JazzCash / Easypaisa",
+    "wallet": "{country, select, PK {JazzCash / Easypaisa} other {Mobile wallet}}",
     "cheque": "Cheque"
   },
   "wasteReason": {

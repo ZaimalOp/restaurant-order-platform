@@ -6,15 +6,18 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button, ConfirmDialog, ErrorNote, Field, Modal, MoneyField, PageHeader, Pill, Section, Select, SkeletonList, Textarea, TextField, Toggle } from '@/components/ui';
+import { PlaceFields, type Place } from '@/components/region-fields';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, type Json } from '@/core/client/api';
 import type { PlatformOutput } from '@/core/client/types';
 import { FLAG_KEYS, type FlagKey } from '@/core/flags/keys';
 import { formatDate, formatTime } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { currencyLabel, formatPaisa } from '@/core/money';
+import { HOME, mainTimeZone } from '@/core/region';
+import { localParts } from '@/core/time';
 import { Tile } from '../reports/charts';
 import { usePlatformCommand, usePlatformQuery } from './api';
-import { LIMIT_KEYS, STATUS_TONE } from './pages';
+import { LIMIT_KEYS, priceText, STATUS_TONE } from './pages';
 
 type Detail = Json<PlatformOutput<'platform.org'>>;
 const CHANGED = ['platform.org' as const, 'platform.orgs' as const, 'platform.dashboard' as const];
@@ -50,6 +53,7 @@ export function RestaurantDetail({ orgId }: { orgId: string }) {
               ))}
             </ul>
           </Section>
+          <Country key={`${d.org.country}-${d.region.timeZone}`} d={d} />
           <Switches d={d} />
           <Support d={d} />
           <Status d={d} />
@@ -61,6 +65,37 @@ export function RestaurantDetail({ orgId }: { orgId: string }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Its country, currency and first time zone: can be corrected until the first order (D-89). */
+function Country({ d }: { d: Detail }) {
+  const t = useTranslations('platform.org');
+  const tr = useTranslations('staff.region');
+  const tc = useTranslations('common');
+  const errText = useErrorText();
+  const save = usePlatformCommand('platform.country', CHANGED);
+  const now: Place = { country: d.org.country, timeZone: d.region.timeZone ?? mainTimeZone(d.org.country) };
+  const [place, setPlace] = useState(now);
+  const same = place.country === now.country && place.timeZone === now.timeZone;
+  if (d.region.locked) {
+    return (
+      <Section title={t('region')} hint={d.org.isDemo ? t('regionDemo') : t('regionLocked', { currency: d.org.currency })}>
+        <p className="font-semibold">
+          {tr(`country.${d.org.country}`)} <span className="font-normal text-muted">{d.org.currency}</span>
+        </p>
+      </Section>
+    );
+  }
+  return (
+    <Section title={t('region')} hint={t('regionHint')}>
+      <div className="space-y-4">
+        <PlaceFields value={place} onChange={setPlace} />
+        <Button variant="secondary" disabled={same} busy={save.isPending} onClick={() => save.mutate({ orgId: d.org.id, ...place }, { onSuccess: () => toast(tc('saved')), onError: (e) => toast(errText(e), 'error') })}>
+          {tc('save')}
+        </Button>
+      </div>
+    </Section>
   );
 }
 
@@ -107,7 +142,7 @@ function Support({ d }: { d: Detail }) {
     <Section title={t('support')} hint={t('supportHint')}>
       {d.support ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted">{t('supportUntil', { time: formatTime(d.support.expiresAt, locale) })}</p>
+          <p className="text-sm text-muted">{t('supportUntil', { time: formatTime(d.support.expiresAt, locale, HOME.timeZone) })}</p>
           <a href={`/app/${d.org.slug}/admin`} className="press inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-semibold text-on-brand">
             <ExternalLink className="size-5" aria-hidden />
             {t('openSupport')}
@@ -179,6 +214,7 @@ function Status({ d }: { d: Detail }) {
 
 function Subscription({ d }: { d: Detail }) {
   const t = useTranslations('platform.org');
+  const tp = useTranslations('platform.plans');
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
@@ -202,12 +238,13 @@ function Subscription({ d }: { d: Detail }) {
             <Select {...p} value={f.planId} onChange={(e) => setF({ ...f, planId: e.target.value })}>
               {plans.data?.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.name} ({formatPaisa(x.monthlyFeePaisa, locale)})
+                  {x.name} ({priceText(tp, x, locale, d.org.currency)})
                 </option>
               ))}
             </Select>
           )}
         </Field>
+        {d.subscription.price ? null : <p className="text-sm text-s-prep">{t('noPrice', { currency: d.org.currency })}</p>}
         <TextField label={t('periodEnd')} type="date" value={f.periodEnd} onChange={(e) => setF({ ...f, periodEnd: e.target.value })} />
         <Field label={t('notes')}>{(p) => <Textarea {...p} value={f.notes} maxLength={1000} onChange={(e) => setF({ ...f, notes: e.target.value })} />}</Field>
         <Button busy={save.isPending} onClick={() => save.mutate({ orgId: d.org.id, planId: f.planId || undefined, currentPeriodEnd: f.periodEnd || null, notes: f.notes.trim() || null }, { onSuccess: () => toast(tc('saved')), onError: (e) => toast(errText(e), 'error') })}>
@@ -219,10 +256,10 @@ function Subscription({ d }: { d: Detail }) {
               <span>
                 {t(`kinds.${p.kind}`)}{' '}
                 <span className="text-sm text-muted">
-                  <bdi>{formatDate(p.receivedAt, locale)}</bdi> <bdi>{p.reference}</bdi>
+                  <bdi>{formatDate(p.receivedAt, locale, HOME.timeZone)}</bdi> <bdi>{p.reference}</bdi>
                 </span>
               </span>
-              <span className="tnum">{formatPaisa(p.amountPaisa, locale)}</span>
+              <span className="tnum">{formatPaisa(p.amountPaisa, locale, p.currency, true)}</span>
             </li>
           ))}
         </ul>
@@ -235,8 +272,10 @@ function Subscription({ d }: { d: Detail }) {
 function PaymentDialog({ d, onClose }: { d: Detail; onClose: () => void }) {
   const t = useTranslations('platform.org');
   const tc = useTranslations('common');
+  const locale = useLocale();
   const errText = useErrorText();
-  const [f, setF] = useState({ kind: 'monthly' as 'setup' | 'monthly' | 'other', amount: (d.subscription?.monthlyFeePaisa ?? null) as number | null, method: 'Bank transfer', reference: '', receivedAt: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()) });
+  const price = d.subscription?.price ?? null;
+  const [f, setF] = useState({ kind: 'monthly' as 'setup' | 'monthly' | 'other', amount: (price?.monthlyFeePaisa ?? null) as number | null, method: 'Bank transfer', reference: '', receivedAt: localParts(new Date(), HOME.timeZone).date });
   const record = usePlatformCommand('platform.payment', CHANGED);
   return (
     <Modal
@@ -252,7 +291,7 @@ function PaymentDialog({ d, onClose }: { d: Detail; onClose: () => void }) {
       <div className="space-y-4">
         <Field label={t('kind')}>
           {(p) => (
-            <Select {...p} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind, amount: e.target.value === 'setup' ? (d.subscription?.setupFeePaisa ?? null) : e.target.value === 'monthly' ? (d.subscription?.monthlyFeePaisa ?? null) : null })}>
+            <Select {...p} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind, amount: e.target.value === 'setup' ? (price?.setupFeePaisa ?? null) : e.target.value === 'monthly' ? (price?.monthlyFeePaisa ?? null) : null })}>
               {(['setup', 'monthly', 'other'] as const).map((k) => (
                 <option key={k} value={k}>
                   {t(`kinds.${k}`)}
@@ -261,7 +300,7 @@ function PaymentDialog({ d, onClose }: { d: Detail; onClose: () => void }) {
             </Select>
           )}
         </Field>
-        <MoneyField label={t('amount')} value={f.amount} onValue={(amount) => setF({ ...f, amount })} />
+        <MoneyField label={t('amount', { currency: currencyLabel(d.org.currency, locale, true) })} value={f.amount} onValue={(amount) => setF({ ...f, amount })} />
         <TextField label={t('method')} value={f.method} maxLength={40} onChange={(e) => setF({ ...f, method: e.target.value })} />
         <TextField label={t('reference')} value={f.reference} maxLength={80} onChange={(e) => setF({ ...f, reference: e.target.value })} />
         <TextField label={t('receivedAt')} type="date" value={f.receivedAt} onChange={(e) => setF({ ...f, receivedAt: e.target.value })} />

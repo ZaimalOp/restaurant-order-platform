@@ -26,10 +26,10 @@ import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { formatDay } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { useMoney, useToday } from '@/core/region/client';
 import { PAY_WAY_KEYS, type PayWay } from '@/modules/expenses/client';
 import { ReceiptField, type BillReading } from './receipt';
-import { freshKey, OFFICE_QUERIES, QtyField, useOpenReceipt, usePeriod, useQty, useToday } from './shared';
+import { freshKey, OFFICE_QUERIES, QtyField, useOpenReceipt, usePayWay, usePeriod, useQty } from './shared';
 
 type Purchase = Json<StaffOutput<'purchases.list'>>['purchases'][number];
 type Stock = Json<StaffOutput<'stock.overview'>>['items'][number];
@@ -42,6 +42,8 @@ export interface Draft {
 
 /** Supplier bills (D-68): what came in, what it cost, what was paid on the spot and what is still owed. */
 export function Purchases() {
+  const payWay = usePayWay();
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const errText = useErrorText();
@@ -76,23 +78,20 @@ export function Purchases() {
           <div className="mb-5 grid gap-3 sm:grid-cols-3">
             <Sum
               label={t('bills.totalBought')}
-              value={formatPaisa(
+              value={money(
                 live.reduce((s, p) => s + p.totalPaisa, 0),
-                locale,
               )}
             />
             <Sum
               label={t('bills.paidOnSpot')}
-              value={formatPaisa(
+              value={money(
                 live.reduce((s, p) => s + p.paidPaisa, 0),
-                locale,
               )}
             />
             <Sum
               label={t('bills.onCredit')}
-              value={formatPaisa(
+              value={money(
                 live.reduce((s, p) => s + p.totalPaisa - p.paidPaisa, 0),
-                locale,
               )}
             />
           </div>
@@ -134,12 +133,12 @@ export function Purchases() {
                         {p.voidedAt ? (
                           <Pill tone="done">{t('voided')}</Pill>
                         ) : owed > 0 ? (
-                          <Pill tone="alert">{t('bills.owes', { amount: formatPaisa(owed, locale) })}</Pill>
+                          <Pill tone="alert">{t('bills.owes', { amount: money(owed) })}</Pill>
                         ) : (
                           <Pill tone="ready">{t('bills.paidFull')}</Pill>
                         )}
                         <span className="font-display text-lg font-extrabold tnum">
-                          {formatPaisa(p.totalPaisa, locale)}
+                          {money(p.totalPaisa)}
                         </span>
                         <ChevronDown
                           className={cn('size-5 text-muted transition-transform', open === p.id && 'rotate-180')}
@@ -157,7 +156,7 @@ export function Purchases() {
                                     {it ? pick(locale, it.nameEn, it.nameUr) : '—'}{' '}
                                     <span className="text-muted">· {it ? qty(l.quantity, it.unit) : l.quantity}</span>
                                   </span>
-                                  <span className="tnum">{formatPaisa(l.costPaisa, locale)}</span>
+                                  <span className="tnum">{money(l.costPaisa)}</span>
                                 </li>
                               );
                             })}
@@ -169,8 +168,8 @@ export function Purchases() {
                               <p className="text-sm text-muted">
                                 {p.paidPaisa
                                   ? t('bills.paidWith', {
-                                      amount: formatPaisa(p.paidPaisa, locale),
-                                      way: p.payWay ? t(`payWay.${p.payWay}`) : '',
+                                      amount: money(p.paidPaisa),
+                                      way: p.payWay ? payWay(p.payWay) : '',
                                     })
                                   : t('bills.allOnCredit')}
                               </p>
@@ -250,7 +249,9 @@ export function PurchaseDialog({
   suppliers: Supplier[];
   onClose: () => void;
 }) {
+  const money = useMoney();
   const t = useTranslations('office');
+  const payWay = usePayWay();
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
@@ -349,7 +350,7 @@ export function PurchaseDialog({
             )
           }
         >
-          {t('bills.save', { total: formatPaisa(total, locale) })}
+          {t('bills.save', { total: money(total) })}
         </Button>
       }
     >
@@ -445,12 +446,12 @@ export function PurchaseDialog({
       <div className="mt-5 grid gap-4 rounded-xl bg-sunk p-4 sm:grid-cols-3">
         <div>
           <p className="text-sm text-muted">{t('bills.total')}</p>
-          <p className="font-display text-2xl font-extrabold tnum">{formatPaisa(total, locale)}</p>
+          <p className="font-display text-2xl font-extrabold tnum">{money(total)}</p>
         </div>
         {f.supplierId ? (
           <MoneyField
             label={t('bills.paidNow')}
-            hint={t('bills.paidNowHint', { owed: formatPaisa(Math.max(0, total - paidNow), locale) })}
+            hint={t('bills.paidNowHint', { owed: money(Math.max(0, total - paidNow)) })}
             value={paidNow}
             onValue={setPaid}
           />
@@ -463,7 +464,7 @@ export function PurchaseDialog({
               <Select {...p} value={f.payWay} onChange={(e) => setF({ ...f, payWay: e.target.value as PayWay })}>
                 {PAY_WAY_KEYS.map((w) => (
                   <option key={w} value={w}>
-                    {t(`payWay.${w}`)}
+                    {payWay(w)}
                   </option>
                 ))}
               </Select>

@@ -6,8 +6,8 @@ import { db, type Conn, type Tx } from '@/core/db';
 import { invalid } from '@/core/errors';
 import { FLAG_KEYS, type FlagMap } from '@/core/flags';
 import { log } from '@/core/logging';
-import { memo, requireBranch, staffId, type TenantContext } from '@/core/tenant';
-import { branchConfigSchema, branchFlagsFromConfig, DEFAULT_BRANCH_CONFIG, readBranchConfig, type BranchConfig } from './domain/branchConfig';
+import { memo, requireBranch, staffId, type BranchContext, type TenantContext } from '@/core/tenant';
+import { branchConfigSchema, branchFlagsFromConfig, defaultBranchConfig, readBranchConfig, type BranchConfig } from './domain/branchConfig';
 import * as repo from './repo';
 
 export interface PinnedConfig {
@@ -15,8 +15,11 @@ export interface PinnedConfig {
   config: BranchConfig;
 }
 
-function resolve(ctx: TenantContext, row: { version: number; config: unknown } | null): PinnedConfig {
-  const { config, problems } = readBranchConfig(row?.config ?? {});
+/** What this branch gets where nothing valid is stored: its country's defaults (D-89). */
+export const branchDefaults = (ctx: BranchContext): BranchConfig => defaultBranchConfig({ currency: ctx.org.currency, timeZone: ctx.branch.timezone });
+
+function resolve(ctx: BranchContext, row: { version: number; config: unknown } | null): PinnedConfig {
+  const { config, problems } = readBranchConfig(row?.config ?? {}, branchDefaults(ctx));
   if (problems.length) {
     log.error('branch config has invalid fields; defaults used', { org_id: ctx.orgId, branch_id: ctx.branchId ?? undefined, request_id: ctx.requestId, fields: problems.join(',') });
   }
@@ -26,7 +29,7 @@ function resolve(ctx: TenantContext, row: { version: number; config: unknown } |
 /** Current config for new visits and orders. */
 export async function getConfig(ctx: TenantContext, conn: Conn = db()): Promise<PinnedConfig> {
   const b = requireBranch(ctx);
-  return memo(ctx, `config:${b.branchId}:current`, async () => resolve(ctx, await repo.currentSettings(ctx, conn)));
+  return memo(ctx, `config:${b.branchId}:current`, async () => resolve(b, await repo.currentSettings(ctx, conn)));
 }
 
 /** The version a visit or order started with (hard rule 10). */
@@ -34,7 +37,7 @@ export async function getConfigVersion(ctx: TenantContext, version: number, conn
   const b = requireBranch(ctx);
   return memo(ctx, `config:${b.branchId}:${version}`, async () => {
     const row = await repo.settingsVersion(ctx, version, conn);
-    return row ? resolve(ctx, row) : getConfig(ctx, conn);
+    return row ? resolve(b, row) : getConfig(ctx, conn);
   });
 }
 
@@ -53,7 +56,7 @@ export async function saveConfig(tx: Tx, ctx: TenantContext, next: unknown): Pro
   return { version, config: parsed.data };
 }
 
-export async function createDefaultConfig(tx: Tx, ctx: TenantContext, config: BranchConfig = DEFAULT_BRANCH_CONFIG): Promise<void> {
+export async function createDefaultConfig(tx: Tx, ctx: TenantContext, config: BranchConfig): Promise<void> {
   await repo.insertSettingsVersion(tx, ctx, config, staffId(ctx));
 }
 

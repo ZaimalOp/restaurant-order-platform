@@ -28,11 +28,11 @@ import {
 import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
-import { formatDateTime, formatDay, formatTime } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { formatDay } from '@/core/i18n/dates';
+import { useDates, useMoney, useRegion, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { hoursAndMinutes, LONG_SHIFT_MINUTES, minutesBetween, netPay, PAY_WAYS, type SalaryPayWay } from '@/modules/people/client';
-import { useToday } from './shared';
+import { usePayWay } from './shared';
 
 type View = 'now' | 'shifts' | 'pay';
 type Shift = Json<StaffOutput<'people.shifts'>>['shifts'][number];
@@ -78,17 +78,11 @@ export function Team() {
   );
 }
 
-function useTz() {
-  const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  return me.data?.branch.timezone ?? 'Asia/Karachi';
-}
-
 function WhoIsIn() {
   const t = useTranslations('office.team');
-  const locale = useLocale();
+  const dates = useDates();
   const api = useStaffApi();
   const errText = useErrorText();
-  const tz = useTz();
   const q = useStaffQuery('clock.board', undefined, { refetchInterval: 30_000 });
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
@@ -120,7 +114,7 @@ function WhoIsIn() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{p.name}</p>
                   <p className="text-sm text-muted">
-                    {p.inSince ? t('inSince', { time: formatTime(p.inSince, locale, tz) }) : t('out')}
+                    {p.inSince ? t('inSince', { time: dates.time(p.inSince) }) : t('out')}
                     {!p.hasPin ? ` · ${t('noPin')}` : ''}
                   </p>
                 </div>
@@ -137,7 +131,8 @@ function Shifts() {
   const t = useTranslations('office.team');
   const locale = useLocale();
   const errText = useErrorText();
-  const tz = useTz();
+  const tz = useRegion().timeZone;
+  const dates = useDates();
   const today = useToday();
   const [from, setFrom] = useState(addDays(today, -6));
   const q = useStaffQuery('people.shifts', { from, to: today }, { staleTime: 15_000 });
@@ -168,8 +163,8 @@ function Shifts() {
               <tr key={s.id}>
                 <Td className="tnum">{formatDay(s.workDate, locale)}</Td>
                 <Td className="font-medium">{names.get(s.userId) ?? t('formerStaff')}</Td>
-                <Td className="tnum">{formatTime(s.clockIn, locale, tz)}</Td>
-                <Td className="tnum">{s.clockOut ? formatTime(s.clockOut, locale, tz) : <Pill tone="prep">{t('stillIn')}</Pill>}</Td>
+                <Td className="tnum">{dates.time(s.clockIn)}</Td>
+                <Td className="tnum">{s.clockOut ? dates.time(s.clockOut) : <Pill tone="prep">{t('stillIn')}</Pill>}</Td>
                 <Td className="tnum">
                   {m === null ? '—' : hm(m)}
                   {m !== null && m > LONG_SHIFT_MINUTES ? (
@@ -195,7 +190,7 @@ function Shifts() {
         open={gone !== null}
         onOpenChange={(v) => !v && setGone(null)}
         title={t('removeAsk')}
-        body={gone ? `${names.get(gone.userId) ?? ''} · ${formatDateTime(gone.clockIn, locale, tz)}` : ''}
+        body={gone ? `${names.get(gone.userId) ?? ''} · ${dates.dateTime(gone.clockIn)}` : ''}
         confirmLabel={t('remove')}
         danger
         busy={remove.isPending}
@@ -259,6 +254,7 @@ function ShiftForm({ shift, staff, tz, onClose }: { shift: Partial<Shift>; staff
 }
 
 function Pay() {
+  const money = useMoney();
   const t = useTranslations('office.team');
   const locale = useLocale();
   const errText = useErrorText();
@@ -269,7 +265,6 @@ function Pay() {
   const [advance, setAdvance] = useState<Line | null>(null);
   const [pay, setPay] = useState<Line | null>(null);
   const [slip, setSlip] = useState<Line | null>(null);
-  const money = (p: number) => formatPaisa(p, locale);
   if (q.isPending) return <SkeletonList />;
   if (!q.data) return <ErrorNote message={errText(q.error)} onRetry={() => void q.refetch()} />;
   const lines = q.data.lines;
@@ -382,6 +377,7 @@ function RateForm({ line, onClose }: { line: Line; onClose: () => void }) {
 }
 
 function AdvanceForm({ line, onClose }: { line: Line; onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('office.team');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -419,7 +415,7 @@ function AdvanceForm({ line, onClose }: { line: Line; onClose: () => void }) {
               {line.advances.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-2 text-sm">
                   <span className="tnum">
-                    {formatDay(a.givenOn, locale)} · {formatPaisa(a.amountPaisa, locale)}
+                    {formatDay(a.givenOn, locale)} · {money(a.amountPaisa)}
                     {a.note ? <span className="text-muted"> · {a.note}</span> : null}
                   </span>
                   <IconButton label={t('remove')} icon={Trash2} onClick={() => remove.mutate({ id: a.id }, { onError: (e) => toast(errText(e), 'error') })} />
@@ -434,9 +430,9 @@ function AdvanceForm({ line, onClose }: { line: Line; onClose: () => void }) {
 }
 
 function PayForm({ line, month, onClose }: { line: Line; month: string; onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('office.team');
-  const tx = useTranslations('office');
-  const locale = useLocale();
+  const payWay = usePayWay();
   const errText = useErrorText();
   const pay = useStaffCommand('people.pay', { invalidate: [...REFRESH] });
   const [deduction, setDeduction] = useState<number | null>(0);
@@ -444,7 +440,6 @@ function PayForm({ line, month, onClose }: { line: Line; month: string; onClose:
   const [way, setWay] = useState<SalaryPayWay>('cash');
   const [note, setNote] = useState('');
   const net = netPay({ ...line, deductionPaisa: deduction ?? 0, bonusPaisa: bonus ?? 0 });
-  const money = (p: number) => formatPaisa(p, locale);
   return (
     <Modal
       open
@@ -487,7 +482,7 @@ function PayForm({ line, month, onClose }: { line: Line; month: string; onClose:
             <Select {...p} value={way} onChange={(e) => setWay(e.target.value as SalaryPayWay)}>
               {PAY_WAYS.map((w) => (
                 <option key={w} value={w}>
-                  {tx(`payWay.${w}`)}
+                  {payWay(w)}
                 </option>
               ))}
             </Select>
@@ -503,12 +498,12 @@ function PayForm({ line, month, onClose }: { line: Line; month: string; onClose:
 
 /** A printable payslip, from what was saved on payday. */
 function Payslip({ line, month, onClose }: { line: Line; month: string; onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('office.team');
-  const tx = useTranslations('office');
+  const payWay = usePayWay();
   const locale = useLocale();
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
   const s = line.payslip!;
-  const money = (p: number) => formatPaisa(p, locale);
   const row = (k: string, v: string, strong?: boolean) => (
     <div className={cn('flex justify-between gap-4 py-1', strong && 'border-t border-line pt-2 text-lg font-extrabold')}>
       <dt>{k}</dt>
@@ -542,7 +537,7 @@ function Payslip({ line, month, onClose }: { line: Line; month: string; onClose:
           {row(t('net'), money(s.netPaisa), true)}
         </dl>
         <p className="mt-2 text-sm text-muted">
-          {t('paidBy', { way: tx(`payWay.${s.payWay}`), date: formatDay(s.createdAt.slice(0, 10), locale) })}
+          {t('paidBy', { way: payWay(s.payWay as SalaryPayWay), date: formatDay(s.createdAt.slice(0, 10), locale) })}
         </p>
         {s.note ? <p className="mt-1 text-sm">{s.note}</p> : null}
         <p className="mt-6 text-sm">{t('signature')}</p>

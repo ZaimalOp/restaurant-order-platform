@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 import { Roll, TabGlide, useDragDismiss } from '../motion';
+import { moneyText } from '@/core/money';
 import { cn } from './cn';
 
 export { cn };
@@ -227,14 +228,14 @@ export function TextField({ label, hint, error, className, ...rest }: InputHTMLA
   );
 }
 
-/** Rupee amounts are typed in rupees and carried in paisa. */
+/** Amounts are typed in rupees, pounds or dollars and carried in paisa, pence or cents. */
 export function MoneyField({ label, hint, value, onValue, className, min = 0, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { label: string; hint?: string; value: number | null; onValue: (paisa: number | null) => void }) {
-  const [text, setText] = useState(value === null ? '' : String(value / 100));
+  const [text, setText] = useState(value === null ? '' : moneyText(value));
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     setSeen(value);
     const typed = text === '' ? null : Math.round(Number(text) * 100);
-    if (typed !== value) setText(value === null ? '' : String(value / 100));
+    if (typed !== value) setText(value === null ? '' : moneyText(value));
   }
   return (
     <Field label={label} hint={hint} className={className}>

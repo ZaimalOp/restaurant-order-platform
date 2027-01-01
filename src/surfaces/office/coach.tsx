@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useRoundMoney } from '@/core/region/client';
 import { usePeriod } from './shared';
 
 type Advice = Json<StaffOutput<'office.coach'>>['advice'][number];
@@ -29,6 +29,7 @@ const ICON = {
  * one tap; it reaches guests when the menu is published, like any other price change.
  */
 export function Coach() {
+  const money = useRoundMoney();
   const t = useTranslations('office.coach');
   const locale = useLocale();
   const errText = useErrorText();
@@ -39,7 +40,6 @@ export function Coach() {
   const prices = useStaffCommand('menu.bulkPrices', { invalidate: ['office.coach'] });
   const publish = useStaffCommand('menu.publish', { invalidate: ['office.coach'] });
   const [changed, setChanged] = useState<string[]>([]);
-  const money = (p: number) => formatPaisa(Math.round(p / 100) * 100, locale);
   const canEdit = me.data?.permissions.includes('menu.edit');
   const canPublish = me.data?.permissions.includes('menu.publish');
   const fail = (e: unknown) => toast(errText(e), 'error');

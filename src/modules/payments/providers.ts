@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 import { env } from '@/core/env';
 import { hmac, randomToken, safeEqual } from '@/core/ids';
+import type { CurrencyCode } from '@/core/money';
+import type { CountryCode } from '@/core/region';
 import type { TenantContext } from '@/core/tenant';
 import { clock } from '@/core/time';
 
@@ -26,7 +28,7 @@ export interface MerchantAccount {
 export interface CreateInput {
   billId: string;
   amountPaisa: number;
-  currency: 'PKR';
+  currency: CurrencyCode;
   reference: string;
   /** Where the provider sends the guest back, and where it posts its notification. */
   returnUrl: string;
@@ -47,6 +49,8 @@ export interface PaymentProvider {
   capabilities: { dynamicQr: boolean; webhook: boolean; statusInquiry: boolean; refund: boolean };
   /** Credential fields the owner fills in; secret ones are never shown again. */
   fields: { key: string; secret: boolean }[];
+  /** Only for restaurants in these countries; everywhere when left out (D-89). */
+  countries?: readonly CountryCode[];
   /** Not yet tried against the provider's sandbox: the owner is told before switching it on. */
   unverified?: boolean;
   createPayment(ctx: TenantContext, req: CreateInput, account: MerchantAccount | null): Promise<{ providerRef: string; display: PaymentDisplay; expiresAt?: Date }>;
@@ -93,4 +97,5 @@ export const mockProvider: PaymentProvider = {
 const registry = new Map<string, PaymentProvider>([[mockProvider.key, mockProvider]]);
 export const registerPaymentProvider = (p: PaymentProvider): void => void registry.set(p.key, p);
 export const paymentProvider = (key: string): PaymentProvider | undefined => registry.get(key);
-export const paymentProviders = (): PaymentProvider[] => [...registry.values()];
+/** The providers a restaurant in this country can use. */
+export const paymentProviders = (country: CountryCode): PaymentProvider[] => [...registry.values()].filter((p) => !p.countries || p.countries.includes(country));

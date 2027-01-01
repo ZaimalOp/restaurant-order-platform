@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, cn, Sheet } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
-import { availableChips, chipItems, type Chip } from '@/modules/ai/client';
+import { useBriefMoney, useMoney, useRegion } from '@/core/region/client';
+import { availableChips, budgetLimit, chipItems, type Chip } from '@/modules/ai/client';
 import { priceLine, type MenuSnapshot } from '@/modules/menu/client';
 import { ItemCard, type MenuItemView, type MenuView } from '../menu/browser';
 import type { CartEntry } from '../menu/cart';
@@ -59,7 +59,9 @@ export function ChatSheet({
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const soldOut = new Set(state.soldOut);
-  const chips = availableChips(menu as unknown as MenuSnapshot, soldOut);
+  const { currency } = useRegion();
+  const budget = useBriefMoney()(budgetLimit(currency));
+  const chips = availableChips(menu as unknown as MenuSnapshot, currency, soldOut);
   const last = log[log.length - 1]?.id;
 
   useEffect(() => {
@@ -71,8 +73,8 @@ export function ChatSheet({
 
   /** Tier 0: no server, no cost, works even when the assistant is down. */
   function chip(c: Chip) {
-    push({ who: 'guest', text: t(`chip.${c}`) });
-    const items = chipItems(menu as unknown as MenuSnapshot, c, soldOut).map((i) => i.id);
+    push({ who: 'guest', text: t(`chip.${c}`, { amount: budget }) });
+    const items = chipItems(menu as unknown as MenuSnapshot, c, currency, soldOut).map((i) => i.id);
     push({ who: 'assistant', answer: { messageId: null, text: items.length ? '' : t('chipEmpty'), items, cart: null, staff: null, tier: 'chip' } });
   }
 
@@ -119,7 +121,7 @@ export function ChatSheet({
         <div className="my-3 flex flex-wrap gap-2">
           {chips.map((c) => (
             <button key={c} type="button" onClick={() => chip(c)} className="enter-pop press min-h-11 rounded-full border border-line-strong bg-card px-4 text-[15px] font-semibold shadow-lift-1">
-              {t(`chip.${c}`)}
+              {t(`chip.${c}`, { amount: budget })}
             </button>
           ))}
         </div>
@@ -215,6 +217,7 @@ export function ChatSheet({
 
 /** Nothing is added until the guest taps (§13.4). */
 function CartProposal({ lines, menu, done, canOrder, onAdd }: { lines: Proposal[]; menu: MenuView; done: boolean; canOrder: boolean; onAdd: (l: Omit<CartEntry, 'key'>[]) => void }) {
+  const money = useMoney();
   const t = useTranslations('guest.ai');
   const locale = useLocale();
   const snapshot = menu as unknown as MenuSnapshot;
@@ -233,7 +236,7 @@ function CartProposal({ lines, menu, done, canOrder, onAdd }: { lines: Proposal[
                 {item ? pick(locale, item.nameEn, item.nameUr) : ''}
                 {extra ? <span className="block text-sm text-muted">{extra}</span> : null}
               </span>
-              <span className="tnum">{formatPaisa(l.unitPaisa * l.quantity, locale)}</span>
+              <span className="tnum">{money(l.unitPaisa * l.quantity)}</span>
             </li>
           );
         })}
@@ -245,7 +248,7 @@ function CartProposal({ lines, menu, done, canOrder, onAdd }: { lines: Proposal[
         onClick={() => onAdd(lines.map((l) => ({ itemId: l.itemId, variantId: l.variantId ?? null, optionIds: l.optionIds, quantity: l.quantity, note: l.note ?? '', seenUnitPaisa: l.unitPaisa })))}
       >
         <span className="flex-1 text-start">{done ? t('added') : t('addAll')}</span>
-        <span className="tnum">{formatPaisa(total, locale)}</span>
+        <span className="tnum">{money(total)}</span>
       </Button>
     </div>
   );

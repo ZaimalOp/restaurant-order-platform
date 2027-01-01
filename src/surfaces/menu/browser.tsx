@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TabGlide } from '@/components/motion';
 import { cn, EmptyState } from '@/components/ui';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { clock } from '@/core/time';
 import { dealsOn, fromPrice, isCategoryOpen, searchItems, shownPrice, type MenuSnapshot, type ShownPrice, type SnapItem } from '@/modules/menu/client';
 
@@ -50,13 +50,14 @@ export function ItemBadges({ item }: { item: SnapItem }) {
 }
 
 export function ItemCard({ item, soldOut, closed, onPick, dense, shown }: { item: MenuItemView; soldOut: boolean; closed?: string | null; onPick: (i: MenuItemView) => void; dense?: boolean; shown?: ShownPrice }) {
+  const money = useMoney();
   const locale = useLocale();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
   const { paisa, isFrom, wasPaisa, deal } = shown ?? { ...fromPrice(item), wasPaisa: null, deal: null };
   const name = pick(locale, item.nameEn, item.nameUr);
   const description = pick(locale, item.descriptionEn, item.descriptionUr);
-  const price = formatPaisa(paisa, locale);
+  const price = money(paisa);
   return (
     <button
       type="button"
@@ -72,13 +73,13 @@ export function ItemCard({ item, soldOut, closed, onPick, dense, shown }: { item
           {wasPaisa ? (
             <s className="text-sm text-muted tnum">
               <span className="sr-only">{t('wasPrice')} </span>
-              {formatPaisa(wasPaisa, locale)}
+              {money(wasPaisa)}
             </s>
           ) : null}
           {deal ? (
             <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{pick(locale, deal.nameEn, deal.nameUr)}</span>
           ) : wasPaisa ? (
-            <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{t('save', { amount: formatPaisa(wasPaisa - paisa, locale) })}</span>
+            <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{t('save', { amount: money(wasPaisa - paisa) })}</span>
           ) : null}
           <ItemBadges item={item} />
         </span>

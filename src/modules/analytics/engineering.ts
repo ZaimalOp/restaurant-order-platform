@@ -1,3 +1,5 @@
+import { CURRENCIES, type CurrencyCode } from '@/core/money';
+
 /**
  * Menu engineering (D-63), the classic matrix: how often a dish sells against how much it earns per plate.
  * Pure, safe in the browser and unit-tested.
@@ -63,10 +65,11 @@ export const HIGH_FOOD_COST_BPS = 3500;
 
 /**
  * The menu coach (D-75): one piece of advice per sold dish, from the matrix and the recipe cost. A price rise aims
- * at a 30 % food cost, but never more than 15 % at once (guests notice), rounded up to whole Rs 10. Dishes with sizes
+ * at a 30 % food cost, but never more than 15 % at once (guests notice), rounded up to whole Rs 10 (10p, 20 cents, half a dirham: a tenth of a small note). Dishes with sizes
  * are left to the owner (each size has its own price). Pure, safe in the browser and unit-tested.
  */
-export function coachDishes(dishes: (DishSales & { pricePaisa: number; hasSizes: boolean })[], days: number): Advice[] {
+export function coachDishes(dishes: (DishSales & { pricePaisa: number; hasSizes: boolean })[], days: number, currency: CurrencyCode): Advice[] {
+  const step = CURRENCIES[currency].step / 10;
   const verdicts = new Map(classifyDishes(dishes).map((v) => [v.id, v]));
   return dishes
     .filter((d) => verdicts.has(d.id))
@@ -85,9 +88,9 @@ export function coachDishes(dishes: (DishSales & { pricePaisa: number; hasSizes:
       };
       if (d.costPaisa === null) return { ...base, kind: 'add_recipe' };
       if (foodCostBps !== null && foodCostBps > HIGH_FOOD_COST_BPS && !d.hasSizes) {
-        const ideal = Math.ceil((d.costPaisa * 10_000) / TARGET_FOOD_COST_BPS / 1000) * 1000;
-        const capped = Math.floor((d.pricePaisa * 115) / 100 / 1000) * 1000; // integer maths: 1.15 is not exact in floats
-        const suggested = Math.max(d.pricePaisa + 1000, Math.min(ideal, capped));
+        const ideal = Math.ceil((d.costPaisa * 10_000) / TARGET_FOOD_COST_BPS / step) * step;
+        const capped = Math.floor((d.pricePaisa * 115) / 100 / step) * step; // integer maths: 1.15 is not exact in floats
+        const suggested = Math.max(d.pricePaisa + step, Math.min(ideal, capped));
         return {
           ...base,
           kind: 'raise_price',
@@ -97,7 +100,7 @@ export function coachDishes(dishes: (DishSales & { pricePaisa: number; hasSizes:
       }
       // Popular but earns little per plate: a small rise on a favourite is rarely noticed (+5 %, at least Rs 10).
       if (v.class === 'plowhorse' && !d.hasSizes) {
-        const suggested = Math.max(d.pricePaisa + 1000, Math.round((d.pricePaisa * 105) / 100 / 1000) * 1000);
+        const suggested = Math.max(d.pricePaisa + step, Math.round((d.pricePaisa * 105) / 100 / step) * step);
         return {
           ...base,
           kind: 'nudge',

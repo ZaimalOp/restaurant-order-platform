@@ -3,22 +3,26 @@ import { writeAudit, writePlatformAudit } from '@/core/audit';
 import { withTx, type Tx } from '@/core/db';
 import { AppError, notFound } from '@/core/errors';
 import { signal } from '@/core/realtime';
+import { COUNTRIES, mainTimeZone, type CountryCode } from '@/core/region';
 import { requireBranch, type BranchContext, type TenantContext } from '@/core/tenant';
-import { applyPatch, createDefaultConfig, DEFAULT_BRANCH_CONFIG, getConfig, PRESETS, saveConfig, type BranchConfig, type ConfigPatch, type PresetKey } from '@/modules/config';
+import { applyPatch, branchDefaults, createDefaultConfig, defaultBranchConfig, getConfig, moveDefaults, PRESETS, saveConfig, type BranchConfig, type ConfigPatch, type PresetKey } from '@/modules/config';
 import { createTableTx, saveAreaTx } from '@/modules/floor';
 import { provisionStaff, seedRoles, type NewStaff } from '@/modules/identity';
 import { createVersion, saveStationTx } from '@/modules/menu';
-import { assertWithinLimit, findBranch, insertBranch, insertOrg, listBranches, mirrorBusinessDay, setMenuVersion, toBranchRef, type BranchRow, type NewOrg, type OrgRow } from '@/modules/platform';
+import { orgHasOrders } from '@/modules/ordering';
+import { assertWithinLimit, findBranch, insertBranch, insertOrg, listBranches, mirrorBusinessDay, setMenuVersion, setOrgCountry, toBranchRef, toOrgRef, type BranchRow, type NewOrg, type OrgRow } from '@/modules/platform';
 import { platformContext, type RequestMeta } from './context';
 
 /** New config version + mirrored business-day columns on the branch (D-29). */
 export async function saveBranchConfig(ctx: BranchContext, next: unknown): Promise<{ version: number; config: BranchConfig }> {
-  return withTx(async (tx) => {
-    const saved = await saveConfig(tx, ctx, next);
-    await mirrorBusinessDay(tx, ctx, saved.config.businessDay.startsAt, saved.config.businessDay.timezone);
-    await signal(tx, ctx, 'config', 'branch', ctx.branchId);
-    return saved;
-  });
+  return withTx((tx) => saveConfigTx(tx, ctx, next));
+}
+
+async function saveConfigTx(tx: Tx, ctx: BranchContext, next: unknown): Promise<{ version: number; config: BranchConfig }> {
+  const saved = await saveConfig(tx, ctx, next);
+  await mirrorBusinessDay(tx, ctx, saved.config.businessDay.startsAt, saved.config.businessDay.timezone);
+  await signal(tx, ctx, 'config', 'branch', ctx.branchId);
+  return saved;
 }
 
 export async function patchBranchConfig(ctx: BranchContext, patch: ConfigPatch): Promise<{ version: number; config: BranchConfig }> {
@@ -32,7 +36,7 @@ export async function applyPreset(ctx: BranchContext, preset: PresetKey): Promis
 
 export async function resetConfigSection(ctx: BranchContext, section: keyof BranchConfig): Promise<{ version: number; config: BranchConfig }> {
   const { config } = await getConfig(ctx);
-  return saveBranchConfig(ctx, { ...config, [section]: DEFAULT_BRANCH_CONFIG[section] });
+  return saveBranchConfig(ctx, { ...config, [section]: branchDefaults(ctx)[section] });
 }
 
 /** Publishes one branch. Other branches keep their own version (§3.2). */
@@ -60,11 +64,15 @@ export interface NewBranchInput {
   phone?: string | null;
   preset?: PresetKey;
   configPatch?: ConfigPatch;
+  /** One of its country's time zones (D-89); the country's main one when left out. */
+  timeZone?: string;
   stationName?: string;
 }
 
 async function branchTx(tx: Tx, ctx: TenantContext, i: NewBranchInput): Promise<{ branch: BranchRow; ctx: BranchContext }> {
-  const config = applyPatch(applyPatch(DEFAULT_BRANCH_CONFIG, (i.preset ? PRESETS[i.preset] : {}) as ConfigPatch), i.configPatch ?? {});
+  const timeZone = i.timeZone ?? mainTimeZone(ctx.org.country);
+  if (!COUNTRIES[ctx.org.country].timeZones.includes(timeZone)) throw new AppError('VALIDATION', 'This time zone is not in the restaurant’s country', { field: 'timeZone' });
+  const config = applyPatch(applyPatch(defaultBranchConfig({ currency: ctx.org.currency, timeZone }), (i.preset ? PRESETS[i.preset] : {}) as ConfigPatch), i.configPatch ?? {});
   const branch = await insertBranch(tx, {
     id: i.id,
     orgId: ctx.orgId,
@@ -83,8 +91,11 @@ async function branchTx(tx: Tx, ctx: TenantContext, i: NewBranchInput): Promise<
 }
 
 export async function createBranch(ctx: TenantContext, i: NewBranchInput): Promise<BranchRow> {
-  await assertWithinLimit(ctx.orgId, 'branches', (await listBranches(ctx.orgId)).length);
-  return (await withTx((tx) => branchTx(tx, ctx, i))).branch;
+  const have = await listBranches(ctx.orgId);
+  await assertWithinLimit(ctx.orgId, 'branches', have.length);
+  // A new branch is most likely near the first one.
+  const near = have.map((b) => b.timezone).find((z) => COUNTRIES[ctx.org.country].timeZones.includes(z));
+  return (await withTx((tx) => branchTx(tx, ctx, { ...i, timeZone: i.timeZone ?? near }))).branch;
 }
 
 export interface CreateRestaurantInput {
@@ -102,7 +113,7 @@ export async function createRestaurant(actor: { userId: string; name: string }, 
     await seedRoles(tx, org.id);
     const ctx: TenantContext = {
       orgId: org.id,
-      org: { id: org.id, slug: org.slug, name: org.name, status: org.status, isDemo: org.isDemo },
+      org: toOrgRef(org),
       branchId: null,
       branch: null,
       actor: { type: 'platform', userId: actor.userId, name: actor.name },
@@ -119,8 +130,33 @@ export async function createRestaurant(actor: { userId: string; name: string }, 
       const area = await saveAreaTx(tx, bctx, { nameEn: a.nameEn, nameUr: a.nameUr, sortOrder: n });
       for (let k = 0; k < a.count; k++) await createTableTx(tx, bctx, { areaId: area.id, label: `${a.prefix}${a.from + k}`, seats: a.seats, sortOrder: sort++ });
     }
-    await writePlatformAudit(tx, actor, { action: 'org.create', entityType: 'organization', entityId: org.id, orgId: org.id, after: { slug: org.slug, name: org.name, plan: i.org.planCode } });
+    await writePlatformAudit(tx, actor, { action: 'org.create', entityType: 'organization', entityId: org.id, orgId: org.id, after: { slug: org.slug, name: org.name, plan: i.org.planCode, country: org.country } });
     return { org, branch };
+  });
+}
+
+/**
+ * Moves a restaurant to another country, its currency and a time zone there (D-89): for a trial made with the wrong
+ * one. Only before its first order, because past orders and bills are in the old money. Numbers typed on the menu stay
+ * as they are and are then read in the new currency.
+ */
+export async function changeCountry(actor: { userId: string; name: string }, meta: RequestMeta, i: { orgId: string; country: CountryCode; timeZone: string }): Promise<void> {
+  if (!COUNTRIES[i.country].timeZones.includes(i.timeZone)) throw new AppError('VALIDATION', 'This time zone is not in that country', { field: 'timeZone' });
+  const ctx = await platformContext(actor, i.orgId, null, meta);
+  if (ctx.org.isDemo) throw new AppError('CONFLICT', 'The demo restaurant stays in Pakistan');
+  const branches = await listBranches(i.orgId);
+  const before = await Promise.all(branches.map(async (b) => {
+    const bctx = await founderBranchContext(actor, i.orgId, b.id, meta);
+    return { bctx, config: (await getConfig(bctx)).config };
+  }));
+  await withTx(async (tx) => {
+    const org = await setOrgCountry(tx, actor, i.orgId, i.country);
+    if (await orgHasOrders(ctx, tx)) throw new AppError('CONFLICT', 'This restaurant has taken orders, so its currency is fixed');
+    for (const { bctx, config } of before) {
+      const to = defaultBranchConfig({ currency: org.currency, timeZone: i.timeZone });
+      const next = moveDefaults(config, branchDefaults(bctx), to);
+      await saveConfigTx(tx, { ...bctx, org: toOrgRef(org), cache: new Map() }, { ...next, businessDay: { ...next.businessDay, timezone: i.timeZone } });
+    }
   });
 }
 

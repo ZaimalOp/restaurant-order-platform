@@ -5,9 +5,11 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { Button, Card, cn, ErrorNote, PageHeader, TextField } from '@/components/ui';
+import { PlaceFields, type Place } from '@/components/region-fields';
 import { toast } from '@/components/ui/toast';
 import { useErrorText, type Json } from '@/core/client/api';
 import type { PlatformOutput } from '@/core/client/types';
+import { HOME } from '@/core/region';
 import { ImportAdmin } from '../admin/import';
 import { guestUrl, QrImage } from '../admin/tables';
 import { StaffProviders } from '../staff/providers';
@@ -21,6 +23,7 @@ export function QuickTrial() {
   const t = useTranslations('platform.trial');
   const errText = useErrorText();
   const [name, setName] = useState('');
+  const [place, setPlace] = useState<Place>({ country: HOME.country, timeZone: HOME.timeZone });
   const [made, setMade] = useState<Made | null>(null);
   const [live, setLive] = useState(false);
   const create = usePlatformCommand('platform.quickTrial', ['platform.orgs']);
@@ -42,10 +45,11 @@ export function QuickTrial() {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              create.mutate({ name: name.trim(), days: DAYS }, { onSuccess: setMade, onError: (err) => toast(errText(err), 'error') });
+              create.mutate({ name: name.trim(), ...place, days: DAYS }, { onSuccess: setMade, onError: (err) => toast(errText(err), 'error') });
             }}
           >
             <TextField label={t('name')} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+            <PlaceFields value={place} onChange={setPlace} />
             <Button type="submit" size="lg" className="w-full" busy={create.isPending} disabled={!name.trim()}>
               {t('create')}
             </Button>
@@ -72,7 +76,7 @@ function TheirMenu({ made, onLive }: { made: Made; onLive: () => void }) {
   return (
     <div className="space-y-5">
       {system.data?.provider === 'mock' ? <ErrorNote message={t('sample')} /> : null}
-      <StaffProviders org={made.orgSlug} branch={made.branchSlug}>
+      <StaffProviders org={made.orgSlug} branch={made.branchSlug} region={made.region}>
         <ImportAdmin onApplied={() => setReady(true)} />
       </StaffProviders>
       <div className="flex flex-wrap gap-3">

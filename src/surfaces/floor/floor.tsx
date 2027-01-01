@@ -12,7 +12,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { clockText, useNow } from '../staff/alerts';
 import { usePlace } from '../staff/place';
 import { StaffShell } from '../staff/shell';
@@ -90,6 +90,7 @@ function Floor() {
 }
 
 function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; now: number; onOpen: (id: string) => void }) {
+  const money = useMoney();
   const placeOf = usePlace();
   const t = useTranslations('floor');
   const tc = useTranslations('common');
@@ -135,7 +136,7 @@ function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; 
               </span>
               {x.visitId ? (
                 <span className="font-bold tnum">
-                  <Roll>{formatPaisa(x.openPaisa, locale)}</Roll>
+                  <Roll>{money(x.openPaisa)}</Roll>
                 </span>
               ) : null}
             </span>
@@ -147,15 +148,15 @@ function Area({ area, d, now, onOpen }: { area: View['areas'][number]; d: View; 
 }
 
 function Exceptions({ d, now, onOpen }: { d: View; now: number; onOpen: (id: string) => void }) {
+  const money = useMoney();
   const t = useTranslations('floor');
   const tc = useTranslations('common');
-  const locale = useLocale();
   const label = (id: string | null) => d.tables.find((x) => x.id === id)?.label ?? '';
   const age = (at: string | null) => (at ? clockText((now - Date.parse(at)) / 1000) : '');
   const rows: { key: string; tableId: string | null; text: string; at: string | null; tone: 'alert' | 'hold' | 'prep' }[] = [
     ...d.exceptions.escalated.map((x) => ({ key: x.id, tableId: x.tableId, text: `${t('escalated')}: ${t(`taskType.${x.type}`)}`, at: x.createdAt, tone: 'alert' as const })),
     ...d.exceptions.overdue.map((x) => ({ key: x.ticketId, tableId: x.tableId, text: `${t('overdue')} #${x.orderNumber}`, at: x.since, tone: 'alert' as const })),
-    ...d.exceptions.claims.map((x) => ({ key: x.id, tableId: x.tableId, text: `${t('claim')}: ${formatPaisa(x.amountPaisa, locale)}`, at: x.claimedAt, tone: 'hold' as const })),
+    ...d.exceptions.claims.map((x) => ({ key: x.id, tableId: x.tableId, text: `${t('claim')}: ${money(x.amountPaisa)}`, at: x.claimedAt, tone: 'hold' as const })),
     ...d.tables.filter((x) => x.flags.pending).map((x) => ({ key: `p-${x.id}`, tableId: x.id, text: t('pending'), at: x.since, tone: 'hold' as const })),
     ...d.exceptions.requests.map((x) => ({ key: x.id, tableId: x.tableId, text: tc(`request.${x.kind}`), at: x.createdAt, tone: 'prep' as const })),
     ...d.exceptions.idle.map((x) => ({ key: `i-${x.visitId}`, tableId: x.tableId, text: t('idle'), at: x.since, tone: 'prep' as const })),

@@ -2,14 +2,10 @@ import 'server-only';
 
 import { env } from '../env';
 import { log } from '../logging';
+import { mobileNumber, type CountryCode } from '../region';
 
-/** A Pakistani mobile number as WhatsApp wants it: 03xx… or +92 3xx… → 923xx…; null when it is not one. */
-export function pkWhatsAppNumber(phone: string | null | undefined): string | null {
-  const d = (phone ?? '').replace(/\D/g, '');
-  if (/^03\d{9}$/.test(d)) return `92${d.slice(1)}`;
-  if (/^923\d{9}$/.test(d)) return d;
-  return null;
-}
+/** A mobile number as WhatsApp wants it: 03xx… or +92 3xx… in Pakistan → 923xx…; null when it is not one. */
+export const whatsAppNumber = (phone: string | null | undefined, country: CountryCode): string | null => mobileNumber(phone, country)?.slice(1) ?? null;
 
 /** Whether the restaurant owner's WhatsApp messages can go out (D-76): the WhatsApp Business Cloud API is set up. */
 export const canSendWhatsApp = (): boolean => Boolean(env().WHATSAPP_TOKEN && env().WHATSAPP_PHONE_ID && env().WHATSAPP_SUMMARY_TEMPLATE);

@@ -10,7 +10,8 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { formatDay } from '@/core/i18n/dates';
-import { useCsv, useToday } from './shared';
+import { useRegion, useToday } from '@/core/region/client';
+import { useCsv } from './shared';
 import { waNumber } from './suppliers';
 
 type Guest = Json<StaffOutput<'offers.list'>>['guests'][number];
@@ -37,6 +38,7 @@ export function Guests() {
   const errText = useErrorText();
   const api = useStaffApi();
   const today = useToday();
+  const { country } = useRegion();
   const csv = useCsv();
   const q = useStaffQuery('offers.list', undefined, { staleTime: 30_000 });
   const forget = useStaffCommand('offers.forget', { invalidate: ['offers.list'] });
@@ -99,7 +101,7 @@ export function Guests() {
           />
           <Table head={[t('name'), t('contact'), t('birthday'), t('code'), '']}>
             {list.map((g) => {
-              const wa = waNumber(g.phone.replace('+92', '0'));
+              const wa = waNumber(g.phone, country);
               const days = daysToBirthday(g.birthday, today);
               return (
                 <tr key={g.id}>

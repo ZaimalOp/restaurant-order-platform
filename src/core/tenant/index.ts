@@ -1,3 +1,6 @@
+import type { CurrencyCode } from '../money/currencies';
+import { mainTimeZone, type CountryCode, type Region } from '../region';
+
 /**
  * TenantContext: every server-side operation on tenant data needs one (§3.2).
  * Core defines the shape; `src/pipeline/context.ts` builds it from platform and identity.
@@ -14,6 +17,9 @@ export interface OrgRef {
   name: string;
   status: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
   isDemo: boolean;
+  /** Where it is and what it sells in (D-89). */
+  country: CountryCode;
+  currency: CurrencyCode;
 }
 
 export interface BranchRef {
@@ -52,6 +58,9 @@ export function requireBranch(ctx: TenantContext): BranchContext {
   if (!ctx.branchId || !ctx.branch) throw new Error('This operation needs a branch in its TenantContext');
   return ctx as BranchContext;
 }
+
+/** Country, currency and time zone for the screens; without a branch, the country's main time zone. */
+export const regionOf = (ctx: TenantContext): Region => ({ country: ctx.org.country, currency: ctx.org.currency, timeZone: ctx.branch?.timezone ?? mainTimeZone(ctx.org.country) });
 
 export function actorId(ctx: TenantContext): string | null {
   const a = ctx.actor;

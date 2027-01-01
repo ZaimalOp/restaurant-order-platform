@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useCurrencyLabel, useMoney, useRegion } from '@/core/region/client';
 import { ITEM_TAGS } from '@/modules/menu/client';
 import { MenuBrowser, type MenuView } from '../menu/browser';
 import { UploadButton } from './upload';
@@ -116,13 +116,15 @@ export function MenuAdmin() {
 }
 
 function Row({ item, c, price, onPrice, onEdit }: { item: Item; c: Catalogue; price: number | null; onPrice: (p: number) => void; onEdit: () => void }) {
+  const money = useMoney();
+  const currency = useCurrencyLabel();
   const t = useTranslations('admin.menu');
   const tc = useTranslations('common');
   const locale = useLocale();
   const variants = c.variants.filter((v) => v.itemId === item.id);
   const o = c.overrides.find((x) => x.itemId === item.id);
   const name = pick(locale, item.nameEn, item.nameUr);
-  const shown = variants.length ? t('from', { amount: formatPaisa(Math.min(...variants.map((v) => v.pricePaisa)), locale) }) : formatPaisa(item.basePricePaisa, locale);
+  const shown = variants.length ? t('from', { amount: money(Math.min(...variants.map((v) => v.pricePaisa))) }) : money(item.basePricePaisa);
   return (
     <div className="flex items-center gap-3 p-2.5 ps-3">
       {item.images ? <img src={item.images.s} alt="" loading="lazy" className="size-14 shrink-0 rounded-xl bg-sunk object-cover" /> : <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-sunk text-muted"><UtensilsCrossed className="size-5" aria-hidden /></span>}
@@ -131,13 +133,13 @@ function Row({ item, c, price, onPrice, onEdit }: { item: Item; c: Catalogue; pr
         <p className="flex flex-wrap gap-x-2.5 gap-y-1 text-sm text-muted">
           {item.branchId ? <span>{t('branchOnly')}</span> : null}
           {o?.hidden ? <span className="font-semibold text-s-alert">{t('hiddenHere')}</span> : null}
-          {o?.pricePaisa != null ? <span>{t('branchPrice')}: {formatPaisa(o.pricePaisa, locale)}</span> : null}
+          {o?.pricePaisa != null ? <span>{t('branchPrice')}: {money(o.pricePaisa)}</span> : null}
           {c.soldOut.includes(item.id) ? <span className="font-semibold text-s-alert">{tc('soldOut')}</span> : null}
           {!item.nameUr ? <span className="text-s-prep">{t('urduMissing')}</span> : item.urduIsDraft ? <span className="text-s-prep">{t('urduDraft')}</span> : null}
         </p>
       </div>
       {price !== null && variants.length === 0 ? (
-        <MoneyField label={`${t('item.price')}: ${name}`} value={price} onValue={(p) => p !== null && onPrice(p)} className="w-28 [&>label]:sr-only" />
+        <MoneyField label={`${t('item.price', { currency })}: ${name}`} value={price} onValue={(p) => p !== null && onPrice(p)} className="w-28 [&>label]:sr-only" />
       ) : (
         <span className="font-semibold whitespace-nowrap tnum">{shown}</span>
       )}
@@ -210,6 +212,7 @@ interface Size {
 }
 
 function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; onClose: () => void }) {
+  const currency = useCurrencyLabel();
   const t = useTranslations('admin.menu.item');
   const tm = useTranslations('admin.menu');
   const tc = useTranslations('common');
@@ -321,7 +324,7 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
             </Select>
           )}
         </Field>
-        <MoneyField label={t('price')} hint={sizes.length ? t('priceFromSizes') : undefined} value={f.price} onValue={(price) => setF({ ...f, price })} />
+        <MoneyField label={t('price', { currency })} hint={sizes.length ? t('priceFromSizes') : undefined} value={f.price} onValue={(price) => setF({ ...f, price })} />
         {sizes.length ? null : <MoneyField label={t('compareAt')} hint={t('compareAtHint')} value={f.compareAt} onValue={(compareAt) => setF({ ...f, compareAt })} />}
         <Field label={t('descriptionEn')}>{(p) => <Textarea {...p} value={f.descriptionEn} maxLength={500} onChange={(e) => setF({ ...f, descriptionEn: e.target.value })} />}</Field>
         <Field label={t('descriptionUr')}>{(p) => <Textarea {...p} dir="rtl" lang="ur" value={f.descriptionUr} maxLength={500} onChange={(e) => setF({ ...f, descriptionUr: e.target.value })} />}</Field>
@@ -347,7 +350,7 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
               <div key={n} className="flex flex-wrap items-end gap-2 rounded-xl bg-sunk p-3">
                 <TextField className="min-w-28 flex-1" label={tm('category.nameEn')} value={s.nameEn} onChange={(e) => setSizes(sizes.map((x, i) => (i === n ? { ...x, nameEn: e.target.value } : x)))} />
                 <TextField className="min-w-28 flex-1" label={tm('category.nameUr')} dir="rtl" lang="ur" value={s.nameUr} onChange={(e) => setSizes(sizes.map((x, i) => (i === n ? { ...x, nameUr: e.target.value } : x)))} />
-                <MoneyField className="w-28" label={t('price')} value={s.pricePaisa} onValue={(p) => setSizes(sizes.map((x, i) => (i === n ? { ...x, pricePaisa: p } : x)))} />
+                <MoneyField className="w-28" label={t('price', { currency })} value={s.pricePaisa} onValue={(p) => setSizes(sizes.map((x, i) => (i === n ? { ...x, pricePaisa: p } : x)))} />
                 <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
                   <input type="radio" name="default-size" className="size-5 accent-[var(--brand)]" checked={s.isDefault} onChange={() => setSizes(sizes.map((x, i) => ({ ...x, isDefault: i === n })))} />
                   {t('default')}
@@ -445,7 +448,7 @@ function ItemDialog({ item, c, onClose }: { item: Partial<Item>; c: Catalogue; o
         <div className="rounded-xl bg-sunk p-4 sm:col-span-2">
           <p className="font-semibold">{t('here')}</p>
           <Toggle label={t('hide')} checked={f.hidden} onChange={(v) => setF({ ...f, hidden: v })} />
-          {sizes.length ? null : <MoneyField label={t('herePrice')} hint={t('herePriceHint')} value={f.herePrice} onValue={(herePrice) => setF({ ...f, herePrice })} className="max-w-xs" />}
+          {sizes.length ? null : <MoneyField label={t('herePrice', { currency })} hint={t('herePriceHint')} value={f.herePrice} onValue={(herePrice) => setF({ ...f, herePrice })} className="max-w-xs" />}
           {item.id ? null : <Toggle label={tm('branchOnly')} hint={tm('branchOnlyHint')} checked={f.branchOnly} onChange={(v) => setF({ ...f, branchOnly: v })} />}
         </div>
       </div>
@@ -490,6 +493,7 @@ function GroupsDialog({ c, onClose }: { c: Catalogue; onClose: () => void }) {
 }
 
 function GroupEditor({ group, c, onClose }: { group: Partial<Group>; c: Catalogue; onClose: () => void }) {
+  const currency = useCurrencyLabel();
   const t = useTranslations('admin.menu.group');
   const tm = useTranslations('admin.menu');
   const tc = useTranslations('common');
@@ -547,7 +551,7 @@ function GroupEditor({ group, c, onClose }: { group: Partial<Group>; c: Catalogu
               <div key={n} className="flex flex-wrap items-end gap-2 rounded-xl bg-sunk p-3">
                 <TextField className="min-w-28 flex-1" label={tm('category.nameEn')} value={x.nameEn} onChange={(e) => setOptions(options.map((y, i) => (i === n ? { ...y, nameEn: e.target.value } : y)))} />
                 <TextField className="min-w-28 flex-1" label={tm('category.nameUr')} dir="rtl" lang="ur" value={x.nameUr} onChange={(e) => setOptions(options.map((y, i) => (i === n ? { ...y, nameUr: e.target.value } : y)))} />
-                <MoneyField className="w-28" label={t('extra')} value={x.extra} onValue={(p) => setOptions(options.map((y, i) => (i === n ? { ...y, extra: p } : y)))} />
+                <MoneyField className="w-28" label={t('extra', { currency })} value={x.extra} onValue={(p) => setOptions(options.map((y, i) => (i === n ? { ...y, extra: p } : y)))} />
                 <IconButton label={`${tc('remove')}: ${x.nameEn}`} icon={X} onClick={() => setOptions(options.filter((_, i) => i !== n))} />
               </div>
             ))}
@@ -563,11 +567,11 @@ function GroupEditor({ group, c, onClose }: { group: Partial<Group>; c: Catalogu
 
 /** What will change for guests, and how it will look, before anything goes live (§11.6). */
 function PublishDialog({ onClose }: { onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('admin.menu');
-  const locale = useLocale();
   const errText = useErrorText();
   const q = useStaffQuery('menu.preview', undefined, { staleTime: 0 });
-  const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
+  const { timeZone } = useRegion();
   const publish = useStaffCommand('menu.publish', { invalidate: [...CHANGED, 'menu.availability', 'menu.current'] });
   const [tab, setTab] = useState<'changes' | 'preview'>('changes');
   const none = useMemo(() => new Set<string>(), []);
@@ -621,7 +625,7 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
                   <li key={x.id} className="flex justify-between gap-3">
                     <span>{x.name}</span>
                     <span className="tnum">
-                      <s className="text-muted">{formatPaisa(x.from, locale)}</s> <b>{formatPaisa(x.to, locale)}</b>
+                      <s className="text-muted">{money(x.from)}</s> <b>{money(x.to)}</b>
                     </span>
                   </li>
                 ))}
@@ -652,7 +656,7 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
         ) : null}
         {q.data && tab === 'preview' ? (
           <div className="mx-auto h-[60dvh] w-full max-w-[24rem] overflow-y-auto rounded-[2rem] border-4 border-line-strong bg-paper">
-            <MenuBrowser menu={q.data.draft as unknown as MenuView} soldOut={none} timeZone={me.data?.branch.timezone ?? 'Asia/Karachi'} onPick={() => {}} footerSpace="pb-6" />
+            <MenuBrowser menu={q.data.draft as unknown as MenuView} soldOut={none} timeZone={timeZone} onPick={() => {}} footerSpace="pb-6" />
           </div>
         ) : null}
       </div>

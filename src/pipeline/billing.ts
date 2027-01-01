@@ -13,7 +13,7 @@ import { getConfig, getConfigVersion, getPaymentMethod, type BranchConfig, type 
 import { calendarToday, codeProblem, giveBackCode, giveBackReward, memberOfVisit, rewardCost, signupByCode, spendReward, useCode } from '@/modules/loyalty';
 import { rateLimit } from '@/core/ratelimit';
 import { activeOrderCount, allocateBillNumber } from '@/modules/ordering';
-import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, recordWebhook, refundsOfBill, type AttemptRow, type MerchantAccount, type ProviderEvent } from '@/modules/payments';
+import { attemptsOfBill, cancelOpenAttempts, createAttempt, findByProviderRef, finishWebhook, getAttempt, insertRefund, moveAttempt, paymentProvider, paymentProviders, recordWebhook, refundsOfBill, type AttemptRow, type MerchantAccount, type ProviderEvent } from '@/modules/payments';
 import { completeTaskTx } from '@/modules/service';
 import { lockVisit, moveVisitStatus, setPayMethod } from '@/modules/session';
 import { backgroundContext } from './context';
@@ -265,7 +265,7 @@ async function accountForRef(providerKey: string, providerRef: string): Promise<
 export async function startProviderPayment(ctx: BranchContext, i: { billId: string; methodConfigId: string; idempotencyKey: string }): Promise<{ attempt: AttemptRow; display: unknown; expiresAt?: Date }> {
   const method = await getPaymentMethod(ctx, i.methodConfigId);
   const provider = method.providerKey ? paymentProvider(method.providerKey) : undefined;
-  if (method.methodType !== 'provider' || !method.enabled || !provider) throw new AppError('VALIDATION', 'This payment method is switched off');
+  if (method.methodType !== 'provider' || !method.enabled || !provider || !paymentProviders(ctx.org.country).includes(provider)) throw new AppError('VALIDATION', 'This payment method is switched off');
   const account = accountOfMethod(method);
   if (provider.fields.length && !account) throw new AppError('VALIDATION', 'This payment method is not set up yet');
   const bill = await getBill(ctx, i.billId);
@@ -273,7 +273,7 @@ export async function startProviderPayment(ctx: BranchContext, i: { billId: stri
   const amountPaisa = bill.totalPaisa - bill.paidPaisa;
   const made = await provider.createPayment(
     ctx,
-    { billId: bill.id, amountPaisa, currency: 'PKR', reference: `B${bill.billNumber}-${bill.businessDate}`, returnUrl: `${appUrl()}/api/pay/return/${provider.key}`, notifyUrl: `${appUrl()}/api/webhooks/${provider.key}` },
+    { billId: bill.id, amountPaisa, currency: bill.currency, reference: `B${bill.billNumber}-${bill.businessDate}`, returnUrl: `${appUrl()}/api/pay/return/${provider.key}`, notifyUrl: `${appUrl()}/api/webhooks/${provider.key}` },
     account,
   );
   const attempt = await withTx(async (tx) => {
@@ -308,6 +308,7 @@ export async function pollProviderAttempt(a: { providerKey: string; providerRef:
   const ctx = (await backgroundContext(found.orgId, found.branchId, `inquiry:${a.providerKey}`)) as BranchContext | null;
   if (!ctx) return 'unknown';
   const attempt = await getAttempt(ctx, found.id);
+  // The providers that answer an inquiry (JazzCash, Easypaisa) deal in rupees only.
   return applyProviderEvent(a.providerKey, { eventId: `inquiry:${a.providerRef}`, providerRef: a.providerRef, status: 'SUCCEEDED', amountPaisa: r.amountPaisa ?? attempt.amountPaisa, currency: 'PKR', reference: '' }, 'provider_inquiry');
 }
 

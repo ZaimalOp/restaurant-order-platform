@@ -140,10 +140,10 @@ describe('bill calculation', () => {
     expect([divRound(5, 2), divRound(-5, 2), divRound(4, 3), divRound(0, 7)]).toEqual([3, -3, 1, 0]);
     expect([roundTo(149, 'nearest_1'), roundTo(150, 'nearest_1')]).toEqual([100, 200]);
     expect([statusForPaid(0, 100), statusForPaid(40, 100), statusForPaid(100, 100), statusForPaid(0, 0)]).toEqual(['ISSUED', 'PARTIALLY_PAID', 'PAID', 'PAID']);
-    expect(formatPaisa(125_000)).toBe('Rs 1,250');
-    expect(formatPaisa(125_050)).toBe('Rs 1,250.50');
-    expect(formatPaisa(-500)).toBe('−Rs 5');
-    expect(formatPaisa(125_000, 'ur')).toBe('1,250 روپے');
+    expect(formatPaisa(125_000, 'en', 'PKR')).toBe('Rs 1,250');
+    expect(formatPaisa(125_050, 'en', 'PKR')).toBe('Rs 1,250.50');
+    expect(formatPaisa(-500, 'en', 'PKR')).toBe('−Rs 5');
+    expect(formatPaisa(125_000, 'ur', 'PKR')).toBe('1,250 روپے');
   });
 });
 

@@ -7,7 +7,7 @@ import { useState, type CSSProperties } from 'react';
 import { Roll } from '@/components/motion';
 import { Button, cn, Field, Sheet, Stepper, Textarea } from '@/components/ui';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { dealPrice, findItem, priceLine, type MenuSnapshot } from '@/modules/menu/client';
 import { ItemBadges, Photo, type MenuItemView } from './browser';
 import type { CartEntry } from './cart';
@@ -52,6 +52,7 @@ function ItemTitle({ item }: { item: MenuItemView }) {
 }
 
 function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmit, onOpen, soldOutIds }: { menu: MenuSnapshot; item: MenuItemView; initial?: CartEntry | null; soldOut: boolean; canOrder: boolean; noteMax: number; maxQty: number; onSubmit: (line: Omit<CartEntry, 'key'>) => void; onOpen?: (itemId: string) => void; soldOutIds?: ReadonlySet<string> }) {
+  const money = useMoney();
   const locale = useLocale();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
@@ -106,18 +107,18 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-display text-2xl font-extrabold tnum">
-              <Roll>{formatPaisa(base, locale)}</Roll>
+              <Roll>{money(base)}</Roll>
             </span>
             {was ? (
               <s className="text-muted tnum">
                 <span className="sr-only">{t('wasPrice')} </span>
-                {formatPaisa(was, locale)}
+                {money(was)}
               </s>
             ) : null}
             {deal ? (
               <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{pick(locale, deal.nameEn, deal.nameUr)}</span>
             ) : was ? (
-              <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{t('save', { amount: formatPaisa(was - base, locale) })}</span>
+              <span className="rounded-full bg-s-ready-soft px-2 py-0.5 text-xs font-semibold text-s-ready">{t('save', { amount: money(was - base) })}</span>
             ) : null}
             <ItemBadges item={item} />
             {item.prepMinutes ? <span className="text-sm text-muted">{t('estimateTime', { n: item.prepMinutes })}</span> : null}
@@ -138,7 +139,7 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
             <legend className="mb-2 font-bold">{t('chooseSize')}</legend>
             <div className="grid gap-2">
               {item.variants.map((v, n) => (
-                <Choice key={v.id} i={n} type="radio" name={`v-${item.id}`} checked={variantId === v.id} onChange={() => setVariant(v.id)} label={pick(locale, v.nameEn, v.nameUr)} price={formatPaisa(v.pricePaisa, locale)} />
+                <Choice key={v.id} i={n} type="radio" name={`v-${item.id}`} checked={variantId === v.id} onChange={() => setVariant(v.id)} label={pick(locale, v.nameEn, v.nameUr)} price={money(v.pricePaisa)} />
               ))}
             </div>
           </fieldset>
@@ -170,7 +171,7 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
                       disabled={!on && g.max > 1 && chosen >= g.max}
                       onChange={() => toggle(g.id, o.id, g.max, g.min)}
                       label={pick(locale, o.nameEn, o.nameUr)}
-                      price={o.deltaPaisa > 0 ? `+${formatPaisa(o.deltaPaisa, locale)}` : o.deltaPaisa < 0 ? formatPaisa(o.deltaPaisa, locale) : undefined}
+                      price={o.deltaPaisa > 0 ? `+${money(o.deltaPaisa)}` : o.deltaPaisa < 0 ? money(o.deltaPaisa) : undefined}
                     />
                   );
                 })}
@@ -189,7 +190,7 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
                 <button key={p.id} type="button" onClick={() => onOpen?.(p.id)} style={{ '--i': n + 3 } as CSSProperties} className="enter press flex min-h-13 items-center gap-3 rounded-2xl border border-line px-3 text-start">
                   {p.images ? <Photo images={p.images} alt="" sizes="48px" className="size-11 shrink-0 rounded-xl" /> : null}
                   <span className="flex-1 font-medium">{pick(locale, p.nameEn, p.nameUr)}</span>
-                  <span className="text-muted tnum">{formatPaisa(p.pricePaisa, locale)}</span>
+                  <span className="text-muted tnum">{money(p.pricePaisa)}</span>
                   <Plus className="size-5 text-brand-strong" aria-hidden />
                 </button>
               ))}
@@ -212,7 +213,7 @@ function Form({ menu, item, initial, soldOut, canOrder, noteMax, maxQty, onSubmi
             <Button size="lg" className="flex-1 justify-between" onClick={submit}>
               <span>{initial ? tc('save') : t('add')}</span>
               <span className="tnum">
-                <Roll>{formatPaisa(unit * quantity, locale)}</Roll>
+                <Roll>{money(unit * quantity)}</Roll>
               </span>
             </Button>
           </>

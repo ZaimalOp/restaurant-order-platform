@@ -10,7 +10,8 @@ import { useErrorText, useStaffApi, useStaffQuery, type Json } from '@/core/clie
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { formatDay } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { shortMoney } from '@/core/money';
+import { useRoundMoney } from '@/core/region/client';
 import { budgetUsedBps } from '@/modules/expenses/client';
 import { Bars, Def, Panel, TableToggle } from '../reports/charts';
 import { AlertList } from './alerts';
@@ -53,11 +54,10 @@ export function Overview() {
 }
 
 function Body({ d }: { d: Data }) {
+  const money = useRoundMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const api = useStaffApi();
-  // Whole rupees: an owner reads Rs 3,430,563, not paisa.
-  const money = (v: number) => formatPaisa(Math.round(v / 100) * 100, locale);
   const x = d.totals;
   const p = d.previous.comparable ? d.previous.totals : null;
   const margin = share(x.netProfitPaisa, x.salesPaisa);
@@ -240,8 +240,8 @@ function Money({
   note?: string;
   strong?: boolean;
 }) {
+  const money = useRoundMoney();
   const t = useTranslations('office');
-  const locale = useLocale();
   const change = before ? Math.round(((value - before) / Math.abs(before)) * 100) : null;
   const better = change !== null && change !== 0 && change > 0 === (good === 'up');
   return (
@@ -256,7 +256,7 @@ function Money({
           strong && value < 0 && 'text-s-alert',
         )}
       >
-        {formatPaisa(Math.round(value / 100) * 100, locale)}
+        {money(value)}
       </p>
       <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
         {change !== null && change !== 0 ? (
@@ -365,28 +365,22 @@ const niceMax = (v: number): number => {
 
 /** Money in (sales) next to money out (stock used + expenses), one pair per day, one axis. */
 function InOut({ days }: { days: Data['days'] }) {
+  const money = useRoundMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const [at, setAt] = useState<number | null>(null);
   const out = (d: Data['days'][number]) => d.stockUsedPaisa + d.expensesPaisa;
   const max = niceMax(Math.max(...days.map((d) => Math.max(d.salesPaisa, out(d))), 0));
   const every = Math.ceil(days.length / 8);
-  const short = (p: number) =>
-    p >= 100_000_00
-      ? `${Math.round(p / 100_000_00) / 10}m`
-      : p >= 100_000
-        ? `${Math.round(p / 100_000)}k`
-        : String(Math.round(p / 100));
-  const rs = (v: number) => formatPaisa(Math.round(v / 100) * 100, locale);
   const tip = (d: Data['days'][number]) =>
-    t('overview.dayTip', { date: formatDay(d.date, locale), sales: rs(d.salesPaisa), out: rs(out(d)) });
+    t('overview.dayTip', { date: formatDay(d.date, locale), sales: money(d.salesPaisa), out: money(out(d)) });
   return (
     <div>
       <div dir="ltr" role="group" aria-label={t('overview.byDay')}>
         <div className="relative h-56 ps-12">
           {[0, 0.5, 1].map((f) => (
             <div key={f} className="absolute inset-x-0 flex h-0 items-center" style={{ bottom: `${f * 100}%` }}>
-              <span className="w-10 pe-2 text-end text-xs text-muted tnum">{short(max * f)}</span>
+              <span className="w-10 pe-2 text-end text-xs text-muted tnum">{shortMoney(max * f)}</span>
               <span className={cn('h-px flex-1', f === 0 ? 'bg-line-strong' : 'bg-line')} />
             </div>
           ))}

@@ -29,11 +29,11 @@ import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
 import { formatDay } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { useMoney, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
 import { budgetUsedBps, PAY_WAY_KEYS, type PayWay } from '@/modules/expenses/client';
 import { ReceiptField, type Reading } from './receipt';
-import { freshKey, OFFICE_QUERIES, useCsv, useOpenReceipt, usePeriod, useToday } from './shared';
+import { freshKey, OFFICE_QUERIES, useCsv, useOpenReceipt, usePayWay, usePeriod } from './shared';
 
 type Data = Json<StaffOutput<'expenses.list'>>;
 type Expense = Data['expenses'][number];
@@ -42,6 +42,8 @@ type Recurring = Data['recurring'][number];
 
 /** Expenses (D-68): every bill the branch pays, monthly bills that post themselves, and budgets. */
 export function Expenses() {
+  const payWay = usePayWay();
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const errText = useErrorText();
@@ -91,7 +93,7 @@ export function Expenses() {
           <div className="grid gap-3 sm:grid-cols-3">
             <Card className="p-4">
               <p className="text-sm text-muted">{t('expenses.total')}</p>
-              <p className="font-display text-3xl font-extrabold tnum">{formatPaisa(total, locale)}</p>
+              <p className="font-display text-3xl font-extrabold tnum">{money(total)}</p>
               <p className="text-sm text-muted">{t('expenses.count', { n: live.length })}</p>
             </Card>
             <Budgets categories={d.categories} spent={byCat} isMonth={isMonth} className="sm:col-span-2" />
@@ -135,9 +137,9 @@ export function Expenses() {
                       ) : null}
                     </Td>
                     <Td>{e.payee ?? '—'}</Td>
-                    <Td>{t(`payWay.${e.payWay}`)}</Td>
+                    <Td>{payWay(e.payWay)}</Td>
                     <Td className={cn('text-end font-semibold tnum', e.voidedAt && 'line-through')}>
-                      {formatPaisa(e.amountPaisa, locale)}
+                      {money(e.amountPaisa)}
                     </Td>
                     <Td>
                       {e.voidedAt ? (
@@ -207,11 +209,11 @@ export function Expenses() {
                       <p className="flex items-center justify-between gap-2">
                         <span className="font-semibold">{catName(r.categoryId)}</span>
                         <span className="font-display text-lg font-extrabold tnum">
-                          {formatPaisa(r.amountPaisa, locale)}
+                          {money(r.amountPaisa)}
                         </span>
                       </p>
                       <p className="text-sm text-muted">
-                        {[t('expenses.everyMonthOn', { day: r.dayOfMonth }), r.payee, t(`payWay.${r.payWay}`)]
+                        {[t('expenses.everyMonthOn', { day: r.dayOfMonth }), r.payee, payWay(r.payWay)]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
@@ -250,6 +252,7 @@ function Budgets({
   isMonth: boolean;
   className?: string;
 }) {
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const withBudget = categories.filter((c) => c.budgetPaisa > 0 && !c.archivedAt);
@@ -269,7 +272,7 @@ function Budgets({
                 <p className="flex justify-between gap-2 text-sm">
                   <span className="truncate font-medium">{pick(locale, c.nameEn, c.nameUr)}</span>
                   <span className={cn('shrink-0 tnum', used > 10_000 ? 'font-bold text-s-alert' : 'text-muted')}>
-                    {formatPaisa(spent.get(c.id) ?? 0, locale)} / {formatPaisa(c.budgetPaisa, locale)}
+                    {money(spent.get(c.id) ?? 0)} / {money(c.budgetPaisa)}
                   </span>
                 </p>
                 <div
@@ -304,6 +307,7 @@ function ExpenseDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('office');
+  const payWay = usePayWay();
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
@@ -405,7 +409,7 @@ function ExpenseDialog({
             <Select {...p} value={f.payWay} onChange={(e) => setF({ ...f, payWay: e.target.value as PayWay })}>
               {PAY_WAY_KEYS.map((w) => (
                 <option key={w} value={w}>
-                  {t(`payWay.${w}`)}
+                  {payWay(w)}
                 </option>
               ))}
             </Select>
@@ -431,15 +435,15 @@ function ExpenseDialog({
 }
 
 function VoidExpense({ expense, onClose }: { expense: Expense; onClose: () => void }) {
+  const money = useMoney();
   const t = useTranslations('office');
-  const locale = useLocale();
   const errText = useErrorText();
   const cmd = useStaffCommand('expenses.void', { invalidate: OFFICE_QUERIES });
   return (
     <ConfirmDialog
       open
       onOpenChange={(x) => !x && onClose()}
-      title={t('expenses.voidTitle', { amount: formatPaisa(expense.amountPaisa, locale) })}
+      title={t('expenses.voidTitle', { amount: money(expense.amountPaisa) })}
       body={t('voidBody')}
       reason={{ label: t('reason'), required: true }}
       confirmLabel={t('void')}
@@ -462,6 +466,7 @@ function MonthlyDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('office');
+  const payWay = usePayWay();
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
@@ -548,7 +553,7 @@ function MonthlyDialog({
             <Select {...p} value={f.payWay} onChange={(e) => setF({ ...f, payWay: e.target.value as PayWay })}>
               {PAY_WAY_KEYS.map((w) => (
                 <option key={w} value={w}>
-                  {t(`payWay.${w}`)}
+                  {payWay(w)}
                 </option>
               ))}
             </Select>
@@ -676,6 +681,7 @@ function CategoryRow({
   onEdit: () => void;
   onArchive: (archived: boolean) => void;
 }) {
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   return (
@@ -684,7 +690,7 @@ function CategoryRow({
         <span className="font-medium">{pick(locale, c.nameEn, c.nameUr)}</span>
         <span className="block text-sm text-muted">
           {c.budgetPaisa
-            ? t('expenses.budgetIs', { amount: formatPaisa(c.budgetPaisa, locale) })
+            ? t('expenses.budgetIs', { amount: money(c.budgetPaisa) })
             : t('expenses.noBudget')}
         </span>
       </span>

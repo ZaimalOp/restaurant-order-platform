@@ -5,11 +5,19 @@ import { useState } from 'react';
 
 import { Segmented, TextField } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
-import { callApi, useErrorText, useStaffApi, useStaffQuery } from '@/core/client/api';
+import { callApi, useErrorText, useStaffApi } from '@/core/client/api';
 import type { StaffOpName } from '@/core/client/types';
 import { formatDay } from '@/core/i18n/dates';
+import { useRegion, useToday } from '@/core/region/client';
 import { addDays } from '@/core/time';
-import { monthRange, prevMonth } from '@/modules/expenses/client';
+import { monthRange, prevMonth, type PayWay } from '@/modules/expenses/client';
+
+/** How something was paid, with the mobile wallets people know in this country. */
+export function usePayWay(): (way: PayWay) => string {
+  const t = useTranslations('office.payWay');
+  const { country } = useRegion();
+  return (way) => t(way, { country });
+}
 
 /** Every back-office change refreshes these screens. */
 export const OFFICE_QUERIES: StaffOpName[] = [
@@ -21,12 +29,6 @@ export const OFFICE_QUERIES: StaffOpName[] = [
   'stock.ledger',
   'suppliers.statement',
 ];
-
-/** Today in the branch's own time zone, as yyyy-mm-dd. */
-export function useToday(): string {
-  const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  return new Intl.DateTimeFormat('en-CA', { timeZone: me.data?.branch.timezone ?? 'Asia/Karachi' }).format(new Date());
-}
 
 export type Preset = 'month' | 'last' | '30' | 'custom';
 

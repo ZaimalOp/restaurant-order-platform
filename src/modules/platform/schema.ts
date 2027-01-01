@@ -1,7 +1,9 @@
-import { boolean, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, char, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 import { createdAt, oneOf, orgId, paisa, pk, tenantKey, ts, updatedAt, version } from '@/core/db/columns';
+import type { CurrencyCode } from '@/core/money';
+import type { CountryCode } from '@/core/region';
 
 export const organizations = pgTable(
   'organizations',
@@ -20,6 +22,9 @@ export const organizations = pgTable(
     isDemo: boolean('is_demo').notNull().default(false),
     trialEndsAt: ts('trial_ends_at'),
     defaultLocale: text('default_locale').notNull().default('en'),
+    /** The country decides the currency every price, bill and payment of the restaurant is in (D-89). */
+    country: char('country', { length: 2 }).$type<CountryCode>().notNull().default('PK'),
+    currency: char('currency', { length: 3 }).$type<CurrencyCode>().notNull().default('PKR'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -58,6 +63,13 @@ export interface PlanEntitlements {
   limits: { branches: number; tables: number; staff: number; ai_messages_month: number; ai_messages_day: number };
 }
 
+/** What a plan costs in one currency, in its smallest unit. */
+export interface PlanMoney {
+  setupFeePaisa: number;
+  monthlyFeePaisa: number;
+  branchFeePaisa: number;
+}
+
 export const plans = pgTable('plans', {
   id: pk(),
   code: text('code').notNull().unique(),
@@ -70,6 +82,8 @@ export const plans = pgTable('plans', {
   includedBranches: integer('included_branches').notNull().default(1),
   /** The set-up fee is charged for each branch rather than once. */
   setupPerBranch: boolean('setup_per_branch').notNull().default(false),
+  /** Prices outside Pakistan, by currency (D-89). The three columns above are the rupee prices. */
+  prices: jsonb('prices').$type<Partial<Record<CurrencyCode, PlanMoney>>>().notNull().default({}),
   active: boolean('active').notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -105,6 +119,7 @@ export const subscriptionPayments = pgTable(
     orgId: orgId(),
     kind: text('kind').$type<'setup' | 'monthly' | 'other'>().notNull(),
     amountPaisa: paisa('amount_paisa').notNull(),
+    currency: char('currency', { length: 3 }).$type<CurrencyCode>().notNull().default('PKR'),
     method: text('method').notNull(),
     reference: text('reference'),
     receivedAt: ts('received_at').notNull(),

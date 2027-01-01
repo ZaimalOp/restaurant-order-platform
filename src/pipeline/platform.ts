@@ -2,6 +2,7 @@ import 'server-only';
 import { writePlatformAudit } from '@/core/audit';
 import { rawSql, withTx } from '@/core/db';
 import { AppError, notFound } from '@/core/errors';
+import { sizedFor } from '@/core/money';
 import { storage } from '@/core/storage';
 import { requireBranch, type BranchContext } from '@/core/tenant';
 import { lastAction } from '@/modules/audit';
@@ -79,7 +80,7 @@ export async function applyCafeTemplate(ctx: BranchContext): Promise<{ items: nu
             categoryId: category.id,
             nameEn: it.en,
             nameUr: it.ur,
-            basePricePaisa: it.price * 100,
+            basePricePaisa: sizedFor(it.price * 100, b.org.currency),
             spiceLevel: null,
             isVegetarian: null,
             containsEn: null,
@@ -88,7 +89,7 @@ export async function applyCafeTemplate(ctx: BranchContext): Promise<{ items: nu
             aliases: it.aliases ?? [],
             prepMinutesEstimate: null,
             sortOrder: n * 100 + k,
-            variants: (it.sizes ?? []).map(([en, ur, price], x) => ({ nameEn: en, nameUr: ur, pricePaisa: price * 100, isDefault: x === 0 })),
+            variants: (it.sizes ?? []).map(([en, ur, price], x) => ({ nameEn: en, nameUr: ur, pricePaisa: sizedFor(price * 100, b.org.currency), isDefault: x === 0 })),
             modifierGroupIds: [],
           },
           new Date(),

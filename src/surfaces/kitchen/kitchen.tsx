@@ -11,6 +11,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
+import { useDates } from '@/core/region/client';
 import { RECALL_SECONDS, urgency } from '@/modules/kitchen/client';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { usePlace } from '../staff/place';
@@ -20,14 +21,14 @@ type Board = Json<StaffOutput<'kitchen.board'>>;
 type Ticket = Board['tickets'][number];
 
 /** Opens the browser's print dialog, or prints silently when the browser runs in kiosk-printing mode. */
-function printTicket(ticket: Ticket, width: number, locale: string, t: ReturnType<typeof useTranslations<'kitchen'>>, place: string): void {
+function printTicket(ticket: Ticket, width: number, locale: string, t: ReturnType<typeof useTranslations<'kitchen'>>, place: string, time: string): void {
   const active = ticket.items.filter((i) => i.status === 'active');
   const copy = ticket.printedCount > 0 ? `<p class="re">${t('reprint')}</p>` : '';
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const lines = active.map((i) => `<li><b>${i.quantity} × ${esc(pick(locale, i.nameEn, i.nameUr))}</b>${i.variantEn ? ` ${esc(pick(locale, i.variantEn, i.variantUr))}` : ''}${i.modifiers.length ? `<br>${esc(i.modifiers.map((m) => pick(locale, m.en, m.ur)).join(', '))}` : ''}${i.note ? `<br><i>${esc(i.note)}</i>` : ''}</li>`).join('');
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${ticket.orderNumber}</title><style>@page{size:${width}mm auto;margin:3mm}body{font:14px sans-serif;width:${width - 8}mm;margin:0}h1{font-size:26px;margin:0}ul{list-style:none;padding:0;margin:8px 0}li{padding:6px 0;border-top:1px dashed #000;font-size:16px}.re{font-weight:700;border:2px solid #000;text-align:center}</style><body dir="${locale === 'ur' ? 'rtl' : 'ltr'}">${copy}<h1>${esc(place)}</h1><p>#${ticket.orderNumber} · ${new Date(ticket.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p><ul>${lines}</ul>${ticket.note ? `<p><b>${esc(ticket.note)}</b></p>` : ''}</body>`;
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${ticket.orderNumber}</title><style>@page{size:${width}mm auto;margin:3mm}body{font:14px sans-serif;width:${width - 8}mm;margin:0}h1{font-size:26px;margin:0}ul{list-style:none;padding:0;margin:8px 0}li{padding:6px 0;border-top:1px dashed #000;font-size:16px}.re{font-weight:700;border:2px solid #000;text-align:center}</style><body dir="${locale === 'ur' ? 'rtl' : 'ltr'}">${copy}<h1>${esc(place)}</h1><p>#${ticket.orderNumber} · ${time}</p><ul>${lines}</ul>${ticket.note ? `<p><b>${esc(ticket.note)}</b></p>` : ''}</body>`;
   frame.onload = () => {
     frame.contentWindow?.print();
     setTimeout(() => frame.remove(), 60_000);
@@ -45,6 +46,7 @@ export function KitchenScreen() {
 
 function KitchenBoard() {
   const placeOf = usePlace();
+  const dates = useDates();
   const t = useTranslations('kitchen');
   const locale = useLocale();
   const api = useStaffApi();
@@ -68,7 +70,7 @@ function KitchenBoard() {
     const print = board.data?.config.print;
     if (print?.enabled && print.autoPrintOnSubmit && !api.pane) {
       for (const x of board.data?.tickets.filter((k) => fresh.includes(k.id) && k.printedCount === 0) ?? []) {
-        printTicket(x, print.paperWidthMm, locale, t, placeOf(x.table, x.takeaway));
+        printTicket(x, print.paperWidthMm, locale, t, placeOf(x.table, x.takeaway), dates.time(x.createdAt));
         printed.mutate({ ticketId: x.id });
       }
     }
@@ -286,6 +288,7 @@ function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; boa
   const tc = useTranslations('common');
   const locale = useLocale();
   const errText = useErrorText();
+  const dates = useDates();
   const unavailable = useStaffCommand('kitchen.itemUnavailable', { invalidate: ['kitchen.board', 'menu.availability'] });
   const reject = useStaffCommand('kitchen.reject', { invalidate: ['kitchen.board'] });
   const printed = useStaffCommand('kitchen.printed', { invalidate: ['kitchen.board'] });
@@ -297,7 +300,7 @@ function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; boa
   const canReject = ticket.orderStatus === 'SUBMITTED' || ticket.orderStatus === 'ACCEPTED';
 
   function print() {
-    printTicket(ticket, board.config.print.paperWidthMm, locale, t, placeOf(ticket.table, ticket.takeaway));
+    printTicket(ticket, board.config.print.paperWidthMm, locale, t, placeOf(ticket.table, ticket.takeaway), dates.time(ticket.createdAt));
     printed.mutate({ ticketId: ticket.id });
     onOpenChange(false);
   }

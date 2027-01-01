@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
-import { formatPaisa } from '@/core/money';
+import { useMoney } from '@/core/region/client';
 import { foodCostBps, STOCK_UNIT_KEYS, type StockUnit } from '@/modules/inventory/client';
 
 type Data = Json<StaffOutput<'stock.overview'>>;
@@ -69,6 +69,7 @@ export function StockAdmin() {
 const qty = (n: number, unit: string, t: (k: string, v?: Record<string, string | number>) => string) => t(`units.${unit}`, { n: n.toLocaleString('en-PK') });
 
 function StockTable({ d, onEdit, onMove }: { d: Data; onEdit: (i: Item) => void; onMove: (i: Item) => void }) {
+  const money = useMoney();
   const t = useTranslations('admin.stock');
   const locale = useLocale();
   if (!d.items.length) return <EmptyState icon={Boxes} title={t('empty')} hint={t('emptyHint')} />;
@@ -86,7 +87,7 @@ function StockTable({ d, onEdit, onMove }: { d: Data; onEdit: (i: Item) => void;
             ) : null}
           </Td>
           <Td className="tnum">{i.lowAt ? qty(i.lowAt, i.unit, t as never) : '—'}</Td>
-          <Td className="tnum">{t(`per.${i.unit}`, { price: formatPaisa(i.costPer1000Paisa, locale) })}</Td>
+          <Td className="tnum">{t(`per.${i.unit}`, { price: money(i.costPer1000Paisa) })}</Td>
           <Td>
             <span className="flex justify-end gap-1">
               <Button size="sm" variant="secondary" icon={PackagePlus} onClick={() => onMove(i)}>
@@ -102,6 +103,7 @@ function StockTable({ d, onEdit, onMove }: { d: Data; onEdit: (i: Item) => void;
 }
 
 function Recipes({ d, onOpen }: { d: Data; onOpen: (x: Dish) => void }) {
+  const money = useMoney();
   const t = useTranslations('admin.stock');
   const locale = useLocale();
   if (!d.dishes.length) return <EmptyState icon={Boxes} title={t('noMenu')} />;
@@ -112,8 +114,8 @@ function Recipes({ d, onOpen }: { d: Data; onOpen: (x: Dish) => void }) {
         return (
           <tr key={x.id}>
             <Td className="font-medium">{pick(locale, x.nameEn, x.nameUr)}</Td>
-            <Td className="tnum">{formatPaisa(x.pricePaisa, locale)}</Td>
-            <Td className="tnum">{x.costPaisa === null ? <span className="text-muted">{t('noRecipe')}</span> : formatPaisa(x.costPaisa, locale)}</Td>
+            <Td className="tnum">{money(x.pricePaisa)}</Td>
+            <Td className="tnum">{x.costPaisa === null ? <span className="text-muted">{t('noRecipe')}</span> : money(x.costPaisa)}</Td>
             <Td className={cn('tnum', bps !== null && bps > 3500 && 'font-bold text-s-alert')}>{bps === null ? '—' : `${(bps / 100).toFixed(1)}%`}</Td>
             <Td>
               <Button size="sm" variant="secondary" onClick={() => onOpen(x)}>

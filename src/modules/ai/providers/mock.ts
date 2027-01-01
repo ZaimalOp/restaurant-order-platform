@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@/core/money';
 import { normalise, searchItems, type SnapItem } from '@/modules/menu/client';
 import { chipItems, type Chip } from '../domain/chips';
 import {
@@ -127,6 +128,9 @@ function faqAnswer(g: Grounding, q: string, script: Script): string | null {
 
 const BUDGET =
   /(?:under|below|less than|up ?to|within|max(?:imum)?|se kam|سے کم)\s*(?:rs\.?\s*)?(\d[\d,]{2,5})|(\d[\d,]{2,5})\s*(?:rs|rupees|rupay|rupe|روپے)?\s*(?:tak\b|se kam|ke andar|andar|mein\b|or less|تک|سے کم|کے اندر|میں)/i;
+/** Where dishes cost tens and not hundreds: "under £10", "20 dollars or less". */
+const SMALL_BUDGET =
+  /(?:under|below|less than|up ?to|within|max(?:imum)?|se kam)\s*(?:[£€$]|[a-z]{1,2}\$|aed|qar|sar|rm)?\s*(\d[\d,]{0,5}(?:\.\d{1,2})?)|(\d[\d,]{0,5}(?:\.\d{1,2})?)\s*(?:pounds|quid|euros?|dollars|dirhams|riyals|ringgit)?\s*(?:or less|tak\b|se kam)/i;
 /** Food words guests use, and what to look for on the menu. */
 const FOODS: [RegExp, string][] = [
   [/chicken|murgh|مرغ|چکن/i, 'chicken'],
@@ -151,10 +155,10 @@ interface Wish {
   veg: boolean;
   foods: string[];
 }
-function readWish(q: string): Wish {
-  const m = BUDGET.exec(q);
+function readWish(q: string, currency: CurrencyCode): Wish {
+  const m = (currency === 'PKR' ? BUDGET : SMALL_BUDGET).exec(q);
   return {
-    maxPaisa: m ? Number((m[1] ?? m[2]).replace(/,/g, '')) * 100 : null,
+    maxPaisa: m ? Math.round(Number((m[1] ?? m[2]).replace(/,/g, '')) * 100) : null,
     spicy: /spicy|teekh|tikha|mirch|chatpat|تیکھ|مرچ|چٹپٹ/i.test(q),
     veg: /\bveg|sabzi|meatless|سبزی/i.test(q),
     foods: FOODS.filter(([re]) => re.test(q)).map(([, w]) => w),
@@ -235,7 +239,7 @@ export function mockAnswer(
   if (asksContents && ingredient) return { text: T.unsure[s](), toolCalls: [waiter(question.slice(0, 100))] };
 
   // "kuch spicy dikhao 900 tak, chicken": several wishes at once, all of them kept.
-  const wish = readWish(q);
+  const wish = readWish(q, g.currency);
   if (wish.maxPaisa !== null || (wish.foods.length && (wish.spicy || wish.veg))) {
     const items = matchWish(g, wish);
     if (items.length) return { text: T.show[s](), toolCalls: [show(items)] };
@@ -281,7 +285,7 @@ export function mockAnswer(
       text: T.price[s](
         named
           .slice(0, 3)
-          .map((i) => `${name(i, s)} — ${describePrice(i)}`)
+          .map((i) => `${name(i, s)} — ${describePrice(i, g.currency)}`)
           .join(', '),
       ),
       toolCalls: [show(named.slice(0, 3))],
@@ -295,14 +299,14 @@ export function mockAnswer(
   ];
   for (const [re, chip] of chips) {
     if (!re.test(q) || named.length) continue;
-    const items = chipItems(g.menu, chip, g.soldOut);
+    const items = chipItems(g.menu, chip, g.currency, g.soldOut);
     if (items.length) return { text: T.show[s](), toolCalls: [show(items)] };
   }
   if (named.length) {
     const i = named[0];
     if (named.length === 1) {
       const d = s === 'ur' ? (i.descriptionUr ?? i.descriptionEn) : i.descriptionEn;
-      const line = `${name(i, s)} — ${describePrice(i)}${d ? `. ${d}` : ''}`;
+      const line = `${name(i, s)} — ${describePrice(i, g.currency)}${d ? `. ${d}` : ''}`;
       return { text: g.soldOut.has(i.id) ? T.soldOut[s](name(i, s)) : T.price[s](line), toolCalls: [show([i])] };
     }
     return { text: T.show[s](), toolCalls: [show(named)] };
@@ -312,7 +316,7 @@ export function mockAnswer(
       q,
     )
   ) {
-    const items = chipItems(g.menu, 'chef_picks', g.soldOut, 5);
+    const items = chipItems(g.menu, 'chef_picks', g.currency, g.soldOut, 5);
     if (items.length) return { text: T.picks[s](), toolCalls: [show(items)] };
   }
   if (faq) return { text: faq, toolCalls: [] };
@@ -423,16 +427,16 @@ export const mockLLM: LLMProvider = {
           billNo: null,
           date: null,
           lines: [
-            { itemIndex: 0, description: 'Sample line 1', quantity: 5, unit: 'kg', totalRupees: 2500 },
-            { itemIndex: 1, description: 'Sample line 2', quantity: 2, unit: 'kg', totalRupees: 1200 },
+            { itemIndex: 0, description: 'Sample line 1', quantity: 5, unit: 'kg', total: 2500 },
+            { itemIndex: 1, description: 'Sample line 2', quantity: 2, unit: 'kg', total: 1200 },
           ],
         },
         usage: { inputTokens: 0, outputTokens: 0 },
       };
-    if ('totalRupees' in ((req.jsonSchema.properties as Record<string, unknown> | undefined) ?? {}))
+    if ('total' in ((req.jsonSchema.properties as Record<string, unknown> | undefined) ?? {}))
       return {
         json: {
-          totalRupees: 4850,
+          total: 4850,
           date: null,
           payee: 'Sample reading (demo AI)',
           category: 'repairs',

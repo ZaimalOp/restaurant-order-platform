@@ -27,25 +27,28 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { formatDay } from '@/core/i18n/dates';
-import { formatPaisa } from '@/core/money';
+import { mobileNumber, type CountryCode } from '@/core/region';
+import { useMoney, useRegion, useToday } from '@/core/region/client';
 import { PAY_WAY_KEYS, type PayWay } from '@/modules/expenses/client';
-import { freshKey, OFFICE_QUERIES, useToday } from './shared';
+import { freshKey, OFFICE_QUERIES, usePayWay } from './shared';
 
 type Supplier = Json<StaffOutput<'suppliers.list'>>['suppliers'][number];
 
-/** A Pakistani mobile number as WhatsApp wants it: 03xx… → 923xx… */
-export function waNumber(phone: string | null): string | null {
+/** A phone number as WhatsApp wants it: 0300… in Pakistan → 92300…, 07700… in the UK → 447700…, else the digits as typed. */
+export function waNumber(phone: string | null, country: CountryCode): string | null {
+  const mobile = mobileNumber(phone, country);
+  if (mobile) return mobile.slice(1);
   const d = (phone ?? '').replace(/\D/g, '');
-  if (/^03\d{9}$/.test(d)) return `92${d.slice(1)}`;
-  if (/^923\d{9}$/.test(d)) return d;
   return d.length >= 10 ? d : null;
 }
 
 /** Suppliers (D-68): who the branch buys from, what it owes each one, and every bill and payment. */
 export function Suppliers() {
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const errText = useErrorText();
+  const { country } = useRegion();
   const q = useStaffQuery('suppliers.list', undefined, { staleTime: 15_000 });
   const [edit, setEdit] = useState<Partial<Supplier> | null>(null);
   const [pay, setPay] = useState<Supplier | null>(null);
@@ -66,7 +69,7 @@ export function Suppliers() {
         <div>
           <p className="text-sm text-muted">{t('suppliers.owedTotal')}</p>
           <p className={cn('font-display text-3xl font-extrabold tnum', owed > 0 && 'text-s-alert')}>
-            {formatPaisa(owed, locale)}
+            {money(owed)}
           </p>
         </div>
         <p className="max-w-md text-sm text-muted">{t('suppliers.owedHint')}</p>
@@ -80,7 +83,7 @@ export function Suppliers() {
       ) : (
         <Table head={[t('suppliers.name'), t('suppliers.phone'), t('suppliers.lastBill'), t('suppliers.owed'), '']}>
           {list.map((s) => {
-            const wa = waNumber(s.phone);
+            const wa = waNumber(s.phone, country);
             return (
               <tr key={s.id} className={cn(s.archivedAt && 'text-muted')}>
                 <Td>
@@ -121,7 +124,7 @@ export function Suppliers() {
                 </Td>
                 <Td className="tnum">{s.lastBoughtOn ? formatDay(s.lastBoughtOn, locale) : '—'}</Td>
                 <Td className={cn('text-end font-bold tnum', s.owedPaisa > 0 ? 'text-s-alert' : 'text-muted')}>
-                  {formatPaisa(s.owedPaisa, locale)}
+                  {money(s.owedPaisa)}
                 </Td>
                 <Td>
                   <span className="flex justify-end gap-1">
@@ -233,9 +236,10 @@ function SupplierDialog({ supplier, onClose }: { supplier: Partial<Supplier>; on
 }
 
 function PayDialog({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
+  const payWay = usePayWay();
+  const money = useMoney();
   const t = useTranslations('office');
   const tc = useTranslations('common');
-  const locale = useLocale();
   const errText = useErrorText();
   const today = useToday();
   const pay = useStaffCommand('suppliers.pay', { invalidate: OFFICE_QUERIES });
@@ -251,7 +255,7 @@ function PayDialog({ supplier, onClose }: { supplier: Supplier; onClose: () => v
       open
       onOpenChange={(x) => !x && onClose()}
       title={t('suppliers.payTitle', { name: supplier.name })}
-      hint={t('suppliers.owesNow', { amount: formatPaisa(supplier.owedPaisa, locale) })}
+      hint={t('suppliers.owesNow', { amount: money(supplier.owedPaisa) })}
       footer={
         <Button
           busy={pay.isPending}
@@ -288,7 +292,7 @@ function PayDialog({ supplier, onClose }: { supplier: Supplier; onClose: () => v
             <Select {...p} value={f.payWay} onChange={(e) => setF({ ...f, payWay: e.target.value as PayWay })}>
               {PAY_WAY_KEYS.map((w) => (
                 <option key={w} value={w}>
-                  {t(`payWay.${w}`)}
+                  {payWay(w)}
                 </option>
               ))}
             </Select>
@@ -308,13 +312,14 @@ function PayDialog({ supplier, onClose }: { supplier: Supplier; onClose: () => v
 
 /** Every bill and payment with this supplier, with the balance after each (D-68). */
 function Statement({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
+  const payWay = usePayWay();
+  const money = useMoney();
   const t = useTranslations('office');
   const locale = useLocale();
   const errText = useErrorText();
   const q = useStaffQuery('suppliers.statement', { supplierId: supplier.id });
   const cancel = useStaffCommand('suppliers.voidPayment', { invalidate: OFFICE_QUERIES });
   const [voiding, setVoiding] = useState<string | null>(null);
-  const money = (p: number) => formatPaisa(p, locale);
   return (
     <Modal
       open
@@ -344,7 +349,7 @@ function Statement({ supplier, onClose }: { supplier: Supplier; onClose: () => v
               <Td className="whitespace-nowrap tnum">{formatDay(e.on, locale)}</Td>
               <Td>
                 {e.kind === 'bill' ? t('suppliers.billNo', { no: e.ref ?? '—' }) : t('suppliers.payment')}
-                {e.payWay ? <span className="block text-sm text-muted">{t(`payWay.${e.payWay}`)}</span> : null}
+                {e.payWay ? <span className="block text-sm text-muted">{payWay(e.payWay)}</span> : null}
                 {e.note ? <span className="block text-sm text-muted">{e.note}</span> : null}
               </Td>
               <Td className="text-end tnum">{e.totalPaisa ? money(e.totalPaisa) : '—'}</Td>

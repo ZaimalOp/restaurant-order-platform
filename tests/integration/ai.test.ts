@@ -38,9 +38,9 @@ const reply = (over: Partial<Awaited<ReturnType<LLMProvider['chat']>>>, seen?: C
 describe('assistant on the mock provider (no API key)', () => {
   it('chips are deterministic and skip sold-out items', async () => {
     const menu = (await currentMenu(await b.ctx()))!.snapshot;
-    expect(chipItems(menu, 'spicy').map((i) => i.id)).toEqual([b.item.burger]);
-    expect(chipItems(menu, 'spicy', new Set([b.item.burger]))).toEqual([]);
-    expect(availableChips(menu)).toEqual(expect.arrayContaining(['spicy', 'vegetarian', 'under_1000', 'drinks', 'chef_picks']));
+    expect(chipItems(menu, 'spicy', 'PKR').map((i) => i.id)).toEqual([b.item.burger]);
+    expect(chipItems(menu, 'spicy', 'PKR', new Set([b.item.burger]))).toEqual([]);
+    expect(availableChips(menu, 'PKR')).toEqual(expect.arrayContaining(['spicy', 'vegetarian', 'budget', 'drinks', 'chef_picks']));
   });
   it('answers in the script it was asked in', async () => {
     expect((await q('What is the price of doodh patti?')).text).toMatch(/Rs 250/);
@@ -190,8 +190,8 @@ describe('menu import', () => {
   });
   it('marks duplicates and doubtful prices', () => {
     const item = (name: string, price: number | null) => ({ name, name_urdu: null, description: null, price, variants: [], low_confidence: [] });
-    const rows = toRows({ categories: [{ name: 'Tea', items: [item('Chai', 150), item('chai', 160), item('Free tea', 0), item('No price', null)] }] });
+    const rows = toRows({ categories: [{ name: 'Tea', items: [item('Chai', 150), item('chai', 160), item('Free tea', 0), item('No price', null)] }] }, 'PKR');
     expect(rows.map((r) => [r.include, r.duplicateOf, r.lowConfidence])).toEqual([[true, null, []], [false, 'r1', []], [true, null, ['price']], [true, null, ['price']]]);
-    expect(() => toRows({ nonsense: true })).toThrow();
+    expect(() => toRows({ nonsense: true }, 'PKR')).toThrow();
   });
 });
