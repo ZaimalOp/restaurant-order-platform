@@ -2,8 +2,10 @@
  * pnpm db:restore-test [file] — proves a backup can be restored: newest file → throwaway local database →
  * every row count compared, totals checked, database dropped. Never touches the real database.
  */
-import { readdirSync } from 'node:fs';
+import { createReadStream, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { createGunzip } from 'node:zlib';
 
 import postgres from 'postgres';
 
@@ -29,6 +31,7 @@ await dropDatabase(NAME);
 await ensureDatabase(NAME);
 const url = localUrl(NAME);
 await migrateUrl(url);
+await widenLogins(url, file);
 const started = Date.now();
 const expected = await restore(url, file);
 const actual = await countRows(
@@ -56,3 +59,17 @@ if (wrong.length) {
   process.exit(1);
 }
 console.log('RESTORE TEST PASSED');
+
+/** Supabase's login table has more columns than the local stand-in. Only in this throwaway copy: add what the file brings. */
+async function widenLogins(db: string, from: string): Promise<void> {
+  const lines = createInterface({ input: createReadStream(from).pipe(createGunzip()), crlfDelay: Infinity });
+  let columns: string[] = [];
+  for await (const line of lines) {
+    const copy = /^COPY "auth"\."users" \((.*)\) FROM stdin;$/.exec(line);
+    if (copy) columns = copy[1].split(', ');
+    if (line.startsWith('COPY ')) break;
+  }
+  const c = postgres(db, { max: 1, onnotice: () => {} });
+  for (const name of columns) await c.unsafe(`alter table auth.users add column if not exists ${name} text`);
+  await c.end();
+}

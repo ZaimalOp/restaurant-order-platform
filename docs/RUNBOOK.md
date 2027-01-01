@@ -80,7 +80,7 @@ The first prints your founder password once. The second prints the demo staff lo
 
 ## Backup and restore
 - Supabase keeps its own daily backups on paid plans. Also run `pnpm db:backup --production` weekly and copy the file off this computer. It holds staff and sales data: keep it private.
-- Prove it monthly: `pnpm db:restore-test` restores the newest file into a throwaway database, compares every row count, checks bills against payments, and deletes it. Last run 2026-11-25: 70 tables, 21,824 rows, passed.
+- Prove it monthly: `pnpm db:restore-test` restores the newest file into a throwaway database, compares every row count, checks bills against payments, and deletes it. Last run 2027-01-01 on a live backup: 98 tables, 44,225 rows, 1,598 bills matched.
 - **Real restore**: new Supabase project → fill `.env.live` → `pnpm cloud:setup` → `pnpm db:restore backups/<file>.sql.gz --production` (refuses a database that already holds a restaurant) → change the Vercel variables → redeploy. Uploaded photos live in Supabase Storage and are copied separately.
 
 ## Regular care

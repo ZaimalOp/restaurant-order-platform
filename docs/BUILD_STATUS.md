@@ -24,7 +24,7 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
-## 2027-01-01 (evening): table protection (D-90) — built, **not live yet**
+## 2027-01-01 (evening): table protection (D-90) — **live**
 
 - Each phone waits for the waiter with its own card. A joke order from a photo of the QR no longer blocks the table, shows on the real guest's screen, or gets approved with theirs.
 - An open table is closed to new phones: they see "This table is already open" and nothing else (no orders, bill, Wi-Fi) until they type the 4-digit table code or a waiter approves their order. The code is on the first phone (Our orders) and on the waiter, floor and cashier screens.
@@ -36,9 +36,11 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - Checks (2027-01-01, local): typecheck, lint, boundaries, unit 140, integration 164 (20 new), isolation 204 (1 new) pass. End to end on a local production build: golden path 1 and flows 19 (one new: a friend with the code, a joker refused and blocked). In the full run 17 of these 20 passed; two tests still expected the old rules (a guest at a table the waiter opened now needs the code; Wi-Fi only after approval) and were updated, the third waited 40 s for the demo reset, which takes 28 to 53 s on this laptop, and now waits up to 75 s. Those three passed when run again. Screens in both languages with the accessibility scan: 11, of which 9 passed in the full run; the other two (one test, English and Urdu) also expected the Wi-Fi before approval and passed after the same change.
 - One earlier golden run stopped after 2 minutes with the guest's page not answering. It did not come back in 3 later golden runs on a fresh demo, 13 rounds of the same guest steps or the picture runs; the laptop was short of memory. Cause not proven. Worth a look on a real phone.
 - Seen in pictures, local build, English and Urdu: waiter, guest, floor, cashier, settings, print sheet.
-- Needs migration 0031 on the live database **before** the code: it adds one column, gives open tables a code, and loosens one unique index. By reading, the old code keeps working on the new database for the minutes in between; that was not run as a test.
+- Went live 2027-01-01 (founder: "Put it live"): backup `backups/2027-01-01T11-47-09.sql.gz` (98 tables, 44,225 rows, restore test passed), migration 0031, then commit 5bef944. No table was open at that moment.
+- Checked on the live Demo Café with headless Chrome as three guest phones and the waiter's commands run from a script: 17 of 17 (separate cards, code, refusal with reason, a blocked phone can neither order nor call, block lifted). No page errors, table left free. Not tried on real phones, and the staff screens themselves were not clicked on the live site.
+- `pnpm db:restore-test` could not read a live backup (Supabase's login table has more columns than the local stand-in). Fixed: the throwaway copy gets the extra columns first.
 
-**Exact next step:** founder's yes, then: `pnpm db:backup --production`, `pnpm db:migrate --production`, push to `main`, check the live Demo Café with two phones. After that, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+**Exact next step:** the founder tries a full order on two real phones. Then, on the founder's word, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Separate session, started by the founder: faster demo reset (`app.wipe_demo_org`). Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2027-01-01 (later): every restaurant in its own currency and time zone (D-89)
 
