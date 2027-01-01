@@ -15,7 +15,7 @@ import { useDates } from '@/core/region/client';
 import { RECALL_SECONDS, urgency } from '@/modules/kitchen/client';
 import { clockText, playAlert, StartShift, useNewIds, useNow, useShift } from '../staff/alerts';
 import { usePlace } from '../staff/place';
-import { LinkPill, StaffShell } from '../staff/shell';
+import { LinkPill, StaffShell, useKitchenDark } from '../staff/shell';
 
 type Board = Json<StaffOutput<'kitchen.board'>>;
 type Ticket = Board['tickets'][number];
@@ -38,7 +38,7 @@ function printTicket(ticket: Ticket, width: number, locale: string, t: ReturnTyp
 
 export function KitchenScreen() {
   return (
-    <StaffShell screen="kitchen" need="kitchen.view" dark>
+    <StaffShell screen="kitchen" need="kitchen.view">
       <KitchenBoard />
     </StaffShell>
   );
@@ -155,6 +155,7 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
   const t = useTranslations('kitchen');
   const tc = useTranslations('common');
   const locale = useLocale();
+  const dark = useKitchenDark();
   const errText = useErrorText();
   const act = useStaffCommand('kitchen.ticket', { invalidate: ['kitchen.board'] });
   const itemReady = useStaffCommand('kitchen.itemReady', { invalidate: ['kitchen.board'] });
@@ -214,11 +215,11 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
           const name = pick(locale, i.nameEn, i.nameUr);
           return (
             <li key={i.id} className={cn('flex gap-3 py-3', off && 'text-muted line-through')}>
-              <span className="min-w-11 text-[30px] leading-none font-extrabold text-brand-strong tnum">
+              <span className="min-w-11 text-[1.875rem] leading-none font-extrabold text-brand-strong tnum">
                 <Roll>{`${i.quantity}×`}</Roll>
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[21px] leading-tight font-bold">
+                <p className="text-[1.3125rem] leading-tight font-bold">
                   {name}
                   {i.variantEn ? <span className="font-semibold"> · {pick(locale, i.variantEn, i.variantUr)}</span> : null}
                 </p>
@@ -258,12 +259,12 @@ function TicketCard({ ticket, board, now, flash }: { ticket: Ticket; board: Boar
             </Button>
           ) : null}
           {(ticket.status === 'NEW' && !board.config.acceptStep) || ticket.status === 'ACKNOWLEDGED' ? (
-            <Button size="lg" icon={Flame} className="min-h-16 flex-1 bg-s-prep text-xl text-[#231500]" busy={act.isPending} onClick={() => run('start')}>
+            <Button size="lg" icon={Flame} className={cn('min-h-16 flex-1 bg-s-prep text-xl', dark ? 'text-[#231500]' : 'text-white')} busy={act.isPending} onClick={() => run('start')}>
               {t('start')}
             </Button>
           ) : null}
           {ticket.status === 'IN_PROGRESS' ? (
-            <Button size="lg" icon={Check} className="min-h-16 flex-1 bg-s-ready text-xl text-[#04210f]" busy={act.isPending} onClick={() => run('ready')}>
+            <Button size="lg" icon={Check} className={cn('min-h-16 flex-1 bg-s-ready text-xl', dark ? 'text-[#04210f]' : 'text-white')} busy={act.isPending} onClick={() => run('ready')}>
               {t('markReady')}
             </Button>
           ) : null}
@@ -290,6 +291,7 @@ function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; boa
   const errText = useErrorText();
   const dates = useDates();
   const unavailable = useStaffCommand('kitchen.itemUnavailable', { invalidate: ['kitchen.board', 'menu.availability'] });
+  const dark = useKitchenDark();
   const reject = useStaffCommand('kitchen.reject', { invalidate: ['kitchen.board'] });
   const printed = useStaffCommand('kitchen.printed', { invalidate: ['kitchen.board'] });
   const [item, setItem] = useState<Ticket['items'][number] | null>(null);
@@ -307,7 +309,7 @@ function TicketMenu({ ticket, board, open, onOpenChange }: { ticket: Ticket; boa
 
   return (
     <>
-      <Modal open={open} onOpenChange={onOpenChange} title={t('more', { n: ticket.orderNumber })} className="kds bg-card text-ink">
+      <Modal open={open} onOpenChange={onOpenChange} title={t('more', { n: ticket.orderNumber })} className={cn('bg-card text-ink', dark && 'kds')}>
         <div className="space-y-5">
           <div>
             <h3 className="mb-2 font-bold">{t('unavailableTitle')}</h3>
@@ -381,10 +383,11 @@ function SoldOutPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   const t = useTranslations('kitchen');
   const locale = useLocale();
   const errText = useErrorText();
+  const dark = useKitchenDark();
   const q = useStaffQuery('menu.availability', undefined, { enabled: open });
   const set = useStaffCommand('menu.setAvailability', { invalidate: ['menu.availability'] });
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={t('soldOutPanel')} hint={t('soldOutHint')} className="kds max-w-2xl bg-card text-ink">
+    <Modal open={open} onOpenChange={onOpenChange} title={t('soldOutPanel')} hint={t('soldOutHint')} className={cn('max-w-2xl bg-card text-ink', dark && 'kds')}>
       {q.isPending ? <SkeletonList rows={6} className="h-12" /> : null}
       {q.data?.categories.map((c) => (
         <section key={c.id} className="mb-4">

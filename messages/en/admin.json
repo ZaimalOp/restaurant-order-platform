@@ -560,7 +560,7 @@
     "nav": {
       "overview": "Overview",
       "branches": "Branches",
-      "branding": "Brand and colours",
+      "branding": "Design",
       "modules": "Features",
       "subscription": "Plan",
       "audit": "Activity"
@@ -586,7 +586,6 @@
     "name": "Restaurant name",
     "colour": "Main colour",
     "colourHint": "Buttons, the menu header, prices and the waiter button.",
-    "logo": "Logo",
     "defaultLanguage": "First language",
     "modules": "Features",
     "modulesHint": "Switch parts on or off for the whole restaurant. Each works without the others.",
@@ -642,17 +641,12 @@
       "loyalty_stamps": "Loyalty cards",
       "inventory_stock": "Stock and recipes"
     },
-    "brandingHint": "Make the guest menu, and if you like the staff screens, look like your restaurant.",
-    "identity": "Name and logo",
     "matchLogo": "Match my logo",
     "matchLogoHint": "Reads the colours in your logo and uses the strongest two. You can change them after.",
     "fromLogo": "From your logo:",
     "noLogoColors": "No clear colours found in the logo. Pick them below.",
-    "colours": "Colours",
     "coloursHint": "Text on your colours is checked and adjusted so it stays easy to read.",
     "accent": "Accent colour",
-    "accentHint": "Stars, badges and small highlights.",
-    "palettesTitle": "Or start from a ready-made scheme",
     "palettes": {
       "royal": "Royal blue",
       "teal": "Teal and marigold",
@@ -669,22 +663,6 @@
       "cool": "Cool",
       "dark": "Dark"
     },
-    "staffTheme": "Use these colours on staff screens too",
-    "staffThemeHint": "Kitchen, waiter, cashier and back office take your colours and background. Off: they keep the standard blue.",
-    "preview": "Preview",
-    "previewHint": "The guest menu as your guests will see it.",
-    "previewTable": "Table 4",
-    "previewWaiter": "Waiter",
-    "previewHello": "Good evening",
-    "previewAsk": "What would you like?",
-    "previewCats": {
-      "chai": "Chai",
-      "snacks": "Snacks",
-      "desi": "Desi"
-    },
-    "previewDish1": "Chicken karahi",
-    "previewDish2": "Karak chai",
-    "previewCart": "View cart · 2 items",
     "feeOnRequest": "Ask us"
   },
   "deals": {
@@ -815,12 +793,18 @@
   },
   "start": {
     "title": "Getting started: {name}",
-    "hint": "Seven steps from sign-up to your first guest order. Each one ticks itself when it is done.",
+    "hint": "Eight steps from sign-up to your first guest order. Each one ticks itself when it is done.",
     "progress": "{done} of {total} needed steps done",
     "trial": "Free trial: {days, plural, one {# day} other {# days}} left (until {date})",
     "done": "Done",
     "optional": "Optional",
     "help": "You can come back to this page any time from Branch, Getting started.",
+    "look": {
+      "title": "Make it look like your restaurant",
+      "hint": "Pick a ready-made style, add your logo and your own words. It takes about two minutes, and you can change it any time.",
+      "doneHint": "Your own look is set.",
+      "open": "Choose my look"
+    },
     "menu": {
       "title": "Add your menu",
       "hint": "Take photos of your printed menu and let AI type it in, or add dishes yourself. Then press Publish.",
@@ -867,6 +851,298 @@
       "go": "Go live",
       "now": "You are live. Guests can order now.",
       "needs": "Add and publish your menu first."
+    }
+  },
+  "look": {
+    "title": "Design",
+    "hint": "Make your guest menu look like your restaurant. Three quick steps are enough; everything else is there if you want it. Guests see nothing until you press Save.",
+    "backToStart": "Back to Getting started",
+    "step1": "1. Pick a style",
+    "step1Hint": "One tap sets the colours, letters, shapes and menu layout together.",
+    "keepColours": "Keep my own colours",
+    "keepColoursHint": "On: a style changes everything except your two colours.",
+    "styles": {
+      "house": {
+        "name": "Classic",
+        "hint": "Clean and bright. Suits every restaurant."
+      },
+      "fastfood": {
+        "name": "Fast food",
+        "hint": "Bold letters, two dishes side by side."
+      },
+      "coffee": {
+        "name": "Coffee house",
+        "hint": "Warm browns and round shapes."
+      },
+      "finedining": {
+        "name": "Fine dining",
+        "hint": "Dark and gold, like a printed menu."
+      },
+      "grill": {
+        "name": "Grill and BBQ",
+        "hint": "Dark, fiery, with big photos."
+      },
+      "desi": {
+        "name": "Desi kitchen",
+        "hint": "Green and gold with star patterns."
+      },
+      "pizza": {
+        "name": "Pizza and pasta",
+        "hint": "Tomato red, basil green, big photos."
+      },
+      "bakery": {
+        "name": "Bakery and sweets",
+        "hint": "Pink, soft, with handwritten titles."
+      },
+      "fresh": {
+        "name": "Juice and salads",
+        "hint": "Fresh green, light and round."
+      },
+      "seaside": {
+        "name": "Seafood",
+        "hint": "Sea blue, calm and clean."
+      }
+    },
+    "step2": "2. Add your logo and colours",
+    "step2Hint": "Add your logo, press \"Match my logo\", and the colours are done for you.",
+    "addLogo": "Add logo",
+    "changeLogo": "Change logo",
+    "shownLater": "The picture has arrived. This browser cannot show its format, so you will see it here after you save.",
+    "accentHint": "Small labels such as New and Bestseller, and the rating stars.",
+    "palettesTitle": "Or pick two colours that go together",
+    "step3": "3. Your words and photo",
+    "step3Hint": "What guests see first after they scan. Leave a field empty to keep our words.",
+    "bannerKind": "The big banner",
+    "banners": {
+      "dishes": "My dishes",
+      "photo": "My own photo",
+      "colour": "Only colour",
+      "off": "No banner"
+    },
+    "dishesHint": "Shows three of your dishes: any with a photo that you marked Signature, Chef's pick, Bestseller or New in the menu.",
+    "addPhoto": "Add a photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "photoHint": "A wide photo of your place or your best dish works well. We darken it a little so the words stay easy to read.",
+    "greeting": "Small line",
+    "headline": "Big line",
+    "notice": "Show a notice at the top of the menu",
+    "noticeHint": "For news such as \"Live music on Friday\" or \"Closed on Monday\".",
+    "noticeText": "Notice",
+    "inEnglish": "{label} (English)",
+    "inUrdu": "{label} (Urdu)",
+    "normal": {
+      "greetingEn": "Good evening",
+      "greetingUr": "شام بخیر",
+      "headlineEn": "What would you like?",
+      "headlineUr": "آج کیا کھائیں گے؟",
+      "noticeEn": "Live music every Friday from 8 pm",
+      "noticeUr": "ہر جمعہ رات 8 بجے لائیو میوزک",
+      "picksEn": "House picks",
+      "picksUr": "ہماری پسند",
+      "thanksEn": "Thank you!",
+      "thanksUr": "شکریہ!",
+      "cardEn": "Hungry? Order from your seat",
+      "cardUr": "بھوک لگی ہے؟ یہیں بیٹھے آرڈر کریں"
+    },
+    "more": "More options",
+    "moreHint": "Change any detail you like. Open one, try it, and watch the preview.",
+    "parts": {
+      "menu": "How the menu looks",
+      "menuHint": "List, big photos, grid or printed style, and what to show.",
+      "letters": "Letters and shapes",
+      "lettersHint": "Lettering, text size, corners and cards.",
+      "top": "Top bar and banner",
+      "topHint": "Logo shape, colour bar, banner size and pattern.",
+      "links": "Links and thank-you",
+      "linksHint": "Instagram, WhatsApp, your website, and your thank-you words.",
+      "cards": "Table QR cards",
+      "cardsHint": "The design of the cards you print for your tables.",
+      "staff": "Kitchen and staff screens",
+      "staffHint": "Dark or light kitchen, bigger letters, your colours for staff.",
+      "basics": "Name and language",
+      "basicsHint": "The name guests see, and the first language."
+    },
+    "layout": "Dishes",
+    "layouts": {
+      "list": "List",
+      "photos": "Big photos",
+      "grid": "Two in a row",
+      "text": "Printed menu"
+    },
+    "tabStyle": "Category buttons",
+    "tabStyles": {
+      "pills": "Round",
+      "underline": "Line below",
+      "blocks": "Blocks"
+    },
+    "picks": "Show a row of favourites",
+    "picksHint": "Dishes you marked as Signature, Bestseller, Chef's pick or New, with a photo.",
+    "picksTitle": "Title of that row",
+    "descriptions": "Show dish descriptions",
+    "badges": "Show small labels",
+    "badgesHint": "New, Bestseller, vegetarian and spicy. They always show when a guest opens the dish.",
+    "search": "Show the search box",
+    "font": "Lettering",
+    "fonts": {
+      "modern": "Modern",
+      "simple": "Simple",
+      "friendly": "Friendly",
+      "bold": "Bold",
+      "classic": "Classic",
+      "elegant": "Elegant",
+      "warm": "Warm",
+      "handwritten": "Handwritten"
+    },
+    "urduFont": "Urdu titles",
+    "urduFonts": {
+      "naskh": "Naskh",
+      "nastaliq": "Nastaliq"
+    },
+    "textSize": "Text size on the phone",
+    "textSizeHint": "Bigger is easier for older guests.",
+    "textSizes": {
+      "normal": "Normal",
+      "large": "Large",
+      "larger": "Extra large"
+    },
+    "corners": "Corners",
+    "cornerKinds": {
+      "soft": "Soft",
+      "sharp": "Square",
+      "round": "Round"
+    },
+    "cards": "Dish cards",
+    "cardKinds": {
+      "raised": "Shadow",
+      "outlined": "Outline",
+      "flat": "Soft colour"
+    },
+    "headerTone": "Top bar",
+    "headerTones": {
+      "plain": "Plain",
+      "colour": "In my colour"
+    },
+    "headerShow": "Show in the top bar",
+    "headerShows": {
+      "both": "Logo and name",
+      "logo": "Only logo",
+      "name": "Only name"
+    },
+    "logoShape": "Logo shape",
+    "logoShapes": {
+      "square": "Square",
+      "circle": "Circle",
+      "wide": "Wide"
+    },
+    "logoFirst": "Add your logo in step 2, and you can choose its shape here.",
+    "bannerSize": "Banner size",
+    "bannerSizes": {
+      "slim": "Small",
+      "normal": "Normal",
+      "tall": "Tall"
+    },
+    "pattern": "Banner pattern",
+    "patterns": {
+      "stars": "Stars",
+      "dots": "Dots",
+      "checks": "Checks",
+      "waves": "Waves",
+      "none": "None"
+    },
+    "links": {
+      "website": "Website",
+      "instagram": "Instagram",
+      "facebook": "Facebook page",
+      "tiktok": "TikTok",
+      "whatsapp": "WhatsApp number",
+      "phone": "Phone number"
+    },
+    "linkExample": {
+      "website": "www.yourcafe.com",
+      "instagram": "@yourcafe",
+      "facebook": "yourcafe",
+      "tiktok": "@yourcafe",
+      "whatsapp": "+92 300 1234567",
+      "phone": "042 1234567"
+    },
+    "linkWrong": {
+      "website": "Type your web address, like www.yourcafe.com",
+      "instagram": "Type your Instagram name, like @yourcafe",
+      "facebook": "Paste the link of your Facebook page",
+      "tiktok": "Type your TikTok name, like @yourcafe",
+      "whatsapp": "Start with the country code, like +92",
+      "phone": "Use only numbers"
+    },
+    "linksHint": "Guests see these as buttons at the end of the menu and on their receipt. Empty ones are not shown.",
+    "thanks": "Thank-you words",
+    "thanksHint": "Shown after the bill is paid and on the receipt.",
+    "cardDesign": "Card design",
+    "cardDesignHint": "The code stays black on white, so every phone can read it. Dark uses the most ink.",
+    "cardDesigns": {
+      "classic": "Simple",
+      "colour": "Colour top",
+      "frame": "Frame",
+      "dark": "Dark"
+    },
+    "cardHeadline": "Your line on the card",
+    "kitchenTheme": "Kitchen screen",
+    "kitchenThemes": {
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "kitchenText": "Letters in the kitchen",
+    "kitchenTexts": {
+      "normal": "Normal",
+      "large": "Large",
+      "huge": "Very large"
+    },
+    "kitchenExtra": "No onions",
+    "staffTheme": "Use my look on staff screens too",
+    "staffThemeHint": "Waiter, cashier, kitchen and office get your colours, letters and logo. Off: they keep the standard blue.",
+    "startAgain": "Start again from the standard look",
+    "startAgainHint": "Your words, photo and links stay.",
+    "unsaved": "Not saved yet. Guests still see the old look.",
+    "notValid": "One field needs fixing before you can save.",
+    "allSaved": "Everything is saved.",
+    "save": "Save",
+    "undo": "Undo",
+    "saved": "Saved. Guests see it within 15 seconds.",
+    "seePreview": "Preview",
+    "preview": "Preview",
+    "views": {
+      "guest": "Guest phone",
+      "card": "Table card",
+      "kitchen": "Kitchen"
+    },
+    "viewHints": {
+      "guest": "This is your real menu. Tap around: nothing is ordered.",
+      "sample": "These are example dishes, because you have no menu yet. Your guests never see them.",
+      "card": "Save, then print the cards from Tables. Codes you already printed keep working.",
+      "kitchen": "An example order, as your kitchen will see it."
+    },
+    "dish": {
+      "burger": "Beef burger",
+      "fries": "Golden fries",
+      "wrap": "Chicken wrap",
+      "pasta": "Penne pasta",
+      "lava": "Lava cake",
+      "cheesecake": "Cheesecake",
+      "strawberry": "Strawberry cup"
+    },
+    "dishAbout": {
+      "burger": "Cheddar, tomato, house sauce",
+      "fries": "Crisp, with a dip",
+      "wrap": "Grilled, with garlic mayo",
+      "pasta": "Tomato, garlic, a little chilli",
+      "lava": "Warm chocolate centre",
+      "cheesecake": "Baked, with berries",
+      "strawberry": "Fresh, with cream"
+    },
+    "tab": {
+      "one": "Popular",
+      "two": "Mains",
+      "three": "Drinks"
     }
   }
 }

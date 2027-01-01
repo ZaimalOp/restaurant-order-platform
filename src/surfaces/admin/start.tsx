@@ -6,6 +6,7 @@ import {
   CircleDashed,
   CreditCard,
   ExternalLink,
+  Palette,
   Percent,
   QrCode,
   Rocket,
@@ -28,6 +29,7 @@ type Data = Json<StaffOutput<'setup.status'>>;
 type Step = Data['steps'][number];
 
 const ICONS: Record<Step['key'], LucideIcon> = {
+  look: Palette,
   menu: UtensilsCrossed,
   tables: QrCode,
   taxes: Percent,
@@ -55,6 +57,7 @@ export function StartAdmin() {
   const daysLeft = d.org.daysLeft;
 
   const actions: Record<Step['key'], { href: string; label: string; external?: boolean }[]> = {
+    look: d.canDesign ? [{ href: `/app/${api.org}/admin/branding?back=${api.branch}`, label: t('look.open') }] : [],
     menu: [
       { href: `${base}/admin/import`, label: t('menu.import') },
       { href: `${base}/admin/menu`, label: t('menu.edit') },

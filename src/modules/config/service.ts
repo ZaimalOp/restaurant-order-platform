@@ -8,6 +8,7 @@ import { FLAG_KEYS, type FlagMap } from '@/core/flags';
 import { log } from '@/core/logging';
 import { memo, requireBranch, staffId, type BranchContext, type TenantContext } from '@/core/tenant';
 import { branchConfigSchema, branchFlagsFromConfig, defaultBranchConfig, readBranchConfig, type BranchConfig } from './domain/branchConfig';
+import { designSchema, readDesign, type Design } from './domain/design';
 import * as repo from './repo';
 
 export interface PinnedConfig {
@@ -72,10 +73,32 @@ export async function getOrgConfig(orgId: string): Promise<OrgConfig> {
 }
 
 export async function saveOrgConfig(tx: Tx, ctx: TenantContext, next: OrgConfig): Promise<void> {
-  const before = await repo.readOrgSettings(ctx.orgId, tx);
-  await repo.writeOrgSettings(tx, ctx.orgId, orgConfigSchema.parse(next));
+  await saveOrgPart(tx, ctx, orgConfigSchema.parse(next));
+}
+
+/** The restaurant's own look (D-92), with the standard look wherever nothing valid is stored. */
+export async function getDesign(ctx: TenantContext, conn: Conn = db()): Promise<Design> {
+  return memo(ctx, 'design', async () => {
+    const row = await repo.readOrgSettings(ctx.orgId, conn);
+    const { value, problems } = readDesign((row?.config as { design?: unknown } | undefined)?.design);
+    if (problems.length) log.error('restaurant look has invalid fields; defaults used', { org_id: ctx.orgId, fields: problems.join(',') });
+    return value;
+  });
+}
+
+export async function saveDesign(tx: Tx, ctx: TenantContext, next: unknown): Promise<Design> {
+  const parsed = designSchema.safeParse(next);
+  if (!parsed.success) throw invalid('This look is not valid', { issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+  await saveOrgPart(tx, ctx, { design: parsed.data });
+  return parsed.data;
+}
+
+/** Features and the look share one row: each save replaces only its own part. */
+async function saveOrgPart(tx: Tx, ctx: TenantContext, part: Partial<OrgConfig> & { design?: Design }): Promise<void> {
+  const before = (await repo.readOrgSettings(ctx.orgId, tx))?.config as Record<string, unknown> | undefined;
+  await repo.mergeOrgSettings(tx, ctx.orgId, part);
   ctx.cache.clear();
-  await writeAudit(tx, ctx, { action: 'org_settings.save', entityType: 'org_settings', entityId: ctx.orgId, before: before?.config ?? null, after: next });
+  await writeAudit(tx, ctx, { action: 'org_settings.save', entityType: 'org_settings', entityId: ctx.orgId, before: before ? Object.fromEntries(Object.keys(part).map((k) => [k, before[k] ?? null])) : null, after: part });
 }
 
 // ── Flag sources (registered in src/bootstrap) ──────────────────────────────

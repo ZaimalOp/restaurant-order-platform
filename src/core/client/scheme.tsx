@@ -2,24 +2,19 @@
 
 import { useEffect } from 'react';
 
-import { schemeVars, type Scheme } from './color';
+import { schemeCss, type Scheme } from './color';
 
 /**
- * Puts a restaurant's scheme (D-86) on the whole page while a screen is open: on `<html>`, so sheets and dialogs
- * (drawn at the page root) and the margins on a wide screen match too. Undone when the screen closes.
+ * A restaurant's look for the whole page while a screen is open (D-86, D-92): sheets and dialogs (drawn at the page
+ * root) and the margins on a wide screen match too. It is a style element, so the first paint from the server is
+ * right already. `css` is the rest of the look, built from fixed values by the config module.
  */
-export function usePageScheme(scheme: Scheme | null): void {
-  const key = scheme ? `${scheme.color}|${scheme.accent ?? ''}|${scheme.surface ?? 'light'}` : '';
+export function Look({ scheme, css = '' }: { scheme: Scheme | null; css?: string }) {
+  const dark = scheme?.surface === 'dark';
   useEffect(() => {
-    if (!scheme) return;
-    const { style, className } = schemeVars(scheme);
-    const root = document.documentElement;
-    for (const [k, v] of Object.entries(style)) root.style.setProperty(k, v);
-    if (className) document.body.classList.add(className);
-    return () => {
-      for (const k of Object.keys(style)) root.style.removeProperty(k);
-      if (className) document.body.classList.remove(className);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every part of the scheme
-  }, [key]);
+    if (!dark) return;
+    document.body.classList.add('kds');
+    return () => document.body.classList.remove('kds');
+  }, [dark]);
+  return <style dangerouslySetInnerHTML={{ __html: `${scheme ? schemeCss(scheme) : ''}${css}` }} />;
 }

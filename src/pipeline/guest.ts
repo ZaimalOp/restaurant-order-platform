@@ -7,7 +7,7 @@ import { storage } from '@/core/storage';
 import { regionOf, requireBranch, type BranchContext } from '@/core/tenant';
 import { clock } from '@/core/time';
 import { liveBillOfVisit, getBill, type FullBill, taxRatesByMethod, totalsByMethod } from '@/modules/billing';
-import { getConfig, getConfigVersion, listPaymentMethods, type BranchConfig, type MethodType } from '@/modules/config';
+import { getConfig, getConfigVersion, getDesign, guestDesign, listPaymentMethods, type BranchConfig, type MethodType } from '@/modules/config';
 import { getTable, resolveQr, tableLabels, type TableRow } from '@/modules/floor';
 import { currentMenu, soldOutIds } from '@/modules/menu';
 import { guestMayCancel, ordersOfVisit, visitHasOrders, visitHasOrdersAtTable } from '@/modules/ordering';
@@ -132,7 +132,8 @@ export async function guestState(s: GuestScope) {
   const live = Boolean(s.visit);
   const waiting = s.visit?.status === 'PENDING_APPROVAL';
   const config = visit ? (await getConfigVersion(ctx, visit.configVersion)).config : s.config;
-  const [off, orders, bill, requests] = await Promise.all([
+  const [design, off, orders, bill, requests] = await Promise.all([
+    getDesign(ctx),
     soldOutIds(ctx),
     visit || refused ? ordersOfVisit(ctx, (visit ?? refused)!.id) : Promise.resolve([]),
     visit ? liveBillOfVisit(ctx, visit.id) : Promise.resolve(null),
@@ -174,6 +175,9 @@ export async function guestState(s: GuestScope) {
       accent: s.org.accentColor,
       surface: s.org.surface,
       logo: s.org.logoPath ? storage().publicUrl(`${s.org.logoPath}-320.webp`) : null,
+      // The rest of the look (D-92). A phone that is open already takes a change over with its next poll.
+      design: guestDesign(design),
+      cover: design.banner.kind === 'photo' ? imageUrls(design.banner.photo) : null,
       branch: ctx.branch.name,
       region: regionOf(ctx),
       timezone: ctx.branch.timezone,
@@ -257,7 +261,7 @@ export async function receiptView(orgId: string, branchId: string, billId: strin
   const base = await backgroundContext(orgId, branchId, 'receipt');
   if (!base) throw new AppError('NOT_FOUND', 'Receipt not found');
   const ctx = requireBranch(base);
-  const [bill, org] = await Promise.all([getBill(ctx, billId), findOrg(orgId)]);
+  const [bill, org, design] = await Promise.all([getBill(ctx, billId), findOrg(orgId), getDesign(ctx)]);
   const visit = await getVisit(ctx, bill.sessionId);
   const { config } = await getConfigVersion(ctx, visit.configVersion);
   const label = (await tableLabels(ctx, [visit.tableId])).get(visit.tableId)?.label ?? '';
@@ -267,6 +271,7 @@ export async function receiptView(orgId: string, branchId: string, billId: strin
     accent: org?.accentColor ?? '#ffb224',
     surface: org?.surface ?? 'light',
     logo: org?.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null,
+    design: guestDesign(design),
     branch: ctx.branch.name,
     // The bill's own currency, whatever the restaurant does later.
     region: { ...regionOf(ctx), currency: bill.currency },

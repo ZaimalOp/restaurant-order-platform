@@ -58,9 +58,19 @@ const SURFACES: Record<Exclude<Surface, 'light' | 'dark'>, Record<string, string
 export function schemeVars(s: Scheme): { style: Record<string, string>; className: string } {
   const dark = s.surface === 'dark';
   const style: Record<string, string> = dark ? darkBrand(s.color) : brandVars(s.color);
-  if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) style['--saffron'] = s.accent;
+  if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) {
+    style['--saffron'] = s.accent;
+    // Black or white, whichever reads better: one of them always passes AA.
+    style['--on-saffron'] = contrast(s.accent, '#000000') >= contrast(s.accent, '#ffffff') ? '#000000' : '#ffffff';
+  }
   if (s.surface === 'warm' || s.surface === 'cool') Object.assign(style, SURFACES[s.surface]);
   return { style, className: dark ? 'kds' : '' };
+}
+
+/** The scheme for a whole page: its own tones, and the dark set for the parts that are always dark (the kitchen). */
+export function schemeCss(s: Scheme): string {
+  const lines = (vars: Record<string, string>) => Object.entries(vars).map(([k, v]) => `${k}:${v};`).join('');
+  return `:root{${lines(schemeVars(s).style)}}.kds.kds{${lines(schemeVars({ ...s, surface: 'dark' }).style)}}`;
 }
 
 function darkBrand(hex: string): Record<string, string> {

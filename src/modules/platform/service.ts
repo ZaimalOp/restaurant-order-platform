@@ -110,6 +110,8 @@ export interface NewOrg {
   slug: string;
   name: string;
   brandColor?: string;
+  accentColor?: string;
+  surface?: OrgRow['surface'];
   status?: OrgRow['status'];
   isDemo?: boolean;
   /** Decides the currency (D-89). Pakistan when left out. */
@@ -126,7 +128,7 @@ export async function insertOrg(tx: Tx, input: NewOrg): Promise<OrgRow> {
   try {
     const [org] = await tx
       .insert(organizations)
-      .values({ id: input.id, slug: input.slug, name: input.name, brandColor: input.brandColor, status: input.status ?? 'trial', isDemo: input.isDemo ?? false, country, currency: COUNTRIES[country].currency, trialEndsAt: input.trialEndsAt ?? null })
+      .values({ id: input.id, slug: input.slug, name: input.name, brandColor: input.brandColor, accentColor: input.accentColor, surface: input.surface, status: input.status ?? 'trial', isDemo: input.isDemo ?? false, country, currency: COUNTRIES[country].currency, trialEndsAt: input.trialEndsAt ?? null })
       .returning();
     await tx.insert(orgSubscriptions).values({ orgId: org.id, planId: plan.id, status: org.status, overrides: input.subscriptionOverrides ?? {}, currentPeriodStart: clock.now(), currentPeriodEnd: input.trialEndsAt ?? null });
     return org;

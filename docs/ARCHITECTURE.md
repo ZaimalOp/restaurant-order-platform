@@ -57,6 +57,10 @@ Each branch has versioned, validated settings with defaults. An open table keeps
 
 `organizations.country` and `.currency`, `branches.timezone`. `TenantContext` carries them, so the server formats and counts with `ctx.org.currency` and `ctx.branch.timezone`. In the browser a `RegionProvider` (set by the staff, owner and guest layouts) feeds `useMoney`, `useToday` and `useDates` from `core/region/client`. `formatPaisa` and the date helpers have no default currency or time zone on purpose. To add a country: one line in `src/core/region/index.ts`, its currency in `src/core/money/currencies.ts` if new, and its names in `messages/*/staff.json`; `tests/unit/region.test.ts` checks the rest.
 
+## The restaurant's look (D-92)
+
+`modules/config/domain/design.ts` holds the options, the defaults (the look from before), the ten styles and the functions that turn a look into CSS variables; it is safe in the browser. `links.ts` tidies and builds links. `pipeline/look.ts` saves (colours and logo to `organizations`, the rest to `org_settings.config.design`, in one transaction) and builds the preview. `GuestState.restaurant.design` carries the part a phone needs. `surfaces/guest/look.tsx` puts the variables on the page; staff screens do the same through `shell.tsx` when the restaurant wants its colours there. To add an option: a list and a schema line in `design.ts`, a default that changes nothing, its use on the screen, a choice in `surfaces/admin/design.tsx`, and names in `messages/*/admin.json` under `look`; `tests/unit/design.test.ts` checks that every option has its names and every style is readable.
+
 ## Live updates
 
 Supabase Realtime when configured; otherwise server-sent events from `/api/staff-stream`; otherwise polling every 5 s. Screens show which one they are on.

@@ -15,7 +15,7 @@ import { COUNTRY_CODES } from '@/core/region';
 import { clock } from '@/core/time';
 import { usageSummary } from '@/modules/ai';
 import { aiUsageByOrg, orgHealth, platformDashboard, rateLimitHits } from '@/modules/analytics';
-import { METHOD_TYPES, PRESETS, type PresetKey } from '@/modules/config';
+import { METHOD_TYPES, PRESETS, STYLE_KEYS, type PresetKey } from '@/modules/config';
 import { activeTokens, listTables } from '@/modules/floor';
 import { activeSupportSession, endSupportSession, startSupportSession } from '@/modules/identity';
 import { orgHasOrders } from '@/modules/ordering';
@@ -136,6 +136,7 @@ export const platformOps = {
       slug,
       country,
       timeZone,
+      style: z.enum(STYLE_KEYS).optional(),
       brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       planCode: z.string().max(40),
       trialDays: z.number().int().min(0).max(90),
@@ -148,6 +149,7 @@ export const platformOps = {
     }),
     run: async (a, i, meta) => {
       const { org, branch } = await createRestaurant(a, meta, {
+        style: i.style,
         org: { slug: i.slug, name: i.name, country: i.country, brandColor: i.brandColor, planCode: i.planCode, status: i.trialDays > 0 ? 'trial' : 'active', trialEndsAt: i.trialDays > 0 ? new Date(clock.now().getTime() + i.trialDays * 86_400_000) : null },
         // Phone ordering stays off until the founder presses Go live (step 10).
         branch: { ...i.branch, timeZone: i.timeZone, preset: i.preset, configPatch: { ordering: { qrOrderingEnabled: false }, payments: { methods: i.methods.filter((m) => m === 'cash' || m === 'card_counter').map((type) => ({ type })) } } },
@@ -169,11 +171,12 @@ export const platformOps = {
   'platform.quickTrial': op({
     kind: 'command',
     admin: true,
-    input: z.object({ name, country, timeZone, days: z.number().int().min(1).max(60).default(14) }),
+    input: z.object({ name, country, timeZone, style: z.enum(STYLE_KEYS).optional(), days: z.number().int().min(1).max(60).default(14) }),
     run: async (a, i, meta) => {
       const base = i.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'trial';
       const password = randomToken(9);
       const { org, branch } = await createRestaurant(a, meta, {
+        style: i.style,
         org: { slug: `${base}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`, name: i.name, country: i.country, planCode: 'trial', status: 'trial', trialEndsAt: new Date(clock.now().getTime() + i.days * 86_400_000) },
         branch: { slug: 'main', name: 'Main branch', timeZone: i.timeZone, preset: 'cafe_simple', configPatch: { ordering: { qrOrderingEnabled: false } } },
         owner: { displayName: 'Owner', username: 'owner', password },

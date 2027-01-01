@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, useStaffApi, useStaffCommand, useStaffQuery, type Json } from '@/core/client/api';
 import type { StaffOutput } from '@/core/client/types';
 import { pick } from '@/core/i18n';
+import { TableCard, type CardLook } from './table-card';
 
 type List = Json<StaffOutput<'tables.list'>>;
 type TableRow = List['tables'][number];
@@ -291,7 +292,7 @@ function TableDialog({ table, areas, onClose }: { table: TableRow; areas: Area[]
 }
 
 /** A4 page of table tents: logo, table, QR, short instructions (§11.6). Urdu lines only where the branch's menu speaks Urdu. */
-export function QrSheet({ logo, restaurant, urdu }: { logo: string | null; restaurant: string; urdu: boolean }) {
+export function QrSheet({ look, urdu }: { look: CardLook; urdu: boolean }) {
   const t = useTranslations('admin.sheet');
   const tc = useTranslations('common');
   const errText = useErrorText();
@@ -309,30 +310,9 @@ export function QrSheet({ logo, restaurant, urdu }: { logo: string | null; resta
       </div>
       <div className="qr-sheet" dir="ltr">
         {list.map((x) => (
-          <article key={x.id} className="qr-tent">
-            <header>
-              {logo ? <img src={logo} alt="" /> : null}
-              <p className="qr-name">{restaurant}</p>
-            </header>
+          <TableCard key={x.id} look={look} label={x.label} urdu={urdu}>
             <QrImage text={guestUrl(x.token!)} alt={tc('table', { label: x.label })} className="qr-code" />
-            <p className="qr-table">
-              {t('tableEn')} {x.label} {urdu ? <span lang="ur">{t('tableUr')}</span> : null}
-            </p>
-            <p className="qr-line">{t('scanEn')}</p>
-            {urdu ? (
-              <p className="qr-line" lang="ur" dir="rtl">
-                {t('scanUr')}
-              </p>
-            ) : null}
-            <p className="qr-help">
-              {t('helpEn')}
-              {urdu ? (
-                <span lang="ur" dir="rtl">
-                  {t('helpUr')}
-                </span>
-              ) : null}
-            </p>
-          </article>
+          </TableCard>
         ))}
       </div>
     </div>

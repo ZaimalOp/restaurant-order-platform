@@ -22,6 +22,18 @@
   --lapis: #1f46c7;
   --chilli: #e4472b;
   --night: #071a3a;
+  --on-saffron: #000000;
+
+  /* Lettering and shapes a restaurant can change on its own screens (D-92). */
+  --face-text: 'Inter Variable';
+  --face-display: 'Bricolage Grotesque Variable';
+  --face-urdu-display: 'Noto Naskh Arabic Variable';
+  --r-card: 1.4rem;
+  --r-photo: 1.1rem;
+  --r-banner: 1.75rem;
+  --r-pick: 1.5rem;
+  --r-bar: 1.35rem;
+  --r-pill: 9999px;
   /* Chart series, checked with the palette validator (D-40). */
   --viz-1: #00948a;
   --viz-2: #c2571a;
@@ -98,6 +110,12 @@
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
   --color-saffron: var(--saffron);
+  --color-on-saffron: var(--on-saffron);
+  --color-tint: var(--card-fill, var(--card));
+  --color-tag: var(--tag-fill, rgb(255 255 255 / 0.95));
+  --color-on-tag: var(--tag-ink, #0e2529);
+  --color-badge: var(--tag-fill, var(--brand-soft));
+  --color-on-badge: var(--tag-ink, var(--brand-strong));
   --color-glaze: var(--glaze);
   --color-lapis: var(--lapis);
   --color-chilli: var(--chilli);
@@ -119,8 +137,16 @@
   --shadow-lift-1: var(--lift-1);
   --shadow-lift-2: var(--lift-2);
   --shadow-lift-3: var(--lift-3);
-  --font-sans: 'Inter Variable', 'Noto Naskh Arabic Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', 'Noto Naskh Arabic Variable', system-ui, sans-serif;
+  --shadow-card: var(--card-shadow, var(--lift-1));
+  --shadow-pick: var(--pick-shadow, var(--lift-2));
+  --radius-card: var(--r-card);
+  --radius-photo: var(--r-photo);
+  --radius-banner: var(--r-banner);
+  --radius-pick: var(--r-pick);
+  --radius-bar: var(--r-bar);
+  --radius-pill: var(--r-pill);
+  --font-sans: var(--face-text), 'Noto Naskh Arabic Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--face-display), var(--face-text), var(--face-urdu-display), 'Noto Naskh Arabic Variable', system-ui, sans-serif;
   --font-nastaliq: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic Variable', serif;
 }
 
@@ -133,13 +159,18 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.5;
+    font-variant-numeric: lining-nums;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
   }
   html[lang='ur'] body {
     line-height: 1.75;
+  }
+  /* Some letters are drawn small: bring them up to the size of the others. */
+  html:not([lang='ur']) .font-display {
+    font-size-adjust: var(--face-adjust, none);
   }
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
     outline: 3px solid var(--brand);
@@ -169,7 +200,7 @@
 }
 
 @utility tnum {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 @utility press {
   transition:
@@ -250,6 +281,40 @@
 /* Glazed tile: an eight-point star lattice, drawn once and tinted by whatever is behind it. */
 @utility star-lattice {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.11' stroke-width='1.2'%3E%3Cpath d='M36 12l7 9.500 11.500-1.500-1.500 11.500 9.500 7-9.500 7 1.500 11.500-11.500-1.500-7 9.500-7-9.500-11.500 1.500 1.500-11.500-9.500-7 9.500-7-1.500-11.500 11.500 1.500z'/%3E%3Cpath d='M0 0l18 20M72 0L54 20M0 72l18-20M72 72L54 52'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* The other banner patterns (D-92). Each repeats within 72px, so the slow drift never jumps. */
+@utility pattern-dots {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.2) 2.2px, transparent 2.8px);
+  background-size: 24px 24px;
+}
+@utility pattern-checks {
+  background-image: conic-gradient(rgb(255 255 255 / 0.1) 25%, transparent 0 50%, rgb(255 255 255 / 0.1) 0 75%, transparent 0);
+  background-size: 36px 36px;
+}
+@utility pattern-waves {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='24' viewBox='0 0 72 24'%3E%3Cpath d='M0 12c9-12 27-12 36 0s27 12 36 0' fill='none' stroke='%23fff' stroke-opacity='.2' stroke-width='2'/%3E%3C/svg%3E");
+}
+/* A picture of the app, not the app: nothing in it moves. */
+.still,
+.still * {
+  animation: none !important;
+  transition: none !important;
+}
+/* A bar in the restaurant's colour: everything inside swaps to the colour that reads on it. */
+.bar-brand {
+  --bar: var(--brand);
+  --on-bar: var(--on-brand);
+}
+.bar-brand > :first-child {
+  --brand: var(--on-bar);
+  --on-brand: var(--bar);
+  --brand-strong: var(--on-bar);
+  --ink: var(--on-bar);
+  --muted: var(--on-bar);
+  --card: var(--bar);
+  --line-strong: color-mix(in oklab, var(--on-bar) 55%, var(--bar));
+  background: var(--bar);
+  color: var(--on-bar);
 }
 @utility tile {
   background-color: #064d50;
@@ -853,6 +918,19 @@
   border-radius: 3mm;
   object-fit: cover;
 }
+.qr-tent header img[data-shape='circle'] {
+  border-radius: 50%;
+}
+.qr-tent header img[data-shape='wide'] {
+  width: auto;
+  max-width: 48mm;
+  border-radius: 0;
+  object-fit: contain;
+}
+.qr-headline {
+  font-size: 11pt;
+  font-weight: 600;
+}
 .qr-name {
   font-weight: 700;
   font-size: 13pt;
@@ -881,6 +959,64 @@
 }
 .qr-tent [lang='ur'] {
   font-family: 'Noto Naskh Arabic Variable', serif;
+}
+/* The designs a restaurant can choose (D-92). Every one keeps the code black on white with room around it. */
+.qr-tent:is([data-design='colour'], [data-design='dark'], [data-design='frame']) {
+  position: relative;
+  isolation: isolate;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.qr-tent:is([data-design='colour'], [data-design='dark'], [data-design='frame'])::before {
+  content: '';
+  position: absolute;
+  inset: 3mm;
+  z-index: -1;
+}
+.qr-tent:is([data-design='colour'], [data-design='dark'], [data-design='frame']) .qr-name {
+  font-size: 17pt;
+  line-height: 1.1;
+}
+.qr-tent[data-design='colour']::before {
+  border-radius: 4mm;
+  background: linear-gradient(var(--brand) 62mm, var(--brand-soft) 62mm);
+}
+.qr-tent[data-design='colour'] header {
+  color: var(--on-brand);
+}
+.qr-tent[data-design='colour'] .qr-code {
+  box-sizing: content-box;
+  padding: 3mm;
+  border-radius: 4mm;
+  background: #fff;
+}
+.qr-tent[data-design='frame']::before {
+  border: 1.2mm solid var(--brand);
+  border-radius: 4mm;
+  outline: 0.5mm solid var(--saffron);
+  outline-offset: -2.4mm;
+}
+.qr-tent[data-design='frame'] :is(.qr-name, .qr-table) {
+  color: var(--brand-strong);
+}
+.qr-tent[data-design='dark'] {
+  color: #fff;
+}
+.qr-tent[data-design='dark']::before {
+  border-radius: 4mm;
+  background: #15120e;
+}
+.qr-tent[data-design='dark'] :is(.qr-name, .qr-headline) {
+  color: var(--on-dark, #fff);
+}
+.qr-tent[data-design='dark'] .qr-code {
+  box-sizing: content-box;
+  padding: 3mm;
+  border-radius: 2mm;
+  background: #fff;
+}
+.qr-tent[data-design='dark'] .qr-help {
+  color: #d6d0c6;
 }
 @media print {
   @page {

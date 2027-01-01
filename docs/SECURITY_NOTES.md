@@ -28,7 +28,7 @@
 
 - The database connection is always encrypted unless the database is on the same machine. Supabase signs with its own authority, so the certificate chain is not checked; add its root certificate if that is ever required.
 - Zod on every input. SQL is parameterised; there is no `dangerouslySetInnerHTML` and no `eval`.
-- Content-Security-Policy with a nonce on app pages; only demo panes may be framed, only by us.
+- Content-Security-Policy with a nonce on app pages; only demo panes and the Design page's preview (`/app/<org>/admin/look`, D-92) may be framed, only by us.
 - Uploads: short-lived signed targets, size and type limits, images decoded and re-encoded (location data is dropped). Private files are served through signed links only.
 - CSV export defuses spreadsheet formulas. Redirects after login accept only our own paths.
 - Logs are JSON with identifiers; anything that looks like a secret is redacted. Error reports carry no people and no contents.
@@ -92,3 +92,11 @@ The clock-in screen runs on a logged-in staff device and asks for the person's o
 ## Two-step login for staff (D-83)
 
 The authenticator secret is sealed with the server key on the person's profile; codes are checked server-side with a one-time step (a code cannot be replayed) and rate-limited per user (8 tries in 5 minutes). The `staff_mfa` cookie is HttpOnly, signed with the user's id and an expiry, and cleared at logout. Every staff API request and page checks it. Turning it off needs a current code; a reset by someone else follows the same role rules as resetting a password and is audited.
+
+## The restaurant's own look (D-92)
+
+- Only `org.settings.edit` may read or change it. No free CSS or HTML: every value is a choice from a list, and the page's style sheet is written from our own tables.
+- Typed words are shown as text. Links are stored in a tidy form and built by us; other schemes, addresses with a user name in them and look-alike hosts are refused. They open with `noopener noreferrer`.
+- The cover photo is re-encoded like every menu photo, from that restaurant's own upload folder; a path sent by the browser is ignored.
+- The preview uses no table, no guest session and no guest token, and refuses every command in the browser.
+- A restaurant's own website link is not checked for what it contains: it is their address, shown on their own page.

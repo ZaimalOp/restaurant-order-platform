@@ -1,10 +1,10 @@
 'use client';
 
 import { Brand } from '@/components/brand';
-import { ClipboardList, ConciergeBell, MessageCircleQuestion, ReceiptText, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { ClipboardList, ConciergeBell, Megaphone, MessageCircleQuestion, ReceiptText, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 
 import { buzz, flyTo, Roll, TabGlide } from '@/components/motion';
 
@@ -12,8 +12,9 @@ import { Button, cn, EmptyState } from '@/components/ui';
 import { LanguageToggle } from '@/components/language';
 import { toast } from '@/components/ui/toast';
 import { schemeVars } from '@/core/client/color';
-import { usePageScheme } from '@/core/client/scheme';
+import { Look } from '@/core/client/scheme';
 import { useMoney } from '@/core/region/client';
+import { designCss, own } from '@/modules/config/client';
 import { findItem, type MenuSnapshot } from '@/modules/menu/client';
 import { MenuBrowser, type MenuItemView, type MenuView } from '../menu/browser';
 import { useCart, type CartEntry } from '../menu/cart';
@@ -22,6 +23,7 @@ import { AssistSheet } from './assist';
 import { useGuestMenu, useGuestState, type Menu, type State } from './api';
 import { CartSheet } from './cart-sheet';
 import { JoinTable } from './join';
+import { Logo, RestaurantLinks } from './look';
 import { OrdersView } from './orders';
 import { housePicks, Picks, Placed, Welcome } from './welcome';
 
@@ -31,10 +33,24 @@ const BillView = dynamic(() => import('./bill').then((m) => m.BillView));
 
 type Tab = 'menu' | 'orders' | 'bill';
 
-export function GuestApp({ token, initialState, initialMenu, product, frame }: { token: string; initialState: State; initialMenu: Menu | null; product: string; frame?: boolean }) {
+/** How tall something really is: the header changes with the logo, the text size and the offline line. */
+function useHeight(ref: RefObject<HTMLElement | null>, first: number): number {
+  const [height, setHeight] = useState(first);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeight(Math.floor(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return height;
+}
+
+export function GuestApp({ token, initialState, initialMenu, product, frame, onLanguage }: { token: string; initialState: State; initialMenu: Menu | null; product: string; frame?: boolean; /** Instead of changing this browser's language. */ onLanguage?: () => void }) {
   const money = useMoney();
   const t = useTranslations('guest');
   const tc = useTranslations('common');
+  const locale = useLocale();
   const { state, refresh, offline } = useGuestState(token, initialState);
   const menu = useGuestMenu(token, initialMenu, state.menuVersionId);
   const cart = useCart(`cart:${token}`);
@@ -48,14 +64,16 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
   const [placed, setPlaced] = useState<number | null>(null);
   const cartBar = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const headerHeight = useHeight(header, 61);
 
   const soldOut = useMemo(() => new Set(state.soldOut), [state.soldOut]);
   const { restaurant } = state;
+  const { design } = restaurant;
   const scheme = useMemo(
     () => schemeVars({ color: restaurant.color, accent: restaurant.accent, surface: restaurant.surface }),
     [restaurant.color, restaurant.accent, restaurant.surface],
   );
-  usePageScheme({ color: restaurant.color, accent: restaurant.accent, surface: restaurant.surface });
   const openOrders = state.orders.filter((o) => !['SERVED', 'CANCELLED', 'REJECTED'].includes(o.status)).length;
   const picks = useMemo(() => (menu ? housePicks((menu.menu as unknown as MenuView).items, soldOut) : []), [menu, soldOut]);
   const canOrder = state.ordering.allowed;
@@ -75,14 +93,15 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
 
   return (
     <div style={scheme.style as CSSProperties} className={cn('mx-auto min-h-dvh max-w-3xl bg-paper text-ink', scheme.className, frame && 'max-w-none')}>
-      <header className="sticky top-0 z-30 bg-card/90 shadow-lift-1 backdrop-blur-lg">
+      <Look scheme={{ color: restaurant.color, accent: restaurant.accent, surface: restaurant.surface }} css={designCss(design)} />
+      <header ref={header} className={cn('sticky top-0 z-30 shadow-lift-1', design.header.tone === 'colour' ? 'bar-brand' : 'bg-card/90 backdrop-blur-lg')}>
         <div className="flex items-center gap-2.5 px-4 py-2">
-          {state.restaurant.logo ? <img src={state.restaurant.logo} alt="" className="enter-pop size-10 shrink-0 rounded-xl object-cover" /> : null}
+          {restaurant.logo && design.header.show !== 'name' ? <Logo src={restaurant.logo} shape={design.header.logo} className="enter-pop" /> : null}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">{state.restaurant.name}</p>
+            <p dir="auto" lang={/[\u0600-\u06ff]/.test(restaurant.name) ? 'ur' : 'en'} className={cn('line-clamp-2 w-fit max-w-full font-display text-lg leading-[1.15] font-extrabold tracking-tight wrap-break-word max-[359px]:text-[0.9rem]', restaurant.logo && design.header.show === 'logo' && 'sr-only')}>{restaurant.name}</p>
             <p className="truncate text-sm text-muted">{state.takeaway ? t('takeawayHeader') : tc('table', { label: state.table })}</p>
           </div>
-          {state.restaurant.languages.length > 1 ? <LanguageToggle className="min-h-10 px-2.5 text-sm" /> : null}
+          {state.restaurant.languages.length > 1 ? <LanguageToggle onSwitch={onLanguage} className="min-h-10 px-2.5 text-sm" /> : null}
           {state.service.enabled ? (
             <Button size="sm" icon={ConciergeBell} onClick={() => setAssistOpen(true)} className={cn('min-h-11 bg-brand px-3 text-sm text-on-brand', waiting && 'halo overflow-visible after:hidden [&_svg]:origin-top [&_svg]:animate-[ring-bell_2.6s_var(--ease-in-out)_infinite]')}>
               <span className="max-w-[5.5rem] truncate">{waiting ? (waiting.status === 'acknowledged' ? t('onTheWay') : t('notifiedShort')) : t('callWaiter')}</span>
@@ -100,8 +119,14 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
       {tab === 'menu' ? (
         <main key="menu" className="enter">
           {state.ordering.reason ? (
-            <p role="status" className="mx-4 mt-3 rounded-xl bg-s-hold-soft px-4 py-3 text-[15px] font-medium text-s-hold">
+            <p role="status" className="mx-4 mt-3 rounded-xl bg-s-hold-soft px-4 py-3 text-[0.9375rem] font-medium text-s-hold">
               {t.has(`closed.${state.ordering.reason}`) ? t(`closed.${state.ordering.reason}`) : t('closed.paused')}
+            </p>
+          ) : null}
+          {design.notice && own(design.notice, locale, '') ? (
+            <p role="note" className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl bg-brand-soft px-4 py-3 font-semibold text-brand-strong">
+              <Megaphone className="mt-0.5 size-5 shrink-0" aria-hidden />
+              <span dir="auto">{own(design.notice, locale, '')}</span>
             </p>
           ) : null}
           <JoinTable token={token} state={state} refresh={refresh} className="mx-4 mt-3" />
@@ -111,10 +136,12 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
             <MenuBrowser
               intro={
                 <>
-                  <Welcome state={state} picks={picks} />
-                  {picks.length > 1 ? (
+                  <Welcome restaurant={restaurant} picks={picks} />
+                  {design.menu.picks && picks.length > 1 ? (
                     <Picks
                       items={picks}
+                      title={own(design.menu.picksTitle, locale, t('picks'))}
+                      badges={design.menu.badges}
                       onPick={(i) => {
                         setEditing(null);
                         setItem(i);
@@ -126,7 +153,8 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
               menu={menu.menu as unknown as MenuView}
               soldOut={soldOut}
               timeZone={state.restaurant.timezone}
-              stickyTop={61}
+              stickyTop={headerHeight}
+              look={design.menu}
               onPick={(i) => {
                 setEditing(null);
                 setItem(i);
@@ -142,6 +170,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
         </div>
       ) : null}
 
+      {tab === 'menu' ? <RestaurantLinks links={design.links} className="pt-8" /> : null}
       {state.restaurant.poweredBy ? (
         <p className="flex items-center justify-center gap-2 pt-6 pb-36 text-sm text-muted">
           <Brand kind="mark" height={18} decorative />
@@ -155,7 +184,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
       <div className={cn('fixed inset-x-0 bottom-0 z-30 mx-auto max-w-3xl', frame && 'max-w-none')}>
         <div className="flex items-end justify-between gap-3 px-4 pb-3">
           {tab === 'menu' && cart.count > 0 ? (
-            <button ref={cartBar} type="button" onClick={() => setCartOpen(true)} className="cart-in press glint flex min-h-15 flex-1 items-center gap-3 rounded-[1.35rem] bg-brand px-4 text-on-brand shadow-[var(--sheen),0_16px_34px_-10px_color-mix(in_oklab,var(--brand)_80%,black)]">
+            <button ref={cartBar} type="button" onClick={() => setCartOpen(true)} className="cart-in press glint flex min-h-15 flex-1 items-center gap-3 rounded-bar bg-brand px-4 text-on-brand shadow-[var(--sheen),0_16px_34px_-10px_color-mix(in_oklab,var(--brand)_80%,black)]">
               <span key={cart.count} className="swap relative grid size-10 place-items-center rounded-xl bg-black/20" aria-hidden>
                 <ShoppingBag className="size-6" />
                 <span className="absolute -end-1.5 -top-1.5 min-w-5.5 rounded-full bg-white px-1 text-center text-sm leading-5.5 font-extrabold text-[#0e2529] tnum">{cart.count}</span>
@@ -177,7 +206,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
                 setChatOpen(true);
               }}
               aria-label={t('ai.open')}
-              className={cn('cart-in press flex min-h-15 items-center gap-2 rounded-[1.35rem] border border-line bg-card px-4 font-semibold text-brand-strong shadow-lift-3', cart.count > 0 && 'px-4')}
+              className={cn('cart-in press flex min-h-15 items-center gap-2 rounded-bar border border-line bg-card px-4 font-semibold text-brand-strong shadow-lift-3', cart.count > 0 && 'px-4')}
             >
               <MessageCircleQuestion className="bob size-6" aria-hidden />
               {cart.count > 0 ? null : <span>{t('ai.open')}</span>}
@@ -260,7 +289,7 @@ export function GuestApp({ token, initialState, initialMenu, product, frame }: {
           }}
         />
       ) : null}
-      {placed !== null ? <Placed number={placed} onDone={donePlaced} /> : null}
+      {placed !== null ? <Placed number={placed} pattern={design.banner.pattern} onDone={donePlaced} /> : null}
       <AssistSheet token={token} open={assistOpen} onOpenChange={setAssistOpen} state={state} refresh={refresh} />
       {chatEver && menu ? (
         <ChatSheet token={token} open={chatOpen} onOpenChange={setChatOpen} state={state} menu={menu.menu as unknown as MenuView} onOpenItem={openItem} onAddLines={(lines) => lines.forEach((l) => cart.add(l, state.ordering.maxQty))} onCallWaiter={() => void refresh()} />
@@ -277,7 +306,7 @@ function TabButton({ icon: Icon, label, active, count, dot, onClick }: { icon: t
           <Icon className="size-6" aria-hidden />
         </span>
         {count ? (
-          <span key={count} className="swap absolute -end-2.5 -top-1.5 min-w-5 rounded-full bg-s-new px-1 text-center text-xs leading-5 text-white tnum">
+          <span key={count} className="swap absolute -end-2.5 -top-1.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 text-on-brand tnum">
             {count}
           </span>
         ) : null}

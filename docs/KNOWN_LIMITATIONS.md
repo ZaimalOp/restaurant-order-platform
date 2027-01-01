@@ -39,3 +39,17 @@
 - **Tax and payment:** one tax profile with free rates works anywhere, but there is no link to any country's fiscal system (Saudi ZATCA, Quebec sales recording and others), and no online card payment outside the Pakistani wallets.
 - Founder totals of AI use are counted by Pakistan's day.
 - An invitation link for a trial cannot be taken back before its 14 days end.
+
+## The restaurant's own look (D-92; 2027-01-01)
+
+- One look per restaurant, not per branch. Only the newest version is kept: Undo works until Save, after that the audit log shows what it was, but there is no button to go back.
+- Ten styles, eight letterings in English, two in Urdu. No uploading of an own font, no free placing of blocks, no own CSS.
+- Dark and light follow the restaurant's background tone, not the guest's phone.
+- Guests who have the page open see a new look within 15 seconds; printed table cards must be printed again.
+- Emails, CSV files, the founder console and the public website keep the product's look. The receipt takes colours, letters and the thank-you line.
+- The preview was compared with the real guest page on a laptop at phone sizes, not on real phones.
+- On a 320 px wide phone a long word in the restaurant's name can break in two.
+
+## Seen twice, cause unknown (2027-01-01)
+
+- In two browser test runs the guest's page stopped answering a few seconds after an order. About 60 repeats did not bring it back. Both times the laptop was short of memory, but that is not proof. If a real phone ever freezes after ordering: reload the page, the order is safe on the server, and note the phone's model and browser.

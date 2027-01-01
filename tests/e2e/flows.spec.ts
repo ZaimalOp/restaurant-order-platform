@@ -574,6 +574,24 @@ test('an invited restaurant signs itself up, goes live and takes its first order
   await expect(p.getByRole('heading', { name: 'Getting started: E2E Chai Adda' })).toBeVisible();
   await expect(p.getByText('3 tables ready.')).toBeVisible();
 
+  // First the look (D-92): one tap on a style, their own words, and the preview follows before anything is saved.
+  await p.getByRole('link', { name: 'Choose my look' }).click();
+  const preview = p.frameLocator('iframe');
+  await expect(preview.getByText('Classic beef burger').first()).toBeVisible();
+  await expect(p.getByText('These are example dishes')).toBeVisible();
+  const coffee = 'rgb(111, 68, 39)';
+  const bar = preview.getByRole('button', { name: 'Call waiter' });
+  await expect(bar).not.toHaveCSS('background-color', coffee);
+  await p.getByRole('button', { name: 'Coffee house' }).click();
+  await p.getByLabel('Big line (English)').fill('Chai first, questions later');
+  await expect(preview.getByText('Chai first, questions later')).toBeVisible();
+  await expect(bar).toHaveCSS('background-color', coffee);
+  await expect(p.getByText('Not saved yet')).toBeVisible();
+  await p.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(p.getByText('Everything is saved.')).toBeVisible();
+  await p.getByRole('link', { name: 'Back to Getting started' }).click();
+  await expect(p.getByText('Your own look is set.')).toBeVisible();
+
   // The owner adds one dish and publishes (the screens for this are covered elsewhere).
   const [, org, branch] = /\/app\/([^/]+)\/([^/]+)\//.exec(p.url())!;
   const api = (op: string, data: unknown) =>
@@ -592,10 +610,14 @@ test('an invited restaurant signs itself up, goes live and takes its first order
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const g = await phone.newPage();
   await g.goto(href!);
+  await expect(g.getByText('Chai first, questions later')).toBeVisible();
+  await expect(g.getByRole('button', { name: 'Call waiter' })).toHaveCSS('background-color', coffee);
   await addItem(g, 'E2E Doodh Patti');
   await g.getByRole('button', { name: /View cart/ }).click();
   await g.getByRole('button', { name: 'Place order' }).click();
   await expect(g.getByText(/Order \d+ (received|sent)|waiting/i).first()).toBeVisible();
+  // From now on the phone looks every 4 s, not every 15 s: the waiter's yes must not take a quarter of a minute to show.
+  for (let i = 0; i < 2; i++) await g.waitForRequest(/\/state$/, { timeout: 6000 });
   await p.reload();
   await expect(p.getByText('Your first order came through.')).toBeVisible();
   await expect(p.getByText('4 of 4 needed steps done')).toBeVisible();

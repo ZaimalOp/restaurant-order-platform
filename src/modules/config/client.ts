@@ -16,3 +16,5 @@ export {
   type PresetKey,
   type RequestType,
 } from './domain/branchConfig';
+export * from './domain/design';
+export { cleanLink, LINK_KINDS, linkHref, type LinkKind } from './domain/links';

@@ -24,6 +24,7 @@ async function parse<T>(res: Response): Promise<T> {
 }
 
 export async function guestCommand<T>(token: string, op: string, input: unknown = {}): Promise<T> {
+  if (token === PREVIEW_TOKEN) throw new GuestError('PREVIEW');
   let res: Response;
   try {
     res = await fetch(`/api/guest/${token}/${op}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
@@ -33,6 +34,9 @@ export async function guestCommand<T>(token: string, op: string, input: unknown 
   return parse<T>(res);
 }
 
+/** The Design page's preview of this app (D-92): nothing is asked from the server and nothing can be sent. */
+export const PREVIEW_TOKEN = 'look-preview';
+
 const ACTIVE = new Set(['PENDING_APPROVAL', 'SUBMITTED', 'ACCEPTED', 'PREPARING', 'READY', 'PICKED_UP']);
 
 /** Every 4 s while something is happening, every 15 s otherwise, paused while hidden, with ETags (§3.8). */
@@ -41,8 +45,12 @@ export function useGuestState(token: string, initial: State) {
   const [offline, setOffline] = useState(false);
   const etag = useRef<string | null>(null);
   const latest = useRef(initial);
+  /** Starts the wait for the next look again. */
+  const again = useRef(() => {});
+  const preview = token === PREVIEW_TOKEN;
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
+    if (preview) return;
     try {
       const res = await fetch(`/api/guest/${token}/state`, { headers: etag.current ? { 'if-none-match': etag.current } : {}, cache: 'no-store' });
       setOffline(false);
@@ -54,20 +62,26 @@ export function useGuestState(token: string, initial: State) {
     } catch (e) {
       if (!(e instanceof GuestError)) setOffline(true);
     }
-  }, [token]);
+  }, [token, preview]);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
+    if (preview) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const busy = () => {
       const s = latest.current;
       return s.orders.some((o) => ACTIVE.has(o.status)) || s.service.requests.some((r) => r.status === 'open' || r.status === 'acknowledged') || (s.bill !== null && s.bill.status !== 'PAID') || s.visit?.status === 'BILL_REQUESTED';
     };
-    const loop = async () => {
-      if (stopped) return;
-      if (document.visibilityState === 'visible') await refresh();
+    const next = () => {
+      clearTimeout(timer);
       if (!stopped) timer = setTimeout(loop, busy() ? 4000 : 15_000);
     };
+    const loop = async () => {
+      if (stopped) return;
+      if (document.visibilityState === 'visible') await load();
+      next();
+    };
+    again.current = next;
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       clearTimeout(timer);
@@ -83,9 +97,15 @@ export function useGuestState(token: string, initial: State) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [refresh]);
+  }, [load, preview]);
 
-  return { state, refresh, offline };
+  // After an order or a call something is happening: the quiet 15 s wait that was running must not delay the answer.
+  const refresh = useCallback(async () => {
+    await load();
+    again.current();
+  }, [load]);
+
+  return { state: preview ? initial : state, refresh, offline };
 }
 
 /** The menu changes only when the restaurant publishes; then it is fetched again. */

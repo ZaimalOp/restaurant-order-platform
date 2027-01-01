@@ -120,7 +120,7 @@ export function ChatSheet({
         <p className="enter-pop origin-top-left rounded-2xl rounded-ss-sm bg-sunk px-4 py-3">{locale === 'ur' ? state.ai.welcomeUr : state.ai.welcomeEn}</p>
         <div className="my-3 flex flex-wrap gap-2">
           {chips.map((c) => (
-            <button key={c} type="button" onClick={() => chip(c)} className="enter-pop press min-h-11 rounded-full border border-line-strong bg-card px-4 text-[15px] font-semibold shadow-lift-1">
+            <button key={c} type="button" onClick={() => chip(c)} className="enter-pop press min-h-11 rounded-full border border-line-strong bg-card px-4 text-[0.9375rem] font-semibold shadow-lift-1">
               {t(`chip.${c}`, { amount: budget })}
             </button>
           ))}

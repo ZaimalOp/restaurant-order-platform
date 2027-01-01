@@ -10,7 +10,8 @@ import { toast } from '@/components/ui/toast';
 import type { RoleKey } from '@/core/auth/permissions';
 import { useErrorText } from '@/core/client/api';
 import { COUNTRIES, HOME } from '@/core/region';
-import { PRESETS, type PresetKey } from '@/modules/config/client';
+import { PRESETS, type PresetKey, type StyleKey } from '@/modules/config/client';
+import { FirstStyle } from '../admin/mini-phone';
 import { guestUrl, QrImage } from '../admin/tables';
 import { usePlatformCommand, usePlatformQuery } from './api';
 import { priceText } from './pages';
@@ -36,7 +37,9 @@ export function Wizard() {
     name: '',
     slug: '',
     place: { country: HOME.country, timeZone: HOME.timeZone } as Place,
-    brandColor: '#0b6e6e',
+    style: null as StyleKey | null,
+    ownColour: false,
+    brandColor: '#1766d6',
     planCode: '',
     trialDays: 14,
     branchName: '',
@@ -73,7 +76,8 @@ export function Wizard() {
         name: f.name.trim(),
         slug: f.slug,
         ...f.place,
-        brandColor: f.brandColor,
+        ...(f.style ? { style: f.style } : {}),
+        ...(f.ownColour ? { brandColor: f.brandColor } : {}),
         planCode,
         trialDays: f.trialDays,
         branch: { name: f.branchName.trim(), slug: f.branchSlug, address: f.address.trim() || null, phone: f.phone.trim() || null },
@@ -116,7 +120,13 @@ export function Wizard() {
             <TextField label={t('name')} value={f.name} maxLength={120} onChange={(e) => setF({ ...f, name: e.target.value, slug: !f.slug || f.slug === slugify(f.name) ? slugify(e.target.value) : f.slug })} />
             <TextField label={t('code')} hint={t('codeHint')} dir="ltr" value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} />
             <PlaceFields value={f.place} onChange={(place) => setF({ ...f, place })} />
-            <Field label={t('colour')}>{(p) => <input {...p} type="color" value={f.brandColor} onChange={(e) => setF({ ...f, brandColor: e.target.value })} className="h-11 w-20 rounded-lg border border-line-strong bg-card p-1" />}</Field>
+            <div className="space-y-3 sm:col-span-2">
+              <FirstStyle name={f.name} place={f.place} value={f.style} color={f.ownColour ? f.brandColor : null} onPick={(style) => setF({ ...f, style })} />
+              <Toggle label={t('ownColour')} checked={f.ownColour} onChange={(ownColour) => setF({ ...f, ownColour })} />
+              {f.ownColour ? (
+                <Field label={t('colour')}>{(p) => <input {...p} type="color" value={f.brandColor} onChange={(e) => setF({ ...f, brandColor: e.target.value })} className="h-11 w-20 rounded-lg border border-line-strong bg-card p-1" />}</Field>
+              ) : null}
+            </div>
           </div>
         ) : null}
         {key === 'plan' ? (

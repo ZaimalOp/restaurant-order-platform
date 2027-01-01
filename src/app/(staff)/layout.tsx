@@ -1,4 +1,4 @@
-import '@fontsource-variable/bricolage-grotesque/wght.css';
+import '../_lib/restaurant-fonts.css';
 
 import type { Metadata, Viewport } from 'next';
 import { getLocale } from 'next-intl/server';

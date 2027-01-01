@@ -13,8 +13,10 @@ export function proxy(req: NextRequest): NextResponse {
   const supabaseHost = supabase ? new URL(supabase).host : null;
   const isStatic = STATIC_PAGES.test(path);
   const nonce = isStatic ? null : btoa(crypto.randomUUID());
-  // Only the demo console may frame pages, and only its own panes.
-  const framable = path.startsWith('/demo/pane/');
+  // Only our own pages may frame pages: the demo console its panes, the Design page its preview (D-92).
+  const framable = path.startsWith('/demo/pane/') || /^\/app\/[^/]+\/admin\/look$/.test(path);
+  // A page reached by a link keeps the rules of the page the visit began on, so every office page may hold the preview.
+  const frames = path.startsWith('/demo') || path.startsWith('/app/');
 
   const csp = [
     "default-src 'self'",
@@ -28,7 +30,7 @@ export function proxy(req: NextRequest): NextResponse {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    `frame-src ${path.startsWith('/demo') ? "'self'" : "'none'"}`,
+    `frame-src ${frames ? "'self'" : "'none'"}`,
     `frame-ancestors ${framable ? "'self'" : "'none'"}`,
   ].join('; ');
 

@@ -18,7 +18,7 @@
 7. Owner rates the visit 2 stars: the waiter app shows "Check on this table". Then show the Google review link (offered to everyone).
 8. Open the takeaway link (Tables → Takeaway) on the phone: name, pickup time, the kitchen sees "Takeaway · name · time".
 9. Press **Simulate a busy evening**, then show Reports → Insights (stars and dogs, food cost, the WhatsApp summary) and the Stock page (Zinger's cost, mango pulp running low).
-10. Branding (owner login → Restaurant → Brand and colours): "Match my logo", pick a background tone, watch the live preview change. Mention staff screens can follow.
+10. Design (owner login → Restaurant → Design): ask "what kind of place are you?", tap that style and watch the phone change, then "Match my logo" and type their own greeting. Show a table card and the kitchen in the same look. **Press Undo, not Save**, so the demo keeps its look.
 11. Closer: `/platform/trial`. Their café's name, photos of their menu, and they scan their own café. Or send them an invitation: founder console, Restaurants, **Invite to a trial**, their email, then copy the link or send it on WhatsApp (14-day trial). Nobody can start a trial without your link (D-88).
 
 Slides for this story: the "QRServing pitch" deck (claude.ai artifact, December 2026), slide 13 is this run order.

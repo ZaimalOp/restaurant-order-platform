@@ -27,7 +27,8 @@ import { Button, cn, EmptyState, ErrorNote, Pill, SkeletonList } from '@/compone
 import { LanguageToggle } from '@/components/language';
 import { ApiError, useErrorText, useQueuedCount, useStaffApi, useStaffCommand, useStaffQuery } from '@/core/client/api';
 import { useLink } from '@/core/client/realtime';
-import { usePageScheme } from '@/core/client/scheme';
+import { Look } from '@/core/client/scheme';
+import { designCss, kitchenCss } from '@/modules/config/client';
 import { ClockButton } from './clock-button';
 import { TwoStepButton } from './two-step';
 import { useLogout } from './logout';
@@ -107,16 +108,20 @@ const SCREENS: { key: Exclude<Screen, 'reports' | 'clock'>; icon: LucideIcon; ne
   { key: 'safety', icon: ShieldCheck, need: 'kitchen.update' },
 ];
 
+/** How this restaurant wants its kitchen screen (D-92): dark unless it chose light. */
+export function useKitchenDark(): boolean {
+  const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
+  return me.data?.kitchen.theme !== 'light';
+}
+
 /** Navigation shows only screens this person may use. Inside a demo pane the chrome is hidden. */
 export function StaffShell({
   screen,
   need,
-  dark,
   children,
 }: {
   screen: Screen;
   need: string;
-  dark?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('staff');
@@ -131,7 +136,15 @@ export function StaffShell({
   const api = useStaffApi();
   const path = usePathname();
   const me = useStaffQuery('me.branch', undefined, { staleTime: 60_000 });
-  usePageScheme(me.data?.brand ?? null);
+  const brand = me.data?.brand;
+  const kitchen = screen === 'kitchen' ? me.data?.kitchen : undefined;
+  const dark = screen === 'kitchen' && kitchen?.theme !== 'light';
+  const look = (
+    <Look
+      scheme={brand ? { ...brand.scheme, surface: kitchen && !dark && brand.scheme.surface === 'dark' ? 'light' : brand.scheme.surface } : null}
+      css={`${brand ? designCss(brand.look, true) : ''}${kitchen ? kitchenCss(kitchen) : ''}`}
+    />
+  );
   const org = useStaffQuery('me.org', undefined, { staleTime: 300_000, enabled: !api.pane });
   const [open, setOpen] = useState(false);
   const nav = useRef<HTMLElement>(null);
@@ -161,6 +174,7 @@ export function StaffShell({
 
   return (
     <div className={cn('flex min-h-dvh flex-col bg-paper text-ink', dark && 'kds')}>
+      {look}
       {me.data.support ? (
         <div className="bg-s-hold px-4 py-1.5 text-center text-sm font-semibold text-white">{t('support')}</div>
       ) : null}
@@ -172,8 +186,9 @@ export function StaffShell({
       {api.pane ? null : (
         <header className="no-print sticky top-0 z-30 border-b border-line bg-card/92 shadow-lift-1 backdrop-blur-lg">
           <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
+            {brand?.logo ? <img src={brand.logo} alt="" className="size-10 shrink-0 rounded-xl object-cover" /> : null}
             <div className="min-w-0 flex-1 xl:flex-none">
-              <p className="truncate font-display text-lg leading-tight font-extrabold tracking-tight">
+              <p dir="auto" className="w-fit max-w-full truncate font-display text-lg leading-tight font-extrabold tracking-tight">
                 {me.data.org.name}
               </p>
               <BranchSwitcher

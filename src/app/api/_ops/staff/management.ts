@@ -12,6 +12,7 @@ import { storage } from '@/core/storage';
 import { logoColors, publishMenuImage, storePrivateImage } from '@/core/storage/images';
 import {
   branchConfigSchema,
+  designSchema,
   getConfig,
   getOrgConfig,
   listPaymentMethods,
@@ -83,10 +84,10 @@ import {
   priceIn,
   setupFor,
   updateBranch,
-  updateBranding,
 } from '@/modules/platform';
 import { paymentProvider, paymentProviders } from '@/modules/payments';
 import { imageUrls } from '@/pipeline/guest';
+import { lookOf, saveLook } from '@/pipeline/look';
 import {
   applyPreset,
   createBranch,
@@ -149,7 +150,7 @@ export const managementOps = {
     permission: 'menu.edit',
     input: z.object({
       contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/avif', 'application/pdf']),
-      purpose: z.enum(['menu', 'import', 'payment_qr', 'logo', 'receipt']),
+      purpose: z.enum(['menu', 'import', 'payment_qr', 'logo', 'cover', 'receipt']),
     }),
     run: async (ctx, i) =>
       storage().createUpload(`org/${ctx.orgId}/uploads/${i.purpose}/${randomToken(14)}`, i.contentType),
@@ -795,22 +796,13 @@ export const managementOps = {
       staffTheme: z.boolean().optional(),
       rawLogoPath: z.string().max(300).nullish(),
       defaultLocale: z.enum(['en', 'ur']).optional(),
+      design: designSchema.optional(),
+      rawPhotoPath: z.string().max(300).nullish(),
     }),
-    run: async (ctx, i) => {
-      const logoPath = i.rawLogoPath ? await publishMenuImage(ctx.orgId, i.rawLogoPath) : undefined;
-      await withTx((tx) =>
-        updateBranding(tx, ctx, {
-          name: i.name,
-          brandColor: i.brandColor,
-          accentColor: i.accentColor,
-          surface: i.surface,
-          staffTheme: i.staffTheme,
-          defaultLocale: i.defaultLocale,
-          ...(logoPath ? { logoPath } : {}),
-        }),
-      );
-    },
+    run: (ctx, i) => saveLook(ctx, i),
   }),
+  /** The rest of the look (D-92): lettering, shapes, the menu's layout, own words, table cards, kitchen. */
+  'org.look': orgOp({ kind: 'query', permission: 'org.settings.edit', input: none, run: (ctx) => lookOf(ctx) }),
   /** Colours read from the restaurant's logo (D-86): the two strongest, to start the brand scheme from. */
   'org.logoColors': orgOp({
     kind: 'command',

@@ -14,7 +14,8 @@ import { flagsFor, isEnabled } from '@/core/flags';
 import { rateLimit } from '@/core/ratelimit';
 import { writeAudit } from '@/core/audit';
 import { signal } from '@/core/realtime';
-import { getConfig, METHOD_TYPES, REQUEST_TYPES } from '@/modules/config';
+import { storage } from '@/core/storage';
+import { getConfig, getDesign, METHOD_TYPES, REQUEST_TYPES } from '@/modules/config';
 import { accessIn, checkPin, checkTwoStep, hasPin, setOwnPin, startTwoStep, turnOffTwoStep, twoStepOn } from '@/modules/identity';
 import { countPrint } from '@/modules/kitchen';
 import { currentMenu, setAvailability, soldOutIds } from '@/modules/menu';
@@ -63,7 +64,7 @@ export const operationOps = {
     permission: null,
     input: none,
     run: async (ctx) => {
-      const [flags, { config }, org] = await Promise.all([flagsFor(ctx), getConfig(ctx), findOrg(ctx.orgId)]);
+      const [flags, { config }, org, design] = await Promise.all([flagsFor(ctx), getConfig(ctx), findOrg(ctx.orgId), getDesign(ctx)]);
       return {
         org: { id: ctx.org.id, slug: ctx.org.slug, name: ctx.org.name, status: ctx.org.status, isDemo: ctx.org.isDemo },
         branch: { id: ctx.branch.id, slug: ctx.branch.slug, name: ctx.branch.name, timezone: ctx.branch.timezone, qrOrderingPaused: ctx.branch.qrOrderingPaused },
@@ -73,7 +74,11 @@ export const operationOps = {
         support: Boolean(ctx.supportSessionId),
         autoLockMinutes: config.security.autoLockMinutes,
         // The restaurant's colours on staff screens, when it chose that (D-86).
-        brand: org?.staffTheme ? { color: org.brandColor, accent: org.accentColor, surface: org.surface } : null,
+        brand: org?.staffTheme
+          ? { scheme: { color: org.brandColor, accent: org.accentColor, surface: org.surface }, look: { font: design.font, urduFont: design.urduFont, corners: design.corners, textSize: design.textSize, cards: design.cards }, logo: org.logoPath ? storage().publicUrl(`${org.logoPath}-320.webp`) : null }
+          : null,
+        // How the kitchen wants its own screen (D-92), whatever the colours are.
+        kitchen: design.kitchen,
         // Screens a branch switches on in Settings (D-78).
         features: { safety: config.foodSafety.enabled },
         hasPin: await hasPin(ctx),

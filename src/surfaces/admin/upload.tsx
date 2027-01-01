@@ -24,7 +24,7 @@ export function useUpload(purpose: Start['purpose']) {
   };
 }
 
-export function UploadButton({ purpose, label, accept = 'image/jpeg,image/png,image/webp,image/heic,image/avif', onUploaded, multiple }: { purpose: Start['purpose']; label: string; accept?: string; multiple?: boolean; onUploaded: (paths: string[]) => void | Promise<void> }) {
+export function UploadButton({ purpose, label, accept = 'image/jpeg,image/png,image/webp,image/heic,image/avif', onUploaded, multiple }: { purpose: Start['purpose']; label: string; accept?: string; multiple?: boolean; onUploaded: (paths: string[], files: File[]) => void | Promise<void> }) {
   const t = useTranslations('common');
   const errText = useErrorText();
   const ref = useRef<HTMLInputElement>(null);
@@ -48,7 +48,7 @@ export function UploadButton({ purpose, label, accept = 'image/jpeg,image/png,im
           try {
             const paths: string[] = [];
             for (const f of files) paths.push(await upload(f));
-            await onUploaded(paths);
+            await onUploaded(paths, files);
           } catch (err) {
             toast(errText(err), 'error');
           }

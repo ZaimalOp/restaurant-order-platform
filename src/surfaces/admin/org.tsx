@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { LanguageToggle } from '@/components/language';
-import { Branding } from './branding';
+import { DesignScreen } from './design';
 import {
   Button,
   Card,
@@ -162,7 +162,7 @@ export function OrgScreen({ section }: { section: OrgSection }) {
           {!ok ? <EmptyState title={ta('noAccess')} /> : null}
           {ok && section === 'overview' ? <Overview /> : null}
           {ok && section === 'branches' ? <Branches org={org.data} /> : null}
-          {ok && section === 'branding' ? <Branding key={org.dataUpdatedAt} org={org.data.org} /> : null}
+          {ok && section === 'branding' ? <DesignScreen org={org.data} /> : null}
           {ok && section === 'modules' ? <Modules org={org.data} /> : null}
           {ok && section === 'subscription' ? <Subscription /> : null}
           {ok && section === 'audit' ? <Audit /> : null}

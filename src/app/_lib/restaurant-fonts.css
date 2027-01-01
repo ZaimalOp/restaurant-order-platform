@@ -1,0 +1,11 @@
+/* Lettering a restaurant can choose (D-92). Only the one it chose is ever downloaded: a font file is asked for when
+   a letter on the page needs it. */
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource-variable/nunito/wght.css';
+@import '@fontsource-variable/oswald/wght.css';
+@import '@fontsource-variable/playfair-display/wght.css';
+@import '@fontsource-variable/cormorant-garamond/wght.css';
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/caveat/wght.css';
+@import '@fontsource/noto-nastaliq-urdu/400.css';
+@import '@fontsource/noto-nastaliq-urdu/700.css';

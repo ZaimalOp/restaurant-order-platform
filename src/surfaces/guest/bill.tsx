@@ -33,6 +33,7 @@ import {
 import { toast } from '@/components/ui/toast';
 import { pick } from '@/core/i18n';
 import { COUNTRIES } from '@/core/region';
+import { own } from '@/modules/config/client';
 import { useMoney, useRegion } from '@/core/region/client';
 import { GuestError, guestCommand, type State } from './api';
 import { JoinTable } from './join';
@@ -94,6 +95,7 @@ export function BillLines({ bill, title }: { bill: Bill; title: string }) {
 export function BillView({ token, state, refresh }: { token: string; state: State; refresh: () => Promise<void> }) {
   const money = useMoney();
   const t = useTranslations('guest');
+  const locale = useLocale();
   const te = useTranslations('errors');
   const [method, setMethod] = useState<Method | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,7 +175,7 @@ export function BillView({ token, state, refresh }: { token: string; state: Stat
           role="status"
         >
           <CircleCheck className="draw-check swap mx-auto mb-2 size-14" aria-hidden />
-          <p className="font-display text-3xl font-extrabold">{t('thankYou')}</p>
+          <p className="font-display text-3xl font-extrabold">{own(state.restaurant.design.thanks, locale, t('thankYou'))}</p>
           <p>{t('paidHint')}</p>
         </div>
       ) : null}

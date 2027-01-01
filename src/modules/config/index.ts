@@ -1,5 +1,5 @@
 export * from './client';
-export { branchDefaults, branchFlags, createDefaultConfig, getConfig, getConfigVersion, getOrgConfig, orgConfigSchema, orgFlags, saveConfig, saveOrgConfig, type OrgConfig, type PinnedConfig } from './service';
+export { branchDefaults, branchFlags, createDefaultConfig, getConfig, getConfigVersion, getDesign, getOrgConfig, orgConfigSchema, orgFlags, saveConfig, saveDesign, saveOrgConfig, type OrgConfig, type PinnedConfig } from './service';
 export {
   getPaymentMethod,
   getTaxProfile,

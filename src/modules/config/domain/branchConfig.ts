@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { CURRENCIES, sizedFor, type CurrencyCode } from '@/core/money';
+import { readSafely } from './readSafely';
 
 /** Branch workflow config (§9, Appendix A). Safe in the browser. */
 export const REQUEST_TYPES = ['call_waiter', 'water', 'cutlery', 'napkins', 'bill', 'help', 'cancel_item'] as const;
@@ -302,31 +303,10 @@ export function moveDefaults<T>(value: T, from: T, to: T): T {
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/**
- * Reads whatever is stored. Every missing or invalid field falls back to its own default,
- * so one bad value never costs a branch the rest of its settings (§9, §3.2 failure isolation).
- */
+/** A branch's stored settings, with the defaults wherever something is missing or wrong. */
 export function readBranchConfig(raw: unknown, fallback: BranchConfig = DEFAULT_BRANCH_CONFIG): { config: BranchConfig; problems: string[] } {
-  const problems: string[] = [];
-  const walk = (schema: z.ZodType, defaults: unknown, value: unknown, path: string): unknown => {
-    if (schema instanceof z.ZodObject && isObject(defaults)) {
-      if (value !== undefined && !isObject(value)) problems.push(path || 'root');
-      const source = isObject(value) ? value : {};
-      return Object.fromEntries(
-        Object.keys(defaults).map((k) => [
-          k,
-          walk((schema.shape as Record<string, z.ZodType>)[k], defaults[k], source[k], path ? `${path}.${k}` : k),
-        ]),
-      );
-    }
-    if (value === undefined) return structuredClone(defaults);
-    const parsed = schema.safeParse(value);
-    if (parsed.success) return parsed.data;
-    problems.push(path);
-    return structuredClone(defaults);
-  };
-  const config = walk(branchConfigSchema, fallback, raw, '') as BranchConfig;
-  return { config, problems };
+  const { value, problems } = readSafely(branchConfigSchema, fallback, raw);
+  return { config: value, problems };
 }
 
 /** Deep partial of the config, as used by presets and section edits. */

@@ -10,7 +10,9 @@ import { toast } from '@/components/ui/toast';
 import { useErrorText, type Json } from '@/core/client/api';
 import type { PlatformOutput } from '@/core/client/types';
 import { HOME } from '@/core/region';
+import type { StyleKey } from '@/modules/config/client';
 import { ImportAdmin } from '../admin/import';
+import { FirstStyle } from '../admin/mini-phone';
 import { guestUrl, QrImage } from '../admin/tables';
 import { StaffProviders } from '../staff/providers';
 import { usePlatformCommand, usePlatformQuery } from './api';
@@ -24,6 +26,7 @@ export function QuickTrial() {
   const errText = useErrorText();
   const [name, setName] = useState('');
   const [place, setPlace] = useState<Place>({ country: HOME.country, timeZone: HOME.timeZone });
+  const [style, setStyle] = useState<StyleKey | null>(null);
   const [made, setMade] = useState<Made | null>(null);
   const [live, setLive] = useState(false);
   const create = usePlatformCommand('platform.quickTrial', ['platform.orgs']);
@@ -40,16 +43,17 @@ export function QuickTrial() {
         ))}
       </ol>
       {!made ? (
-        <Card className="max-w-lg p-6">
+        <Card className="max-w-3xl p-6">
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              create.mutate({ name: name.trim(), ...place, days: DAYS }, { onSuccess: setMade, onError: (err) => toast(errText(err), 'error') });
+              create.mutate({ name: name.trim(), ...place, days: DAYS, ...(style ? { style } : {}) }, { onSuccess: setMade, onError: (err) => toast(errText(err), 'error') });
             }}
           >
             <TextField label={t('name')} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
             <PlaceFields value={place} onChange={setPlace} />
+            <FirstStyle name={name} place={place} value={style} onPick={setStyle} />
             <Button type="submit" size="lg" className="w-full" busy={create.isPending} disabled={!name.trim()}>
               {t('create')}
             </Button>

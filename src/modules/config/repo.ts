@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { db, one, type Conn } from '@/core/db';
 import type { TenantContext } from '@/core/tenant';
@@ -57,8 +57,12 @@ export async function readOrgSettings(orgId: string, conn: Conn = db()) {
   return row ?? null;
 }
 
-export async function writeOrgSettings(tx: Conn, orgId: string, config: unknown) {
-  await tx.insert(orgSettings).values({ orgId, config }).onConflictDoUpdate({ target: orgSettings.orgId, set: { config } });
+/** Replaces the given top-level parts and leaves the others, in one statement. */
+export async function mergeOrgSettings(tx: Conn, orgId: string, part: unknown) {
+  await tx
+    .insert(orgSettings)
+    .values({ orgId, config: part })
+    .onConflictDoUpdate({ target: orgSettings.orgId, set: { config: sql`${orgSettings.config} || excluded.config` } });
 }
 
 // ── Tax profiles ────────────────────────────────────────────────────────────

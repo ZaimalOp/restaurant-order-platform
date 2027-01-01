@@ -270,5 +270,13 @@
     "catchDone": "Time! {n} points",
     "catchScore": "{n} points · {s}s left",
     "bestPoints": "Best: {n}"
+  },
+  "links": {
+    "title": "Our links",
+    "website": "Website",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "tiktok": "TikTok",
+    "whatsapp": "WhatsApp"
   }
 }

@@ -270,5 +270,13 @@
     "catchDone": "وقت ختم! {n} پوائنٹس",
     "catchScore": "{n} پوائنٹس · {s} سیکنڈ باقی",
     "bestPoints": "بہترین: {n}"
+  },
+  "links": {
+    "title": "ہمارے لنک",
+    "website": "ویب سائٹ",
+    "instagram": "انسٹاگرام",
+    "facebook": "فیس بک",
+    "tiktok": "ٹک ٹاک",
+    "whatsapp": "واٹس ایپ"
   }
 }

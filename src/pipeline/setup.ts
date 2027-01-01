@@ -5,7 +5,7 @@ import { AppError, notFound } from '@/core/errors';
 import { signal } from '@/core/realtime';
 import { COUNTRIES, mainTimeZone, type CountryCode } from '@/core/region';
 import { requireBranch, type BranchContext, type TenantContext } from '@/core/tenant';
-import { applyPatch, branchDefaults, createDefaultConfig, defaultBranchConfig, getConfig, moveDefaults, PRESETS, saveConfig, type BranchConfig, type ConfigPatch, type PresetKey } from '@/modules/config';
+import { applyPatch, branchDefaults, createDefaultConfig, DEFAULT_DESIGN, defaultBranchConfig, getConfig, moveDefaults, PRESETS, saveConfig, saveDesign, STYLES, withStyle, type BranchConfig, type ConfigPatch, type PresetKey, type StyleKey } from '@/modules/config';
 import { createTableTx, saveAreaTx } from '@/modules/floor';
 import { provisionStaff, seedRoles, type NewStaff } from '@/modules/identity';
 import { createVersion, saveStationTx } from '@/modules/menu';
@@ -99,6 +99,8 @@ export async function createBranch(ctx: TenantContext, i: NewBranchInput): Promi
 }
 
 export interface CreateRestaurantInput {
+  /** A ready-made look to start with (D-92). A colour in `org` wins over the style's own. */
+  style?: StyleKey;
   org: NewOrg;
   branch: NewBranchInput;
   owner: Omit<NewStaff, 'roleKey' | 'branchId'>;
@@ -109,7 +111,8 @@ export interface CreateRestaurantInput {
 /** The wizard's command: org, roles, branch, config, owner, areas, tables, QR codes — all or nothing. */
 export async function createRestaurant(actor: { userId: string; name: string }, meta: RequestMeta, i: CreateRestaurantInput): Promise<{ org: OrgRow; branch: BranchRow }> {
   return withTx(async (tx) => {
-    const org = await insertOrg(tx, i.org);
+    const style = i.style ? STYLES[i.style] : null;
+    const org = await insertOrg(tx, { ...i.org, ...(style ? { brandColor: i.org.brandColor ?? style.color, accentColor: style.accent, surface: style.surface } : {}) });
     await seedRoles(tx, org.id);
     const ctx: TenantContext = {
       orgId: org.id,
@@ -122,6 +125,7 @@ export async function createRestaurant(actor: { userId: string; name: string }, 
       ipHash: meta.ipHash,
       cache: new Map(),
     };
+    if (i.style) await saveDesign(tx, ctx, withStyle(DEFAULT_DESIGN, i.style));
     const { branch, ctx: bctx } = await branchTx(tx, ctx, i.branch);
     await provisionStaff(tx, org.id, { ...i.owner, roleKey: 'org_owner', branchId: null }, actor.userId);
     for (const s of i.staff ?? []) await provisionStaff(tx, org.id, { ...s, branchId: s.roleKey === 'org_owner' || s.roleKey === 'org_admin' ? null : branch.id }, actor.userId);

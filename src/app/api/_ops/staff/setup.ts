@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
+import { can } from '@/core/auth/authorize';
 import { clock } from '@/core/time';
-import { getConfig, listTaxProfiles } from '@/modules/config';
+import { getConfig, getDesign, listTaxProfiles } from '@/modules/config';
 import { activeTokens, listTables } from '@/modules/floor';
 import { listStaff } from '@/modules/identity';
 import { currentMenu } from '@/modules/menu';
@@ -22,8 +23,9 @@ export const setupOps = {
     permission: 'menu.edit',
     input: none,
     run: async (ctx) => {
-      const [{ config }, menu, tables, tokens, staff, taxes, ordered, org] = await Promise.all([
+      const [{ config }, design, menu, tables, tokens, staff, taxes, ordered, org] = await Promise.all([
         getConfig(ctx),
+        getDesign(ctx),
         currentMenu(ctx),
         listTables(ctx),
         activeTokens(ctx),
@@ -37,6 +39,8 @@ export const setupOps = {
       const token = first ? tokens.find((x) => x.tableId === first.id)?.token : undefined;
       const items = menu?.snapshot.items.length ?? 0;
       const steps = [
+        // A style of its own, or at least its logo (D-92).
+        { key: 'look', done: design.style !== null || Boolean(org?.logoPath), required: false, count: 0 },
         { key: 'menu', done: items > 0, required: true, count: items },
         { key: 'tables', done: dineIn.length > 0, required: true, count: dineIn.length },
         {
@@ -68,6 +72,7 @@ export const setupOps = {
             : null,
         },
         steps,
+        canDesign: can(ctx, 'org.settings.edit'),
         testLink: token ? `/t/${token}` : null,
         testTable: first?.label ?? null,
         ready: items > 0 && dineIn.length > 0,

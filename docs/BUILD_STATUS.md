@@ -24,6 +24,17 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
+## 2027-01-01 (late night): every restaurant its own look (D-92)
+
+- New page **Design** for owners (Restaurant → Design, before "Brand and colours"): pick one of ten styles, add logo and colours, write your own words. Under "More options": lettering, menu layout, header, links, cards, table cards, kitchen and staff screens. The preview is the real guest app with the restaurant's own menu; guests see nothing until Save.
+- Seen on the guest's phone, receipts, printed table cards, the kitchen and (if wanted) all staff screens. English and Urdu, with a Nastaliq lettering for Urdu titles.
+- Onboarding: "Make it look like your restaurant" is the first step of Getting started (optional); the founder picks a style in the create wizard and the 15-minute trial.
+- Restaurants that choose nothing, and the Demo Café, look as before. No migration.
+- Fixed with it, older than this work: after ordering, the guest's phone could take up to 15 s to show the waiter's approval, because the quiet 15 s wait was still running. Now it looks every 4 s from the order on (seen after 1 to 3 s, before 8 to 10 s).
+- **Open, older than this work:** in one full browser run the guest's page stopped answering a few seconds after an order (the same as once after D-90). Not seen again in about 60 repeats of the same steps, with and without the test recorder; the laptop was short of memory both times. Cause not proven. Worth watching on two real phones.
+- Checks (2027-01-01, local, final code): typecheck, lint, boundaries, unit 165 (25 new), integration 171 (7 new), isolation 208 pass, run in parts. Browser tests on the final build: golden path 1, flows 19, screens 11, **31 of 31 pass**. The run before it had 2 failures: a colour warning on the style tiles (the dark phone picture ran on, hidden, behind the name; it now ends where it is seen to end) and the freeze below.
+- Seen in pictures: all ten styles in both languages, phone sizes from 320 px, every option, the whole owner's way in English and Urdu, guest order, receipt, waiter, kitchen, floor, cashier, table cards, Getting started, create wizard, trial. Not tried: real phones, a real printer. On a 320 px phone a long word in the name can break in two.
+
 ## 2027-01-01 (night): demo reset in about 10 s (D-91) — **live**
 
 - Three resets in a row on this laptop: 36.5, 40.3 and 24.2 s before; 9.7, 9.0 and 8.7 s after. Causes and the idea that did not work are in D-91.
