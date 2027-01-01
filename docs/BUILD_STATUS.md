@@ -24,13 +24,15 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - `pnpm audit --prod`: no known vulnerabilities.
 - Not verified, because it needs accounts or hardware: Supabase adapters, `pnpm cloud:setup` beyond its settings check, Vercel, CI on GitHub, a real AI key, Sentry, phone alerts, real phones, a real printer.
 
-## 2027-01-01 (night): demo reset in about 10 s (D-91) — built, **not live yet**
+## 2027-01-01 (night): demo reset in about 10 s (D-91) — **live**
 
 - Three resets in a row on this laptop: 36.5, 40.3 and 24.2 s before; 9.7, 9.0 and 8.7 s after. Causes and the idea that did not work are in D-91.
 - Migration 0032 only adds or replaces indexes, so it may run before or after the code. Building them holds up new stock and bill rows for a moment; the live tables are small.
 - Cancelling an order looks up its stock about ten times faster; taking an order and making a bill cost the same as before.
 - Checks (2027-01-01, local): typecheck, lint, boundaries, unit 140, integration 164, isolation 207 (3 new) pass, run in parts and not with one `pnpm check`. On a local production build: Reset through the app 9.7 and 8.3 s, the demo console test (its wait is back to 40 s) and the golden path pass. The other browser tests were not run again.
-- Not measured: the live reset, and deleting a cancelled restaurant with a year of orders (KNOWN_LIMITATIONS).
+- Went live 2027-01-01 (founder: "put that live"): backup `backups/2027-01-01T16-07-43.sql.gz` (98 tables, 44,339 rows, restore test passed), migration 0032, then commit 40b1688. No table was open and no real restaurant had an order in the last 24 hours.
+- Checked afterwards, reading only: public, demo and login pages answer, no runtime errors, and the live database uses the four new indexes.
+- Not done: the live Demo Café was not reset, so the Reset button's time on the live site is unknown (the server stops it after 120 s). Deleting a cancelled restaurant with a year of orders was not tried (KNOWN_LIMITATIONS). The CI run on GitHub was not read.
 
 ## 2027-01-01 (evening): table protection (D-90) — **live**
 
@@ -48,7 +50,7 @@ Last updated: 2027-01-01. When the founder types `continue`: run `pnpm check`, t
 - Checked on the live Demo Café with headless Chrome as three guest phones and the waiter's commands run from a script: 17 of 17 (separate cards, code, refusal with reason, a blocked phone can neither order nor call, block lifted). No page errors, table left free. Not tried on real phones, and the staff screens themselves were not clicked on the live site.
 - `pnpm db:restore-test` could not read a live backup (Supabase's login table has more columns than the local stand-in). Fixed: the throwaway copy gets the extra columns first.
 
-**Exact next step:** the founder tries a full order on two real phones. Then, on the founder's word, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Separate session, started by the founder: faster demo reset (`app.wipe_demo_org`). Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
+**Exact next step:** the founder tries a full order on two real phones. Then, on the founder's word, a restaurant's own web address (`order.theirsite.com`): guest pages and QR codes of one restaurant, staff pages refused there, its front page sent to the restaurant's website; needs the domain added in Vercel and one DNS record at the restaurant. Press Reset once on the live `/demo`, well before a pitch, and note how long it takes. Waiting on the founder: plan prices abroad (Plans), `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, then a redeploy.
 
 ## 2027-01-01 (later): every restaurant in its own currency and time zone (D-89)
 
